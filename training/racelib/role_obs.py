@@ -1,7 +1,7 @@
 """The role-ordered interface for this app: 131 observations in, 28 role actions out.
 
-RULES.md R6-R8/R13/R14 in ``global/UNITE/RULES.md``. Race builds three brains (Go2, Matt, Grandma, G1) plus the
-Unreal and web twins, and each of those bodies already has a contract under ``global/UNITE/creatures``. This
+RULES.md R6-R8/R13/R14 in ``PoPunkouterSoftware/docs/unite/RULES.md``. Race builds three brains (Go2, Matt, Grandma, G1) plus the
+Unreal and web twins, and each of those bodies already has a contract under ``PoPunkouterSoftware/docs/unite/creatures``. This
 module is the portable view of any of them, so a brain trained against the shared interface can be driven in a
 race without re-deriving the layout.
 
@@ -11,7 +11,7 @@ mirrors that class line for line; the two must keep agreeing with each other, no
 answers the other question: can this body be driven by a brain trained anywhere in the family?
 
 Every implementation must reproduce the creature's ``golden_role_obs.npz`` to 1e-5 — written by
-``global/UNITE/tools/role_obs.py``, which is the authority. ``tests/test_role_obs.py`` is the proof, per creature.
+``PoPunkouterSoftware/docs/unite/tools/role_obs.py``, which is the authority. ``tests/test_role_obs.py`` is the proof, per creature.
 
 R28: a body with no contract is not invented here. ``find_contract`` returns ``None`` and the caller reports the gap.
 """
@@ -41,7 +41,7 @@ ROLE_SLOTS = (
 DEFAULT_GAIT_PERIOD_S = 0.8
 MOVING_COMMAND_THRESHOLD = 0.1
 
-UNITE = pathlib.Path(__file__).resolve().parents[3] / "global" / "UNITE"
+UNITE = pathlib.Path(__file__).resolve().parents[3] / "PoPunkouterSoftware" / "docs" / "unite"
 CREATURES = UNITE / "creatures"
 
 

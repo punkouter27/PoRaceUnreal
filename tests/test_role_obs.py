@@ -1,6 +1,6 @@
 """The role interface must cover every body this repo races and reproduce each creature's golden.
 
-The goldens are written by ``global/UNITE/tools/role_obs.py`` — the reference this module has to agree with to
+The goldens are written by ``PoPunkouterSoftware/docs/unite/tools/role_obs.py`` — the reference this module has to agree with to
 1e-5. A checkout without ``global/`` skips instead of inventing a layout, and a body with no contract is a
 reported gap (R28), not something to special-case.
 """
@@ -15,11 +15,11 @@ from racelib import role_obs
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FINGERPRINTS = sorted((ROOT / "training" / "models").glob("*_fingerprint.json"))
-# R28: bodies this repo races that global/UNITE has no creature for. Reported, never invented.
+# R28: bodies this repo races that PoPunkouterSoftware/docs/unite has no creature for. Reported, never invented.
 EXPECTED_WITHOUT_CONTRACT = {"stroller_fingerprint.json"}
 TOLERANCE = 1e-5
 
-pytestmark = pytest.mark.skipif(not role_obs.available(), reason="global/UNITE is not present in this checkout")
+pytestmark = pytest.mark.skipif(not role_obs.available(), reason="PoPunkouterSoftware/docs/unite is not present in this checkout")
 
 CREATURES = ("g1", "go2", "grandma", "matthew", "streetball_humanoid", "unitree_r1_a5")
 

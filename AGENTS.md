@@ -29,7 +29,7 @@ physics authority; Unreal renders and presents the simulation. Read `docs/spec.m
   `docs/tasks/plan.md`; do not retrain, promote, or replace brains without those gates.
 - **Cross-app agent interface (UNITE).** `training/racelib/role_obs.py` builds the portable
   **131-float / 28-role** observation and action map for any body that has a contract under
-  `global/UNITE/creatures` (Go2, Matt, Grandma, G1), and reproduces each creature's
+  `PoPunkouterSoftware/docs/unite/creatures` (Go2, Matt, Grandma, G1), and reproduces each creature's
   `golden_role_obs.npz` to 1e-5 (`tests/test_role_obs.py`). It does **not** replace the racing
   layout in `racelib/human.py` / `go2racer.py`, which `Source/PoRaceUnreal/RacerHuman.cpp` mirrors
   line for line — changing that layout is a C++-and-Python change, not a Python one. The stroller has
