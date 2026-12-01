@@ -13,7 +13,7 @@ physics authority; Unreal renders and presents the simulation. Read `docs/spec.m
 |---|---|
 | `Source/PoRaceUnreal/` | Game module (C++): race director, racers, HUD (`RaceHUD*.cpp`), theme tokens (`UiTheme.h`) |
 | `Plugins/UnrealRoboticsLab/` | URLab (MuJoCo in Unreal): NOT tracked (git-ignored, owner decision ca8af3d); `scripts/setup_urlab.ps1` clones upstream at a pinned commit, applies `Plugins/urlab_porace.patch` and builds its third-party libs |
-| `data/` | Runtime data the game, tests, web and tools read: `tracks/`, `characters/` (cards), `models/` (`brains/*.onnx`, `*_fingerprint.json`, `tracks/*_fingerprint.json`, `unity_flat/`), `assets/` (creature and track MJCF, meshes), `final/` (graduated checkpoints, LFS), `reward_config.json` |
+| `data/` | Runtime data the game, tests, web and tools read: `tracks/`, `characters/` (cards), `models/` (`brains/*.onnx`, `*_fingerprint.json`, `tracks/*_fingerprint.json`, `unity_flat/`), `assets/` (creature and track MJCF, meshes), `reward_config.json` (training checkpoints live in `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/final/`) |
 | `tools/racesim/` | Python reference race the C++ mirrors (`race.py`, `racelib/`, `go2/`), `contract.py` (writes `RaceContract.gen.h` + fingerprints), `build_track_model.py`, `selftest.py`, `parity_check.py`, brain checks (`version_check.py`, `human_check.py`, `stroller_ladder.py`) |
 | `tests/` | pytest suite (`pytest` from the repo root) |
 | `scripts/` | Unreal editor Python (`build_track.py`, ...), `regress.ps1`, `verify_all.ps1`, `setup_urlab.ps1` (clone + patch + build URLab, editor-Python packages) |

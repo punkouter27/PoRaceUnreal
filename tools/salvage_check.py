@@ -37,9 +37,7 @@ FILES = [
     ("GrandmaRiggedUnity.fbx", "Content/Art/Raw/Grandma/GrandmaRiggedUnity.fbx"),
     ("GrandmaRiggedUnity.json", "Content/Art/Raw/Grandma/GrandmaRiggedUnity.json"),
     ("GrandmaRiggedUnity_ExpressionFrameMap.ini", "Content/Art/Raw/Grandma/GrandmaRiggedUnity_ExpressionFrameMap.ini"),
-    ("rl_optimization_log.md", "docs/rl_optimization_log.md"),
     ("tasks.md", "docs/unity_tasks.md"),
-    ("tools/prune.py", "tools/prune.py"),
     ("privacy-policy.html", "privacy-policy.html"),
 ]
 SKIP_PARTS = {"__pycache__", ".venv", "runs"}
@@ -54,8 +52,6 @@ BRAINS = {
     "data/models/brains/go2_getup.onnx": (42, 12),
     "data/models/brains/zero_policy.onnx": (48, 12),
     "data/models/brains/matt_loco.onnx": (103, 29),
-    "data/final/matt_m20.onnx": (103, 29),
-    "data/final/grandma_g14.onnx": (103, 29),
 }
 # model -> actuator count
 MODELS = {

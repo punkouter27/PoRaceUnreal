@@ -18,9 +18,6 @@ __pycache__/
 *.pyc
 .venv/
 MUJOCO_LOG.TXT
-# Local leftovers of the old in-repo trainer (it moved to PoPunkouterSoftware/docs/unite/tasks/poraceunreal on
-# 2026-12-01; nothing here reads these any more). Kept ignored so old run folders on a PC stay out of git.
-training/
 
 # Blender backups
 *.blend1
