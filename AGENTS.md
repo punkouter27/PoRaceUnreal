@@ -1,5 +1,7 @@
 # Agent guide — PoRaceUnreal
 
+For UNITE model and brain work, follow the shared guidance in `../PoPunkouterSoftware/docs/unite/docs/AGENTS-SECTION.md`.
+
 PoRaceUnreal is an Unreal / MuJoCo RL racing simulation. MuJoCo is the sole
 physics authority; Unreal renders and presents the simulation. Read `docs/spec.md`,
 `docs/PRD.md`, `docs/tasks/plan.md`, and the latest completed slice report in
