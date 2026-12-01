@@ -1,7 +1,7 @@
 """The stroller's skill ladder on CPU MuJoCo with an exported brain, through racelib.stroller.StrollerRacer (the race's
 own loop), so a pass here is a pass in the race's code path.
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with onnxruntime --with numpy python stroller/sim.py ladder --brain models/brains/stroller_roll.onnx [--impratio 1]
+    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with onnxruntime --with numpy python stroller_ladder.py ladder --brain ../../data/models/brains/stroller_roll.onnx [--impratio 1]
 
 Tests (10 seeds each unless noted; a seed = random start heading and a small random push off the line):
   hold still      command 0 for 10 s: drifts < 0.3 m, never tips
@@ -22,12 +22,12 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from go2.sim import brain  # noqa: E402
 from racelib.stroller import StrollerRacer  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent.parent
-SCENE = Path(__file__).resolve().parent / "assets" / "scene_stroller.xml"
+ROOT = Path(__file__).resolve().parents[2]
+SCENE = ROOT / "data" / "assets" / "stroller" / "scene_stroller.xml"
 DT = 0.004
 
 
@@ -69,7 +69,7 @@ def tail_mean(rows, col, secs):
 
 def run_ladder(brain_path, impratio, seeds=10, grad_seeds=100):
     m, d = make(impratio)
-    card = json.loads((ROOT / "training" / "characters" / "stroller.json").read_text())
+    card = json.loads((ROOT / "data" / "characters" / "stroller.json").read_text())
     racer = StrollerRacer(m, d, "", card, brain(brain_path))
     results = []
 

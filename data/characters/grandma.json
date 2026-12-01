@@ -14,7 +14,7 @@
   "a": 1
  },
  "cameraHeight": 1,
- "traits": "Unhurried (to 1.3 m/s), short quick steps (1.05 Hz stride clock), careful low foot clearance, steady torso, saves her strength (low motor-heat budget). Learned from her card in training/grandma/env.py.",
+ "traits": "Unhurried (to 1.3 m/s), short quick steps (1.05 Hz stride clock), careful low foot clearance, steady torso, saves her strength (low motor-heat budget). Learned from her card in PoPunkouterSoftware/docs/unite/tasks/poraceunreal/grandma/env.py.",
  "racerName": "Grandma",
  "kind": "human",
  "racerColor": [

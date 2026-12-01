@@ -1,11 +1,11 @@
 """A guest creature on this app's track: the Unitree R1 driven by an UNCHANGED portable UNITE brain.
 
-    cd training
+    cd tools/racesim
     python -m racelib.r1_guest --policy <...>/policy.onnx [--seconds 30] [--replay trace.npz] [--json out.json]
 
 What is this app's, and what is the brain's:
 
-* **This app's:** the track (``training/assets/tracks/flat_oval.xml``: floor + rails), the role-interface builder
+* **This app's:** the track (``data/assets/tracks/flat_oval.xml``: floor + rails), the role-interface builder
   (``racelib/role_obs.py`` RoleObs / RoleActionMap / for_policy -- the same creature-generic code the Go2 / Matt /
   Grandma / G1 goldens are checked against in ``tests/test_role_obs.py``), and the MuJoCo loop.
 * **The brain's:** the ``.onnx`` + sidecar, read in place (never copied, never re-exported), and the R1 creature +
@@ -37,8 +37,8 @@ import numpy as np
 
 from racelib import role_obs
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-TRACK = ROOT / "training" / "assets" / "tracks" / "flat_oval.xml"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+TRACK = ROOT / "data" / "assets" / "tracks" / "flat_oval.xml"
 CREATURE = "unitree_r1_a5"
 CREATURE_DIR = role_obs.CREATURES / CREATURE
 VERIFY = role_obs.UNITE / "tools" / "verify_policy.py"
@@ -184,7 +184,7 @@ def scene(contract: dict) -> dict:
     if racers:
         raise SystemExit(f"racer bodies survived the strip: {racers[:4]}")
     return {
-        "track": "training/assets/tracks/flat_oval.xml (racers, their assets/defaults/excludes/actuators/sensors/"
+        "track": "data/assets/tracks/flat_oval.xml (racers, their assets/defaults/excludes/actuators/sensors/"
         "keyframes and the track <option> stripped; floor + rails kept) + UNITE unitree_r1_a5 creature.xml",
         "spawn_xy": list(SPAWN_XY),
         "nbody": int(m.nbody),
@@ -315,7 +315,8 @@ def main() -> int:
     c = load_r1_contract()
     res = {
         "app": "PoRaceUnreal",
-        "runtime": "training/racelib/role_obs.py (RoleObs, RoleActionMap, for_policy) + mujoco " + mujoco.__version__,
+        "runtime": "tools/racesim/racelib/role_obs.py (RoleObs, RoleActionMap, for_policy) + mujoco "
+        + mujoco.__version__,
         "contract": f"PoPunkouterSoftware/docs/unite/creatures/{CREATURE}/contract.json",
         "scene": scene(c),
         "golden_role_obs": golden(c),

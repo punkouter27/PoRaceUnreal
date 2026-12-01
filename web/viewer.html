@@ -36,8 +36,8 @@
       onnxruntime-web (WASM, 1 thread) on this device's CPU, mean of the last 60 control steps, fed the recorded
       observation; "policy vs recorded" = max |action &minus; recorded action|. Reward: the recordings store none, so
       this is a proxy, metres travelled since the start. No physics runs here: the bodies replay a CPU MuJoCo 4.0.0
-      rollout (Python reference sim, not the Unreal game, not a real robot). Training speed is benchmarked separately
-      (benchmark/, GPU).</p>
+      rollout (Python reference sim, not the Unreal game, not a real robot). Training is not done in this app: brains
+      are trained centrally with UNITE and only loaded here.</p>
   </section>
   <div class="viewer__controls">
     <label class="sr-only" for="replay">Recorded race</label>

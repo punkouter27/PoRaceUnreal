@@ -13,10 +13,11 @@ physics authority; Unreal renders and presents the simulation. Read `docs/spec.m
 |---|---|
 | `Source/PoRaceUnreal/` | Game module (C++): race director, racers, HUD (`RaceHUD*.cpp`), theme tokens (`UiTheme.h`) |
 | `Plugins/UnrealRoboticsLab/` | URLab (MuJoCo in Unreal): NOT tracked (git-ignored, owner decision ca8af3d); `scripts/setup_urlab.ps1` clones upstream at a pinned commit, applies `Plugins/urlab_porace.patch` and builds its third-party libs |
-| `training/` | Brax / mujoco_playground PPO trainer, contracts (`contract.py`), reward weights (`reward_config.json`) |
+| `data/` | Runtime data the game, tests, web and tools read: `tracks/`, `characters/` (cards), `models/` (`brains/*.onnx`, `*_fingerprint.json`, `tracks/*_fingerprint.json`, `unity_flat/`), `assets/` (creature and track MJCF, meshes), `final/` (graduated checkpoints, LFS), `reward_config.json` |
+| `tools/racesim/` | Python reference race the C++ mirrors (`race.py`, `racelib/`, `go2/`), `contract.py` (writes `RaceContract.gen.h` + fingerprints), `build_track_model.py`, `selftest.py`, `parity_check.py`, brain checks (`version_check.py`, `human_check.py`, `stroller_ladder.py`) |
 | `tests/` | pytest suite (`pytest` from the repo root) |
 | `scripts/` | Unreal editor Python (`build_track.py`, ...), `regress.ps1`, `verify_all.ps1`, `setup_urlab.ps1` (clone + patch + build URLab, editor-Python packages) |
-| `tools/` | Blender / Android / maintenance helpers |
+| `tools/` | `racesim/` (above), Blender / Android helpers, `salvage_check.py` |
 | `web/` | Static showcase site, `/viewer` (brains run in the browser with onnxruntime-web on recorded races, Tab overlay, 30 s demo mode in `idle.js`) and `/diag`, built by `web/build.py`, deployed to `swa-poraceunreal` |
 | `docs/` | Spec, PRD, plan / todo (`docs/tasks/`), slice reports, proposals |
 | `Content/Project/` | Unreal assets (`/Game/Project/...`): `Agents/Racers`, `Environments/{Levels,Tracks,MuJoCoImports}`, `RL_Policies/Brains`, `DataAssets` (`DA_RaceRewardConfig`, `DA_RaceShowcaseConfig`, picked in `Config/DefaultGame.ini`). No `Core`/`UI` assets: the HUD and overlay are C++ Slate. `Content/Art/` holds raw source files (fbx/png/blend), not assets |
@@ -24,12 +25,12 @@ physics authority; Unreal renders and presents the simulation. Read `docs/spec.m
 ## Project contracts
 
 - Keep the Python reference race, Unreal runtime, and browser runtime aligned.
-  `training/contract.py` is the source for generated contract files; regenerate
+  `tools/racesim/contract.py` is the source for generated contract files; regenerate
   and run its `--check` mode instead of editing generated values by hand (`RaceContract.gen.h`).
 - Preserve the frozen physics, observation, action, joint-order, and checkpoint
   contracts. Changes to them require the corresponding parity and race gates in
   `docs/tasks/plan.md`; do not retrain, promote, or replace brains without those gates.
-- **Cross-app agent interface (UNITE).** `training/racelib/role_obs.py` builds the portable
+- **Cross-app agent interface (UNITE).** `tools/racesim/racelib/role_obs.py` builds the portable
   **131-float / 28-role** observation and action map for any body that has a contract under
   `PoPunkouterSoftware/docs/unite/creatures` (Go2, Matt, Grandma, G1), and reproduces each creature's
   `golden_role_obs.npz` to 1e-5 (`tests/test_role_obs.py`). It does **not** replace the racing
@@ -39,7 +40,8 @@ physics authority; Unreal renders and presents the simulation. Read `docs/spec.m
 - Chaos must not simulate racers, track elements, or props (verified by `ARaceDirector::CheckChaos`).
   Use the existing MuJoCo / URLab pipeline and its model and contact audits.
 - Reward penalty weights (torque², joint angular velocity², action rate, foot slip) and curriculum thresholds live in
-  `training/reward_config.json`; the trainer reads them and the Unreal DataAsset mirrors them (a pytest checks parity).
+  `data/reward_config.json`; the trainer (`PoPunkouterSoftware/docs/unite/tasks/poraceunreal`) reads them by path and
+  the Unreal DataAsset mirrors them (`tests/test_unreal_reward_mirror.py` checks parity).
   Shipped brains predate the file; changing a weight does not retrain them.
 - Follow the approved slice order and stop at any failed gate. Do not imply unverified features are complete.
 - Seeds: `-Seed=<n>` CLI parameter / `?Seed=<n>` URL option seeds `FRaceRules::Seed`.
@@ -118,8 +120,10 @@ and 450x800; /viewer + /diag axe 0, `[policy]` console line, demo at 30.05 s; re
 # Python (3.12 venv with the [dependency-groups] dev list from pyproject.toml)
 ruff check .
 ruff format --check .
-python -m pytest                       # 39 tests: contract, models, physics rules, reward terms + per-term log, brains,
-                                       # race, web build (viewer brains), web/idle.test.mjs via Node (node on PATH)
+python -m pytest                       # 41 tests: contract, models, physics rules, brains, role obs vs UNITE goldens,
+                                       # R1 guest, rng, race (tools/racesim), reward mirror, web build (viewer brains),
+                                       # web/idle.test.mjs via Node (node on PATH). The trainer's reward tests moved
+                                       # with it to PoPunkouterSoftware/docs/unite/tasks/poraceunreal/tests
 python web/build.py --check
 
 # Unreal (Windows, UE 5.8 at C:\Program Files\Epic Games\UE_5.8)
@@ -217,27 +221,28 @@ penalty does not retrain shipped policies — note this in docs when shipped mod
 Python: real pytest tests (collected by pytest, not ad-hoc scripts), ruff clean. Unity: EditMode tests pass before
 every publish. Tests never write into tracked files.
 
-## Reinforcement-learning training must use UNITE
+## Models and behaviours come from UNITE in PoPunkouterSoftware
 
-Owner rule (2026-11-29), for every Po app. Any new RL training in this repo, for any creature or robot, uses the UNITE
-framework at `../PoPunkouterSoftware/docs/unite`. Read its `RULES.md` before training. This applies whenever this repo
-trains an RL policy, including the first time it does.
+Owner rule (2026-12-01). This is an Unreal app, so its models and behaviours use the UNITE framework. UNITE is used
+only by the Unreal apps and by PoRobotTrain, which runs the same brains on the virtual and the real Unitree R1. Every
+other Po app does not use it.
 
-- **Train against the creature's contract.** Use `docs/unite/creatures/<creature>/contract.json`, which fixes the
-  131-observation / 28-action role-ordered interface and the contract physics, and use the real-Earth envelope in
-  `training-envelope.json`. If the body has no contract there, stop and report. Do not invent one.
-- **Export to the UNITE format.** That means a plain-MLP ONNX with no normalisation in the graph and a sidecar beside it.
-  It must pass `tools/verify_policy.py`. It may be called portable only after it passes the 10-corner envelope eval.
-- **Read UNITE by path.** Never copy UNITE files into this repo. Loaders and observation builders here are this repo's
-  own code; repos share no code.
-- **Load portable brains unchanged.** A brain trained elsewhere is not retrained or re-exported here. One example is the
-  Unitree R1 walk brain at `PoRobotTrain/logs/unite/r1_walk_*/policy.onnx`.
-- **Legacy brains are grandfathered.** Shipped non-UNITE brains keep running and are not migrated. New training runs,
-  including retrains of those brains, use UNITE.
-- **Direction: this whole repo moves onto UNITE.** Owner direction (2026-11-30): every Po RL repo ends up fully on UNITE,
-  not only its new runs. Whenever you touch training here, move it a step along `RULES.md` section 5 (Part 1 contract
-  lock, Part 2 interface and export guard, Part 3 runtime refusal, Part 5 legacy registry), and retrain a grandfathered
-  brain the UNITE way the next time it needs work. `/global/queue` on PoPunkouterSoftware tags every training job UNITE
-  or legacy; the goal is no legacy jobs left.
-  Known gap here: the stroller (4 joints) has no UNITE contract (`RULES.md` section 9, gap 7); report it, do not
-  invent one.
+- **Training happens in PoPunkouterSoftware, not here.** The models (creature bodies and contracts,
+  `docs/unite/creatures/<creature>/`) and the behaviours (brains: plain-MLP ONNX + sidecar + training card) this app
+  uses are trained with UNITE in `../PoPunkouterSoftware/docs/unite` (`tools/unite_train.py`, `tools/unite_eval.py`;
+  jobs are queued and tracked on PoPunkouterSoftware `/global/queue`). Follow its `RULES.md` and
+  `docs/AGENTS-SECTION.md`.
+- **This app loads finished brains.** Take them from the shared brain store (`tools/brains.py`, R44) unchanged, with
+  `--verify-sidecar --require-portable`, and refuse a mismatched contract, interface or physics hash. A brain is never
+  retrained or re-exported here.
+- **No trainer in this repo.** The training code (envs, rewards, PPO trainer, gates, export, queues, reports) now lives
+  in `../PoPunkouterSoftware/docs/unite/tasks/poraceunreal/` and reads this app's data by path; runtime data lives in
+  `data/`. What stays here is runtime-side only: the Python reference race, contract writer, observation builder
+  (`tools/racesim/racelib/role_obs.py`, proved against the UNITE goldens) and brain checks in `tools/racesim/`. Run new
+  model or behaviour training in PoPunkouterSoftware.
+- **Read UNITE by path.** Never copy UNITE files into this repo; repos share no code.
+- **No contract, no training.** If a body has no creature contract in `docs/unite/creatures/`, stop and report it; do
+  not invent one.
+  Known gap: the stroller (4 joints) has no UNITE contract (`RULES.md` section 9, gap 7).
+- **Legacy brains** already shipped stay runnable and fenced as legacy; their replacements come from UNITE in
+  PoPunkouterSoftware.

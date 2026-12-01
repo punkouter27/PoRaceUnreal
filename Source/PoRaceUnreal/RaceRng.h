@@ -1,6 +1,6 @@
 #pragma once
 
-// SplitMix64: the race's seeded dice. training/racelib/rng.py is the same generator, bit for bit.
+// SplitMix64: the race's seeded dice. tools/racesim/racelib/rng.py is the same generator, bit for bit.
 
 #include "CoreMinimal.h"
 

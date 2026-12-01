@@ -1,7 +1,8 @@
 #pragma once
 
-// The stroller, a wheeled racer, in a shared race model. training/racelib/stroller.py is the same class line for line:
-// one rolling brain (training/stroller/env.py) that steers the front wheel and drives the two rear wheels; no get-up
+// The stroller, a wheeled racer, in a shared race model. tools/racesim/racelib/stroller.py is the same class line for line:
+// one rolling brain (stroller/env.py in the trainer, now PoPunkouterSoftware/docs/unite/tasks/poraceunreal) that steers
+// the front wheel and drives the two rear wheels; no get-up
 // (a tipped stroller lies there until the 5 s reset).
 
 #include "CoreMinimal.h"
@@ -20,7 +21,7 @@ public:
 	FRaceBrain Loco;
 	float Cmd[3] = {}, LastAction[NumAct] = {}, Obs[NumObs] = {};
 
-	/** Card (training/characters/stroller.json): root body, home height, steer and torque scales. */
+	/** Card (data/characters/stroller.json): root body, home height, steer and torque scales. */
 	bool Bind(const mjModel* m, const FString& InPrefix, const FJsonObject& Card);
 
 	virtual bool UpdateState(const mjModel* m, mjData* d) override;

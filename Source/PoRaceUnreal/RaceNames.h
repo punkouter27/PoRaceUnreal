@@ -41,7 +41,7 @@ namespace Race
 	}
 
 	/**
-	 * The qpos address of a slot named as training/contract.py names it: "joint" (a hinge), "joint[k]" (slot k of a
+	 * The qpos address of a slot named as tools/racesim/contract.py names it: "joint" (a hinge), "joint[k]" (slot k of a
 	 * free joint), or "@body[k]" (slot k of the first joint of that body: the Go2's root joint has no name). -1 = none.
 	 */
 	inline int32 QposSlot(const mjModel* m, const FString& SlotName)

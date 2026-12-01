@@ -1,7 +1,7 @@
 {
  "creature": "go2",
  "mujoco": "4.0.0",
- "source": "training/assets/go2/scene_porace.xml",
+ "source": "data/assets/go2/scene_porace.xml",
  "option": {
   "timestep": 0.004,
   "impratio": 100.0,

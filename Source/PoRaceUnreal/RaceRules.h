@@ -1,9 +1,9 @@
 #pragma once
 
-// The race rules, ported from the Unity MultiRaceOrchestrator. training/racelib/race.py is the same code.
+// The race rules, ported from the Unity MultiRaceOrchestrator. tools/racesim/racelib/race.py is the same code.
 // Per physics step, before mj_step: PreStep (every racer's state, then the rules), then Control (every racer's brain).
 // Slice 5: tactics (pass, avoid, block, the lateral step), the yellow flag, the handicap, bump counting, the contact
-// audit. The pure pieces (FYellowFlag, Tactic) are also driven without physics by SelfTest (training/selftest.py).
+// audit. The pure pieces (FYellowFlag, Tactic) are also driven without physics by SelfTest (tools/racesim/selftest.py).
 
 #include "CoreMinimal.h"
 #include "RaceThirdParty.h"
@@ -147,7 +147,7 @@ public:
 
 	/** Where racer i wants to be across the track (lateral, + left); sets its Intent and Passing. */
 	double Tactic(int32 i, double Line);
-	/** The tactics and yellow-flag rules on made-up fields, no physics: the same lines as training/selftest.py. */
+	/** The tactics and yellow-flag rules on made-up fields, no physics: the same lines as tools/racesim/selftest.py. */
 	static TArray<FString> SelfTest();
 
 private:

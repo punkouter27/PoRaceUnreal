@@ -7,8 +7,8 @@
 #   Unreal      UnrealEditor-Cmd -game -windowed (rendered, never -nullrhi) -RaceTest (the level's checks gate it: exit 3 on a failed check)
 #   exact       Python on the model Unreal ran (Saved/PoRace/model_bound_<track>.mjb): the result line, the events (passes,
 #               yellow flags) and the contact audit must be identical
-#   self test   the tactics and yellow-flag rules without physics (-RaceSelfTest vs training/selftest.py): identical lines
-#   reference   Python on the track file (training/assets/tracks/<track>.xml): finish times within 1 %
+#   self test   the tactics and yellow-flag rules without physics (-RaceSelfTest vs tools/racesim/selftest.py): identical lines
+#   reference   Python on the track file (data/assets/tracks/<track>.xml): finish times within 1 %
 #               (URLab simplifies the drawn meshes, which reorders contacts at rounding level; docs/20261110/slice2.md)
 # Writes Saved/PoRace/regress_<track>.json and prints a table. Exit 1 if any seed fails.
 
@@ -109,7 +109,7 @@ Write-Host ("Unreal: {0} races in {1:N0} s" -f $SeedList.Count, ((Get-Date) - $t
 $Mjb = Join-Path $Root "Saved\PoRace\model_bound_$Track.mjb"
 $rows = @()
 $failed = 0
-Push-Location (Join-Path $Root "training")
+Push-Location (Join-Path $Root "tools/racesim")
 try {
     foreach ($j in $jobs) {
         $s = $j.Seed

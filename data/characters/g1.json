@@ -14,6 +14,6 @@
  "terrains": [
   "flat"
  ],
- "model": "training/g1/assets/g1_porace.xml",
+ "model": "data/assets/g1/g1_porace.xml",
  "_note": "Roster stub (Slice 4): listed as not ready until a brain graduates and passes the gates."
 }

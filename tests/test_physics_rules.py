@@ -12,7 +12,7 @@ import mujoco
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-TRACKS = sorted((ROOT / "training" / "models" / "tracks").glob("*_fingerprint.json"))
+TRACKS = sorted((ROOT / "data" / "models" / "tracks").glob("*_fingerprint.json"))
 WHEELS = {"stroller_wheel_front", "stroller_wheel_rear_l", "stroller_wheel_rear_r"}
 # the stroller is a vehicle: its steering servo and wheel motors are bounded by ctrlrange, not forcerange
 VEHICLE_ACTUATORS = {"stroller_steer", "stroller_wheel_rear_l", "stroller_wheel_rear_r"}

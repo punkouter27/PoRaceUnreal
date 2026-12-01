@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from go2 import constants as C  # noqa: E402
 from go2.sim import DEFAULT, Go2Sim, Q, V, brain  # noqa: E402
 
-PARITY = C.ROOT_PATH.parent / "docs" / "parity"
+PARITY = C.APP_ROOT / "docs" / "parity"
 SEEDS = 10
 IMPRATIO = None  # --impratio: run the checks at another impratio (a race with a human runs at 1)
 rows, failed = [], []

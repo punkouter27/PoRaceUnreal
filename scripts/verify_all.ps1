@@ -32,13 +32,13 @@ function Step($Group, $Name, $Script) {
     if ($code -ne 0) { Write-Host "  -> FAILED (exit $code)" -ForegroundColor Red } else { Write-Host "  -> PASS" -ForegroundColor Green }
 }
 
-Push-Location (Join-Path $Root "training")
+Push-Location (Join-Path $Root "tools/racesim")
 try {
     Step "salvage" "Salvaged brains, models and cards load" { & uv @Py (Join-Path $Root "tools\salvage_check.py") }
     Step "contract" "Generated contract files are up to date" { & uv @Py contract.py --check }
     Step "brains" "Go2 brains pass their rungs on this MuJoCo" { & uv @Py version_check.py }
     Step "brains" "Matt's brain reproduces his training run and passes his rungs" { & uv @Py human_check.py --creature matt }
-    Step "brains" "The stroller's brain passes its ladder (hold, straight, turns, reverse, 100 race-range runs)" { & uv @Py stroller/sim.py ladder }
+    Step "brains" "The stroller's brain passes its ladder (hold, straight, turns, reverse, 100 race-range runs)" { & uv @Py stroller_ladder.py ladder }
     Step "race" "Rules self test: tactics (pass, avoid, block, hold a pass) and the yellow flag" { & uv @Py selftest.py }
     Step "race" "Reference races: Planar Sprint (Blue + Matt, a flip, Matt flipped alone), Flat Oval 2 laps, with the handicap and the contact gate" {
         & uv @Py race.py planar_sprint --seed 1

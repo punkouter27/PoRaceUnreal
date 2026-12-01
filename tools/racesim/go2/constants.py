@@ -1,4 +1,5 @@
-"""Go2 constants shared by every training env. Single source of truth for ordering.
+"""Go2 constants shared by the reference race and the runtime checks. Single source of truth for ordering.
+(The trainer keeps its own copy in PoPunkouterSoftware/docs/unite/tasks/poraceunreal/go2/constants.py.)
 
 Order everywhere (qpos[7:], qvel[6:], ctrl, obs slices, action index): FL, FR, RL, RR x hip, thigh, calf.
 docs/joint_order.md is the human copy of the same table and must stay in sync.
@@ -6,8 +7,10 @@ docs/joint_order.md is the human copy of the same table and must stay in sync.
 
 from pathlib import Path
 
-ROOT_PATH = Path(__file__).resolve().parent.parent
-ASSET_PATH = ROOT_PATH / "assets" / "go2"
+ROOT_PATH = Path(__file__).resolve().parent.parent  # tools/racesim
+APP_ROOT = ROOT_PATH.parent.parent  # the repo root
+DATA_PATH = APP_ROOT / "data"  # runtime data: models, brains, tracks, cards
+ASSET_PATH = DATA_PATH / "assets" / "go2"
 SCENE_XML = ASSET_PATH / "scene_porace.xml"
 ROBOT_XML = ASSET_PATH / "go2_porace.xml"
 

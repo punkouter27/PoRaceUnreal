@@ -1,7 +1,7 @@
 {
  "creature": "stroller",
  "mujoco": "4.0.0",
- "source": "training/stroller/assets/stroller_porace.xml",
+ "source": "data/assets/stroller/stroller_porace.xml",
  "option": {
   "timestep": 0.004,
   "impratio": 100.0,

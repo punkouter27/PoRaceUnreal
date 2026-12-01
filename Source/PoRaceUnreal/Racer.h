@@ -1,6 +1,6 @@
 #pragma once
 
-// What the race needs from any racing body in the shared model (FGo2Racer, FHumanRacer). training/racelib's racers
+// What the race needs from any racing body in the shared model (FGo2Racer, FHumanRacer). tools/racesim/racelib's racers
 // have the same members (Python duck typing). Call order per physics step, before mj_step: UpdateState (the race,
 // which may then reset or re-command the racer), then Control.
 

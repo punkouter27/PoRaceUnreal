@@ -8,8 +8,8 @@ class UPoseableMeshComponent;
 
 /**
  * The stroller's scanned mesh (the source FBX SK_Stroller.fbx, imported to Content/Project/Agents/Racers), posed from its MuJoCo bodies
- * every frame (drawing only). The rig has a root bone and one bone per wheel at the hub (training/stroller/make_model.py
- * uses the same hub positions), so the mesh rides the chassis body and each wheel bone turns with its wheel body (the
+ * every frame (drawing only). The rig has a root bone and one bone per wheel at the hub (stroller/make_model.py in
+ * PoPunkouterSoftware/docs/unite/tasks/poraceunreal uses the same hub positions), so the mesh rides the chassis body and each wheel bone turns with its wheel body (the
  * front one also steers). Mesh-to-chassis alignment is measured at start from the three hubs, not assumed from the FBX
  * axes. URLab's drawn boxes and cylinders of this racer are hidden; the scan replaces them.
  */

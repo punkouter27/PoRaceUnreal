@@ -424,7 +424,7 @@ void ARaceHUD::ReportShowcase()
 	if (Race.Rows.Num() > 0)
 	{
 		Showcase->ReportEpisodeReward(static_cast<float>(Race.Rows[0].Distance));
-		// curriculum stage: the leader's brain, named by the rung its training reached (training/reward_config.json)
+		// curriculum stage: the leader's brain, named by the rung its training reached (data/reward_config.json)
 		const FRaceRacerInfo* Leader = RaceRegistry::FindRacer(Roster, Race.Rows[0].Name.ToLower());
 		const FString Brain = Leader ? Leader->Brain : FString();
 		FString Stage = Brain.IsEmpty() ? TEXT("n/a") : Brain;

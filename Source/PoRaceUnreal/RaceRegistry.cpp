@@ -49,9 +49,9 @@ FString RaceRegistry::LevelOf(const FString& TrackId)
 TArray<FRaceTrackInfo> RaceRegistry::Tracks()
 {
 	TArray<FRaceTrackInfo> Out;
-	for (const FString& File : JsonFiles(TEXT("training/tracks")))
+	for (const FString& File : JsonFiles(TEXT("data/tracks")))
 	{
-		const TSharedPtr<FJsonObject> J = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("training/tracks"), File));
+		const TSharedPtr<FJsonObject> J = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("data/tracks"), File));
 		if (!J) continue;
 		FRaceTrackInfo& T = Out.AddDefaulted_GetRef();
 		T.Id = J->GetStringField(TEXT("id"));
@@ -68,7 +68,7 @@ TArray<FRaceTrackInfo> RaceRegistry::Tracks()
 		}
 		T.Level = LevelOf(T.Id);
 		T.bBuilt = FPackageName::DoesPackageExist(T.Level);
-		if (const TSharedPtr<FJsonObject> Fp = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("training/models/tracks"), T.Id + TEXT("_fingerprint.json"))))
+		if (const TSharedPtr<FJsonObject> Fp = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("data/models/tracks"), T.Id + TEXT("_fingerprint.json"))))
 			for (const TSharedPtr<FJsonValue>& R : Fp->GetArrayField(TEXT("racers"))) T.Racers.Add(R->AsObject()->GetStringField(TEXT("name")).ToLower());
 		T.bBuilt &= T.Racers.Num() > 0;
 	}
@@ -78,9 +78,9 @@ TArray<FRaceTrackInfo> RaceRegistry::Tracks()
 TArray<FRaceRacerInfo> RaceRegistry::Racers()
 {
 	TArray<FRaceRacerInfo> Out;
-	for (const FString& File : JsonFiles(TEXT("training/characters")))
+	for (const FString& File : JsonFiles(TEXT("data/characters")))
 	{
-		const TSharedPtr<FJsonObject> J = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("training/characters"), File));
+		const TSharedPtr<FJsonObject> J = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("data/characters"), File));
 		if (!J) continue;
 		FRaceRacerInfo& R = Out.AddDefaulted_GetRef();
 		R.Card = FPaths::GetBaseFilename(File);

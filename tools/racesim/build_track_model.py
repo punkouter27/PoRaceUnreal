@@ -3,14 +3,14 @@
     uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy python build_track_model.py planar_sprint [--racers go2]
 
 Writes
-  training/assets/tracks/<track>.xml              the model (meshes are read from the creatures' own asset folders)
-  training/models/tracks/<track>_fingerprint.json options, the world geoms' exact numbers, the racer roster
+  data/assets/tracks/<track>.xml              the model (meshes are read from the creatures' own asset folders)
+  data/models/tracks/<track>_fingerprint.json options, the world geoms' exact numbers, the racer roster
 
 Rails: one box per centre-line segment and side, 0.3 m tall and 0.1 m thick, at the half width (mitred at corners, 6 m
 past the ends of an open track): Unity's TrackBuilder, as MuJoCo geoms. The floor and options are the Go2 training
 scene's. Banked surfaces and obstacles arrive in Slice 6.
 Racers are attached with a name prefix ("blue_"), so one model holds them all; their numbers come from the
-creature fingerprint (training/contract.py).
+creature fingerprint (tools/racesim/contract.py).
 """
 
 import argparse
@@ -27,14 +27,14 @@ from contract import OPT_SCALARS, OPT_VECTORS, floats, option  # noqa: E402
 from go2 import constants as G  # noqa: E402
 from racelib.track import Track, left  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "training" / "assets" / "tracks"
-MODELS = ROOT / "training" / "models" / "tracks"
+ROOT = Path(__file__).resolve().parents[2]
+ASSETS = ROOT / "data" / "assets" / "tracks"
+MODELS = ROOT / "data" / "models" / "tracks"
 RAIL_HALF_HEIGHT, RAIL_HALF_THICK, RAIL_OVERLAP, OPEN_END = 0.15, 0.05, 0.06, 6.0
 
 
 def card(name):
-    return json.loads((ROOT / "training" / "characters" / f"{name}.json").read_text(encoding="utf-8"))
+    return json.loads((ROOT / "data" / "characters" / f"{name}.json").read_text(encoding="utf-8"))
 
 
 def rails(track: Track):
@@ -179,7 +179,7 @@ def build(track_id, racer_cards):
         )
     fp = {
         "track": track_id,
-        "model": f"training/assets/tracks/{track_id}.xml",
+        "model": f"data/assets/tracks/{track_id}.xml",
         "option": option(m2),
         "world": {"geoms": geoms},
         "racers": roster,

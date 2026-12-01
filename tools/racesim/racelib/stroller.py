@@ -1,7 +1,7 @@
 """The stroller (a wheeled racer) in a shared race model: one rolling brain, no get-up (a tipped stroller is reset after
 5 s, like any fallen racer). Source/PoRaceUnreal/RacerStroller.cpp is the same class line for line.
 
-Brain loop = training/stroller/env.py's step: the observation from the state before this decision, action clipped to
+Brain loop = PoPunkouterSoftware/docs/unite/tasks/poraceunreal/stroller/env.py's step: the observation from the state before this decision, action clipped to
 [-1, 1], ctrl = action x (steer max, wheel torque, wheel torque), held for DECIMATION physics steps. The race's command
 is slewed into the one the brain sees (it trained on jumps; slewing only makes the race gentler).
 Same call order as Go2Racer: update_state() (the race), then control().

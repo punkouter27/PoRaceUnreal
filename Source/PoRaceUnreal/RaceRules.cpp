@@ -492,7 +492,7 @@ FString FRaceRules::ResultLine() const
 	return Out;
 }
 
-// --- self test (training/selftest.py prints the same lines) -------------------------------------------------------------
+// --- self test (tools/racesim/selftest.py prints the same lines) -------------------------------------------------------------
 
 TArray<FString> FRaceRules::SelfTest()
 {

@@ -21,8 +21,8 @@
   0.5,
   1.0
  ],
- "fingerprint": "training/models/go2_fingerprint.json",
- "model": "training/assets/go2/go2_porace.xml",
+ "fingerprint": "data/models/go2_fingerprint.json",
+ "model": "data/assets/go2/go2_porace.xml",
  "rootBody": "base",
  "homeHeight": 0.27,
  "cruise": 1.5,
@@ -39,7 +39,7 @@
   "steeple": "go2_loco_steeple",
   "getup": "go2_getup"
  },
- "_brains_note": "Locomotion brain per track terrain, as the Unity TrackBuilder assigned them (banked and steeple both run the graduated steeple brain s7; go2_loco_bank r7 is the fallback). Files: training/models/brains/<name>.onnx.",
+ "_brains_note": "Locomotion brain per track terrain, as the Unity TrackBuilder assigned them (banked and steeple both run the graduated steeple brain s7; go2_loco_bank r7 is the fallback). Files: data/models/brains/<name>.onnx.",
  "kind": "go2",
  "holdsHeadingAtRest": false,
  "impratio": 100.0,

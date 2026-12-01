@@ -57,9 +57,9 @@ struct FRaceHud
 /**
  * The controller of a URLab articulation, on the physics thread. Two jobs:
  *  - a track model (TrackFingerprint set): every racer of the roster and the race rules (RaceRules.h), one step
- *    before each mj_step, exactly as training/race.py steps them;
+ *    before each mj_step, exactly as tools/racesim/race.py steps them;
  *  - the parity testbed (TrackFingerprint empty): one Go2, replayed or driven by its brain, recorded for
- *    training/parity_check.py.
+ *    tools/racesim/parity_check.py.
  *
  * Command line:
  *   race     -RaceTest  -Seed=<n>  -Laps=<n>  -Racers=<a,b>  -RaceFlipAt=<s> [-RaceFlipCount=<n>]  -RaceLimit=<s>
@@ -76,13 +76,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "PoRace")
 	ERaceControlMode Mode = ERaceControlMode::Policy;
 
-	/** A track's fingerprint (training/build_track_model.py): options, the world's numbers and the racer roster. */
+	/** A track's fingerprint (tools/racesim/build_track_model.py): options, the world's numbers and the racer roster. */
 	UPROPERTY(EditAnywhere, Category = "PoRace|Race")
 	FString TrackFingerprint;
 
-	/** Testbed: the creature's fingerprint (training/contract.py). */
+	/** Testbed: the creature's fingerprint (tools/racesim/contract.py). */
 	UPROPERTY(EditAnywhere, Category = "PoRace|Testbed")
-	FString Fingerprint = TEXT("training/models/go2_fingerprint.json");
+	FString Fingerprint = TEXT("data/models/go2_fingerprint.json");
 
 	/** Testbed: the locomotion brain (an imported .onnx). `-RaceBrain=<.onnx>` loads a file instead. */
 	UPROPERTY(EditAnywhere, Category = "PoRace|Testbed")

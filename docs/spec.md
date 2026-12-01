@@ -14,7 +14,7 @@ One rule above all: **MuJoCo moves the racers; Unreal only draws them.** Chaos n
 | MuJoCo version | **4.0.0** in the trainer, URLab, Android and web (`mujoco`, `mujoco-warp` 4.0.0; needs Python 3.11+) | Owner's call 2026-11-10. Brains were trained on 3.15.0: each is re-gated on 4.0.0 and retrained only if it fails. All salvaged models compile on 4.0.0 |
 | Brains | ONNX. Windows: NNE ONNX Runtime. Android: NNE Basic CPU with weights exported to `.bin` | PoSlapUnreal: UE 5.8 has no ONNX runtime on Android |
 | Trainer | PoRace's Docker trainer moved as is (`mujoco_playground` on MuJoCo Warp, Brax PPO) | Graduated brains and gates depend on it |
-| Reference runtime | Python CPU MuJoCo race (`training/race.py`), new, ported from `MultiRaceOrchestrator` | Makes the rules testable without Unreal and gives the browser a second implementation to check against |
+| Reference runtime | Python CPU MuJoCo race (`tools/racesim/race.py`), new, ported from `MultiRaceOrchestrator` | Makes the rules testable without Unreal and gives the browser a second implementation to check against |
 | Browser | Separate lightweight app in `Web/`: MuJoCo WASM + onnxruntime-web + three.js | PoSlapUnreal pattern; Unreal does not target the browser |
 | Rendering | Windows: Lumen, Nanite, virtual shadow maps, Niagara. Android: mobile renderer, baked or simple lighting, device profiles | PRD H1, H2 |
 | UI | C++ HUD (Canvas) following `SlapHUD*`, portrait first | PoSlapUnreal pattern; scriptable and testable from the command line |
@@ -26,7 +26,7 @@ One rule above all: **MuJoCo moves the racers; Unreal only draws them.** Chaos n
 
 1. **MuJoCo 4.0.0.** A major version step on three fronts. (a) PoSlap's URLab is pinned to 3.10.0 and must build against 4.0.0; API changes may need plugin patches. (b) The trainer moves from `playground` 0.2.0 to the release that pairs with MuJoCo 4 (1.0.1), which may change the env and PPO APIs. (c) Brains trained on 3.15.0 may behave differently; Slice 1 re-runs each brain's ladder in Python on 4.0.0 first, and a brain that fails is retrained (owner approved retraining).
 2. **URLab rebuilds the model.** PoSlapUnreal found that URLab's rebuilt model differs from the source XML by float residues. The parity check therefore steps URLab's compiled `.mjb`, not the XML.
-3. **Mixed step settings.** Blue uses `impratio 100, iterations 1`; Matt's model sets its own options. One MuJoCo model has one option block. The Unity version already ran them together, so the combined option values are copied from it and recorded in `training/contract.py`.
+3. **Mixed step settings.** Blue uses `impratio 100, iterations 1`; Matt's model sets its own options. One MuJoCo model has one option block. The Unity version already ran them together, so the combined option values are copied from it and recorded in `tools/racesim/contract.py`.
 4. **Roster selection.** URLab imports a model at edit time, so racers cannot be added at run time. Each track level contains every ready racer; unpicked racers are parked off track with contacts off and their brain idle, as the Unity version did.
 5. **Mesh geoms on banked and obstacle tracks.** Banked Oval uses 324 convex mesh pieces. URLab's import of these needs checking in Slice 6.
 
@@ -45,7 +45,9 @@ PoRaceUnreal/
     Data/                     staged as non-UFS files in packaged builds
   Config/
   scripts/                    Unreal editor Python: build_track.py, set_brain.py, setup_urlab.ps1, verify_all.ps1
-  training/                   Docker trainer, envs, gates, race.py (reference), models/, final/
+  data/                       runtime data: tracks/, characters/, models/ (brains, fingerprints), assets/ (MJCF), final/
+  tools/racesim/              Python reference race (race.py, racelib/), contract.py, parity and brain checks
+                              (the trainer moved to PoPunkouterSoftware/docs/unite/tasks/poraceunreal on 2026-12-01)
   tools/blender/              rig and prop scripts
   tests/                      pytest suite (contract, rng, models + brains, rules self-test, reference race, rewards)
   web/                        static showcase site + /diag (web/build.py), deployed to swa-poraceunreal
@@ -57,11 +59,11 @@ PoRaceUnreal/
 
 | Runtime | Where | Role |
 |---|---|---|
-| Python CPU MuJoCo | `training/race.py` | **Reference.** Race rules, director inputs, state machine. Writes race logs |
+| Python CPU MuJoCo | `tools/racesim/race.py` | **Reference.** Race rules, director inputs, state machine. Writes race logs |
 | Unreal (URLab + NNE) | `Source/PoRaceUnreal/` | The game on Windows and Android |
 | Browser (MuJoCo WASM) | `Web/` | Spectator site |
 
-Constants shared by all three (step, decimation, observation layouts, joint order, tactic limits, reset timers) live in `training/contract.py`. A script generates `Source/PoRaceUnreal/RaceContract.gen.h` and `Web/contract.gen.js` from it, and `verify_all.ps1` fails if the generated files are stale. This replaces the hand-duplicated constants that PoSlapUnreal carries.
+Constants shared by all three (step, decimation, observation layouts, joint order, tactic limits, reset timers) live in `tools/racesim/contract.py`. A script generates `Source/PoRaceUnreal/RaceContract.gen.h` and `Web/contract.gen.js` from it, and `verify_all.ps1` fails if the generated files are stale. This replaces the hand-duplicated constants that PoSlapUnreal carries.
 
 ### 2.2 Physics contract (carried from PoRace, frozen)
 
@@ -104,17 +106,17 @@ A race test prints one result line per race in the Unity format (`FINISHED|DNF m
 
 ## 3. Data model
 
-**Creature card** (`training/characters/<name>.json`, imported to `UCreatureDefinition`): id, display name, kind (dog / human / robot), height, mass, colour, name prefix, actuator count, observation size, brains by skill, cruise speed range, max yaw rate, eligible track kinds, ready flag, traits, sound bank.
+**Creature card** (`data/characters/<name>.json`, imported to `UCreatureDefinition`): id, display name, kind (dog / human / robot), height, mass, colour, name prefix, actuator count, observation size, brains by skill, cruise speed range, max yaw rate, eligible track kinds, ready flag, traits, sound bank.
 
-**Track definition** (`training/tracks/<name>.json`, imported to `UTrackDefinition`): id, display name, centre-line polyline (metres, MuJoCo frame), closed flag, width, bank profile, obstacles, lap range, eligible kinds, grid slots, checkpoint spacing.
+**Track definition** (`data/tracks/<name>.json`, imported to `UTrackDefinition`): id, display name, centre-line polyline (metres, MuJoCo frame), closed flag, width, bank profile, obstacles, lap range, eligible kinds, grid slots, checkpoint spacing.
 
 **Saved state** (`Saved/PoRace/`): `elo.json`, `season.json`, `tournament.json`, `splits_<track>_L<laps>.json`, `getup_records.json`, `ghost_<track>.bin`, race logs `Logs/Race/<YYMMDD>/*.jsonl`. Never written under `-RaceTest`.
 
 ## 4. Pipelines
 
-**Body:** Blender source → `tools/blender/*` → MJCF in `training/models/<name>/` → `training/check_model.py` gate → `training/build_track_model.py` composes track + every ready racer into one MJCF → `scripts/build_track.py` imports it through URLab into `/Game/Project/Environments/Levels/L_<Track>`.
+**Body:** Blender source → `tools/blender/*` → MJCF in `data/assets/<name>/` → `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/check_model.py` gate → `tools/racesim/build_track_model.py` composes track + every ready racer into one MJCF → `scripts/build_track.py` imports it through URLab into `/Game/Project/Environments/Levels/L_<Track>`.
 
-**Brain:** `training/train.py` → ladder → graduation (100 straight trials) → `export_onnx.py` → `training/models/brains/<name>_<skill>.onnx` → `export_cpu_brains.py` → `Content/Data/Brains/*.bin` → `scripts/set_brain.py`.
+**Brain:** `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/train.py` → ladder → graduation (100 straight trials) → `export_onnx.py` → `data/models/brains/<name>_<skill>.onnx` → `export_cpu_brains.py` → `Content/Data/Brains/*.bin` → `scripts/set_brain.py`.
 
 **Track:** track JSON → `build_track_model.py` (rails, obstacles, bank as MuJoCo geoms) → `scripts/build_track.py` (level, visual meshes, lighting, trackside props).
 
@@ -122,10 +124,10 @@ A race test prints one result line per race in the Unity format (`FINISHED|DNF m
 
 | Gate | Pass condition | Tool |
 |---|---|---|
-| Model readback | Compiled `.mjb` matches the source model field by field | `training/compare_models.py` |
-| Zero-brain hold | 2 s home pose, max joint difference < 1e-6 | `-ParityDir`, `training/zero_brain.py` |
-| Replay | Recorded actions: every body within 1 mm at every step; brain output difference < 1e-4 | `-Replay`, `training/replay_check.py` |
-| Closed loop | 5 s live: base within 1 cm, same fall outcome | `training/compare_closed_loop.py` |
+| Model readback | Compiled `.mjb` matches the source model field by field | `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/compare_models.py` |
+| Zero-brain hold | 2 s home pose, max joint difference < 1e-6 | `-ParityDir`, `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/zero_brain.py` |
+| Replay | Recorded actions: every body within 1 mm at every step; brain output difference < 1e-4 | `-Replay`, `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/replay_check.py` |
+| Closed loop | 5 s live: base within 1 cm, same fall outcome | `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/compare_closed_loop.py` |
 | Race regression | Per track, seeds 1–5: finishers, times, resets against the Python reference race and the Unity times logged in `docs/unity_tasks.md` | `scripts/regress.ps1` |
 | No Chaos | No racer, rail or obstacle has a simulating physics body | `-RaceTest` startup assert |
 | Contact audit | Deepest penetration per contact class under limit | `-ContactGate` |
@@ -139,13 +141,13 @@ A race test prints one result line per race in the Unity format (`FINISHED|DNF m
 
 | From `PoRace/` | To `PoRaceUnreal/` | Notes |
 |---|---|---|
-| `training/` (all) | `training/` | Trainer, envs, gates, `final/` checkpoints and `matt_m20.onnx` |
-| `Assets/Policies/*.onnx` | `training/models/brains/` | 5 Go2 brains, Matt, zero policy |
-| `Assets/MuJoCo/**` | `training/models/unity_flat/` | Reference only; Unreal imports from the trainer's source MJCF |
+| `training/` (all) | `data/` (runtime data); the trainer is in `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/` since 2026-12-01 | Trainer, envs, gates, `final/` checkpoints and `matt_m20.onnx` |
+| `Assets/Policies/*.onnx` | `data/models/brains/` | 5 Go2 brains, Matt, zero policy |
+| `Assets/MuJoCo/**` | `data/models/unity_flat/` | Reference only; Unreal imports from the trainer's source MJCF |
 | `Assets/Art/Raw/*` | `Content/Art/Raw/` | `.blend` sources, `Matt.glb` |
 | `Assets/Art/Exports/GLB/*` | `Content/Art/Exports/` | Matt, Grandma, grandstand, barrier, hurdle, step, rubble, textures |
 | `GrandmaRiggedUnity.*` (repo root) | `Content/Art/Raw/Grandma/` | AccuRig source, expression map |
-| `Assets/Resources/Maps/*.asset`, `Creatures/*.asset` | `training/tracks/*.json`, `training/characters/*.json` | Converted from Unity YAML |
+| `Assets/Resources/Maps/*.asset`, `Creatures/*.asset` | `data/tracks/*.json`, `data/characters/*.json` | Converted from Unity YAML |
 | `tools/blender/`, `tools/prune.py`, `tools/android/` | `tools/` | |
 | `docs/` (all), `rl_optimization_log.md`, `tasks.md` | `docs/`, `docs/unity_tasks.md` | Parity references, ladders, proposals, history |
 | `Assets/Scripts/**`, `Assets/Editor/**`, `Assets/Tests/**` | (was `reference/unity/`) | Read-only source for the port; removed 2026-11-20 (git history keeps it) |

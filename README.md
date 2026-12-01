@@ -6,6 +6,9 @@ Azure Static Web App. Agents and contributors: read [`AGENTS.md`](AGENTS.md) (st
 
 - Verify everything: `powershell -ExecutionPolicy Bypass -File scripts\verify_all.ps1 -Unreal` (AGENTS.md, "Verify").
 - Docs: [`docs/`](docs/) (spec, PRD, plan, slice reports).
+- Layout: runtime data (tracks, cards, brains, fingerprints, MJCF) in [`data/`](data/); the Python reference race and
+  its checks in [`tools/racesim/`](tools/racesim/). This app only loads finished brains: training runs centrally with
+  UNITE, and this app's trainer lives in `../PoPunkouterSoftware/docs/unite/tasks/poraceunreal/`.
 - UI changes: before/after pages in [`SCREENSHOTS/`](SCREENSHOTS/), made with one command that shoots the local
   `web/dist` build at 1366x768 and 390x844 (never the live site):
   `powershell -ExecutionPolicy Bypass -File scripts\screenshots.ps1 -Feature <name> [-Before <git ref> | -BeforeDir <PNGs>]`

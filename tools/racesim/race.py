@@ -27,13 +27,13 @@ from racelib.race import Entry, Race  # noqa: E402
 from racelib.stroller import StrollerRacer  # noqa: E402
 from racelib.track import Track  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def load(track_id, mjb):
     """The track model with the fingerprints' exact numbers, as URacerController::BindRace makes it: the track's options
     and world, then every racer's body (by prefix), then mj_setConst (racelib/model.py)."""
-    fp = json.loads((ROOT / "training" / "models" / "tracks" / f"{track_id}_fingerprint.json").read_text())
+    fp = json.loads((ROOT / "data" / "models" / "tracks" / f"{track_id}_fingerprint.json").read_text())
     m = mujoco.MjModel.from_binary_path(str(mjb)) if mjb else mujoco.MjModel.from_xml_path(str(ROOT / fp["model"]))
     apply_option(m, fp["option"])
     missing = apply_numbers(m, fp["world"])
@@ -78,7 +78,7 @@ def main():
     want = [n.strip().lower() for n in a.racers.split(",")] if a.racers else None
     entries, parked = [], []
     for r in fp["racers"]:
-        card = json.loads((ROOT / "training" / "characters" / f"{r['card']}.json").read_text())
+        card = json.loads((ROOT / "data" / "characters" / f"{r['card']}.json").read_text())
         if card["kind"] == "stroller":
             racer = StrollerRacer(m, d, r["prefix"], card, brain(r["brain"]))
         elif card["kind"] == "human":

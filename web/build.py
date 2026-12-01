@@ -135,8 +135,8 @@ def build_replays(site: dict, dist: Path) -> list[dict]:
     index = []
     for rp in site["replays"]:
         rec = json.loads((ROOT / rp["recording"]).read_text(encoding="utf-8"))
-        char = json.loads((ROOT / "training" / "characters" / f"{rp['character']}.json").read_text(encoding="utf-8"))
-        onnx = ROOT / "training" / "models" / "brains" / f"{rp['brain']}.onnx"
+        char = json.loads((ROOT / "data" / "characters" / f"{rp['character']}.json").read_text(encoding="utf-8"))
+        onnx = ROOT / "data" / "models" / "brains" / f"{rp['brain']}.onnx"
         frames = rec["frames"]
         obs = np.array([f["obs"] for f in frames], np.float32)
         act = np.array([f["action"] for f in frames], np.float32)
@@ -204,7 +204,7 @@ def build_replays(site: dict, dist: Path) -> list[dict]:
     return index
 
 
-STAGES = json.loads((ROOT / "training" / "reward_config.json").read_text(encoding="utf-8"))["curriculum"]
+STAGES = json.loads((ROOT / "data" / "reward_config.json").read_text(encoding="utf-8"))["curriculum"]
 
 
 def build(dist: Path) -> str:

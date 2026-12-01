@@ -12,7 +12,7 @@ import mujoco
 sys.path.insert(0, str(Path(__file__).parent))
 from go2 import constants as C  # noqa: E402
 
-out_dir = C.ROOT_PATH.parent / "Assets" / "MuJoCo"
+out_dir = C.APP_ROOT / "Assets" / "MuJoCo"
 out_dir.mkdir(parents=True, exist_ok=True)
 spec = mujoco.MjSpec.from_file(str(C.SCENE_XML))
 spec.compile()

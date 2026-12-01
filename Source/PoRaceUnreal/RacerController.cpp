@@ -1,5 +1,5 @@
 // URacerController: the race (or the parity testbed) on URLab's physics thread. Every step here has a twin in
-// training/race.py (race) or training/parity_check.py (testbed); change both or the checks fail.
+// tools/racesim/race.py (race) or tools/racesim/parity_check.py (testbed); change both or the checks fail.
 
 #include "RacerController.h"
 
@@ -20,7 +20,7 @@ DEFINE_LOG_CATEGORY(LogRace);
 
 using namespace RaceContract;
 
-static_assert(mjVERSION_HEADER == RaceContract::MuJoCoVersionHeader, "URLab's MuJoCo is not the version the brains are gated on (training/contract.py)");
+static_assert(mjVERSION_HEADER == RaceContract::MuJoCoVersionHeader, "URLab's MuJoCo is not the version the brains are gated on (tools/racesim/contract.py)");
 
 std::atomic<int32> URacerController::CheckFailures = 0;
 
@@ -134,7 +134,7 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 	const TSharedPtr<FJsonObject> Fp = Race::LoadJson(TrackFingerprint);
 	if (!Fp) return false;
 	const FString TrackId = Fp->GetStringField(TEXT("track"));
-	const TSharedPtr<FJsonObject> TrackJson = Race::LoadJson(FString::Printf(TEXT("training/tracks/%s.json"), *TrackId));
+	const TSharedPtr<FJsonObject> TrackJson = Race::LoadJson(FString::Printf(TEXT("data/tracks/%s.json"), *TrackId));
 	if (!TrackJson || !Rules.Track.Load(*TrackJson)) { UE_LOG(LogRace, Error, TEXT("track %s: could not load"), *TrackId); return false; }
 
 	// the training numbers over URLab's rebuild: options, the world, then every racer's body (RaceModel.h)
@@ -157,12 +157,12 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		Missing += RaceModel::ApplyNumbers(m, *Creature->GetObjectField(TEXT("model")), Prefix);
 
 		const FString CardName = R.GetStringField(TEXT("card"));
-		const TSharedPtr<FJsonObject> Card = Race::LoadJson(FString::Printf(TEXT("training/characters/%s.json"), *CardName));
+		const TSharedPtr<FJsonObject> Card = Race::LoadJson(FString::Printf(TEXT("data/characters/%s.json"), *CardName));
 		if (!Card) { bOk = false; continue; }
 		const FString LocoName = R.GetStringField(TEXT("brain"));
 		FString GetupName;
 		R.TryGetStringField(TEXT("getupBrain"), GetupName);
-		auto BrainFile = [&](const FString& Name) { return LoadBrainFile(FString::Printf(TEXT("training/models/brains/%s.onnx"), *Name)); };
+		auto BrainFile = [&](const FString& Name) { return LoadBrainFile(FString::Printf(TEXT("data/models/brains/%s.onnx"), *Name)); };
 		TUniquePtr<FRacer> Racer;
 		if (Card->GetStringField(TEXT("kind")) == TEXT("stroller"))
 		{

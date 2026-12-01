@@ -1,7 +1,7 @@
 #pragma once
 
-// The roster and the track list for the menu, from the same JSON the races read (training/characters/*.json,
-// training/tracks/*.json, training/models/tracks/*_fingerprint.json). A new card or track file shows up here with no
+// The roster and the track list for the menu, from the same JSON the races read (data/characters/*.json,
+// data/tracks/*.json, data/models/tracks/*_fingerprint.json). A new card or track file shows up here with no
 // code change: a racer as "not ready" until its card says raceable, a track as "not built" until its level exists.
 
 #include "CoreMinimal.h"

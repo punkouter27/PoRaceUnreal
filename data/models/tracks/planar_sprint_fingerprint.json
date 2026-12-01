@@ -1,6 +1,6 @@
 {
  "track": "planar_sprint",
- "model": "training/assets/tracks/planar_sprint.xml",
+ "model": "data/assets/tracks/planar_sprint.xml",
  "option": {
   "timestep": 0.004,
   "impratio": 100.0,
@@ -184,7 +184,7 @@
    "card": "go2",
    "prefix": "blue_",
    "creature": "go2",
-   "fingerprint": "training/models/go2_fingerprint.json",
+   "fingerprint": "data/models/go2_fingerprint.json",
    "color": [
     0.25,
     0.5,
@@ -205,7 +205,7 @@
    "card": "matt",
    "prefix": "matt_",
    "creature": "matt",
-   "fingerprint": "training/models/matt_fingerprint.json",
+   "fingerprint": "data/models/matt_fingerprint.json",
    "color": [
     1.0,
     0.62,
@@ -226,7 +226,7 @@
    "card": "stroller",
    "prefix": "stroller_",
    "creature": "stroller",
-   "fingerprint": "training/models/stroller_fingerprint.json",
+   "fingerprint": "data/models/stroller_fingerprint.json",
    "color": [
     0.95,
     0.35,

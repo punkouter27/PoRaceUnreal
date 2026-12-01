@@ -1,7 +1,8 @@
 #pragma once
 
-// A human racer (Matt; later Grandma) in a shared race model. training/racelib/human.py is the same class line for line:
-// the G1-layout walking brain with its two-foot gait clock (training/g1/sim.py control_step), and the Unity race's
+// A human racer (Matt; later Grandma) in a shared race model. tools/racesim/racelib/human.py is the same class line for line:
+// the G1-layout walking brain with its two-foot gait clock (g1/sim.py control_step in the trainer, now
+// PoPunkouterSoftware/docs/unite/tasks/poraceunreal), and the Unity race's
 // handling of a fall (down -> limp until the 5 s reset; there is no get-up brain).
 
 #include "CoreMinimal.h"
@@ -20,7 +21,7 @@ public:
 	TArray<float> Cmd, LastAction, Obs;	// Cmd: 3; LastAction: Nu; Obs: the last decision's (103)
 	bool bLimp = false;
 
-	/** Card (training/characters/<name>.json) for sensors, gait clock and fall rules; the creature fingerprint for
+	/** Card (data/characters/<name>.json) for sensors, gait clock and fall rules; the creature fingerprint for
 	 *  joints, actuators, the start pose and the root body. */
 	bool Bind(const mjModel* m, const FString& InPrefix, const FJsonObject& Card, const FJsonObject& Creature);
 

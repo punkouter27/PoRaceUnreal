@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-TRACKS = sorted((ROOT / "training" / "models" / "tracks").glob("*_fingerprint.json"))
-BRAINS = sorted((ROOT / "training" / "models" / "brains").glob("*.onnx"))
+TRACKS = sorted((ROOT / "data" / "models" / "tracks").glob("*_fingerprint.json"))
+BRAINS = sorted((ROOT / "data" / "models" / "brains").glob("*.onnx"))
 
 
 @pytest.mark.parametrize("fp", TRACKS, ids=lambda p: p.stem)

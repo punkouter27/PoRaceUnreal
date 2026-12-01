@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from go2.sim import brain  # noqa: E402
 from racelib.human import CTRL_DT, DECIMATION, HumanRacer  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 SEEDS = 10
 rows, failed = [], []
 
@@ -34,7 +34,7 @@ def row(group, name, ok, note, gate=True):
 
 
 def setup(creature):
-    card = json.loads((ROOT / "training" / "characters" / f"{creature}.json").read_text())
+    card = json.loads((ROOT / "data" / "characters" / f"{creature}.json").read_text())
     fp = json.loads((ROOT / card["fingerprint"]).read_text())
     m = mujoco.MjModel.from_xml_path(str(ROOT / card["model"]))
     d = mujoco.MjData(m)

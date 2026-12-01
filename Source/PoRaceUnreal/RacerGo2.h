@@ -1,7 +1,7 @@
 #pragma once
 
 // One Go2 in a shared race model: its two brains, the get-up switch and the auto-reset.
-// training/racelib/go2racer.py is the same class line for line; the brain loop is training/go2/sim.py's, which the
+// tools/racesim/racelib/go2racer.py is the same class line for line; the brain loop is tools/racesim/go2/sim.py's, which the
 // parity gate proved equal to training (docs/20261110/slice1.md).
 
 #include "CoreMinimal.h"

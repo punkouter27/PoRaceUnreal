@@ -1,7 +1,7 @@
 # Go2 joint / actuator / state order (locked)
 
 Same index everywhere: `qpos[7+i]`, `qvel[6+i]`, `ctrl[i]`, `action[i]`, obs joint slices.
-Python copy: `training/go2/constants.py`. C# copy: `Go2Controller.cs` (must match this table).
+Python copy: `tools/racesim/go2/constants.py`. C# copy: `Go2Controller.cs` (must match this table).
 
 | i | joint | actuator | class | joint range (rad) | ctrlrange (rad) | forcerange (N·m) | default pose |
 |---|---|---|---|---|---|---|---|

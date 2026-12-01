@@ -4,7 +4,7 @@
     UnrealEditor-Cmd.exe PoRaceUnreal.uproject -run=pythonscript -script="<abs path>/Scripts/build_track.py" -unattended
 
 Run from PowerShell, not Git Bash (Git Bash rewrites "/Game/..." values into Windows paths).
-Needs training/assets/tracks/<track>.xml and its fingerprint first: python training/build_track_model.py <track>.
+Needs data/assets/tracks/<track>.xml and its fingerprint first: python tools/racesim/build_track_model.py <track>.
 
 Builds /Game/Project/Environments/Levels/L_<Track>:
   - the track model through URLab (floor, rails, every racer) with a URacerController that runs the race
@@ -21,7 +21,7 @@ import sys
 import unreal
 
 PROJ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-sys.path.insert(0, os.path.join(PROJ, "training"))
+sys.path.insert(0, os.path.join(PROJ, "tools", "racesim"))
 from racelib.track import Track  # noqa: E402  (pure Python: math + json)
 
 ASSETS = unreal.EditorAssetLibrary
@@ -75,7 +75,7 @@ def tint(name, rgb):
 
 
 track = Track.load(TRACK)
-FP = json.loads(open(os.path.join(PROJ, f"training/models/tracks/{TRACK}_fingerprint.json"), encoding="utf-8").read())
+FP = json.loads(open(os.path.join(PROJ, f"data/models/tracks/{TRACK}_fingerprint.json"), encoding="utf-8").read())
 
 
 def human_skin(card):
@@ -174,9 +174,7 @@ for old in (
         ASSETS.delete_asset(old)
     if os.path.isfile(disk):
         raise RuntimeError(f"{disk} survived its delete: still referenced? URLab refuses to import over it")
-track_bp = next(
-    a for a in import_file(f"training/assets/tracks/{TRACK}.xml", FOLDER) if isinstance(a, unreal.Blueprint)
-)
+track_bp = next(a for a in import_file(f"data/assets/tracks/{TRACK}.xml", FOLDER) if isinstance(a, unreal.Blueprint))
 ASSETS.rename_asset(track_bp.get_path_name().split(".")[0], BP)  # URLab names it after the XML
 track_bp = ASSETS.load_asset(BP)
 
@@ -193,7 +191,7 @@ if not any(isinstance(lib.get_associated_object(lib.get_data(h)), unreal.RacerCo
 for h in handles:
     obj = lib.get_associated_object(lib.get_data(h))
     if isinstance(obj, unreal.RacerController):
-        obj.set_editor_property("track_fingerprint", f"training/models/tracks/{TRACK}_fingerprint.json")
+        obj.set_editor_property("track_fingerprint", f"data/models/tracks/{TRACK}_fingerprint.json")
         obj.set_editor_property("mode", unreal.RaceControlMode.POLICY)
 unreal.BlueprintEditorLibrary.compile_blueprint(track_bp)
 ASSETS.save_loaded_asset(track_bp)
@@ -288,7 +286,7 @@ log(f"{track.name}: {tiles} tiles, {marks} checkpoint marks")
 
 # ---- human racers: the scan, posed from the MuJoCo bodies (ARacerVisual); URLab's capsules are hidden at run time
 for r in FP["racers"]:
-    card = json.loads(open(os.path.join(PROJ, f"training/characters/{r['card']}.json"), encoding="utf-8").read())
+    card = json.loads(open(os.path.join(PROJ, f"data/characters/{r['card']}.json"), encoding="utf-8").read())
     if card.get("kind") != "human":
         continue
     creature = json.loads(open(os.path.join(PROJ, card["fingerprint"]), encoding="utf-8").read())
@@ -369,7 +367,7 @@ def stroller_skin(card):
 
 # ---- the stroller: its scan, riding the chassis body, wheels turned by their bodies (ARacerVisualStroller)
 for r in FP["racers"]:
-    card = json.loads(open(os.path.join(PROJ, f"training/characters/{r['card']}.json"), encoding="utf-8").read())
+    card = json.loads(open(os.path.join(PROJ, f"data/characters/{r['card']}.json"), encoding="utf-8").read())
     if card.get("kind") != "stroller":
         continue
     mesh, mat = stroller_skin(card)

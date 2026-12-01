@@ -16,7 +16,7 @@ playground G1 joystick env, export_onnx.py and G1Controller run on it unchanged.
     100 a 90 kg body standing still gets floor forces of 3.7x its weight (median), spikes to 700x; impratio 1 gives
     0.98x / 1.7x. A race with Matt compiles the shared model at impratio 1 (rl_optimization_log.md).
 Frames: Blender (x right, y back, z up; Matt faces -Y) -> MuJoCo (x forward, y left, z up): (x, y, z) -> (-y, x, z).
-Writes training/matt/assets/matt_porace.xml (trainer scene) and training/matt/fit.json (landmarks and fits).
+Writes data/assets/matt/matt_porace.xml (trainer scene) and data/assets/matt/fit.json (landmarks and fits).
 """
 
 import json
@@ -64,7 +64,7 @@ CREATURE = _argv[_argv.index("--creature") + 1] if "--creature" in _argv else "m
 PRO = PROFILES[CREATURE]
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.path.join(ROOT, "training", CREATURE)
+OUT = os.path.join(ROOT, "data", "assets", CREATURE)
 BODY_MASS = PRO["mass"]  # kg. Matt: BMI 25 at 1.89 m (his weight unknown). Grandma: BMI 29 at 1.58 m (stocky build)
 FRAC = {
     "pelvis": 0.142,
@@ -417,8 +417,8 @@ xml = f"""<mujoco model="{CREATURE} scene">
   </keyframe>
 </mujoco>
 """
-os.makedirs(os.path.join(OUT, "assets"), exist_ok=True)
-with open(os.path.join(OUT, "assets", f"{CREATURE}_porace.xml"), "w") as fh:
+os.makedirs(OUT, exist_ok=True)
+with open(os.path.join(OUT, f"{CREATURE}_porace.xml"), "w") as fh:
     fh.write(xml)
 fit = {
     "landmarks": {k: list(v) for k, v in L.items()},

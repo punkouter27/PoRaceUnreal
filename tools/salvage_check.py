@@ -21,11 +21,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # source (relative to the Unity project) -> destination (relative to this repo)
 TREES = [
-    ("training", "training"),
+    # The Unity project's training/ tree is no longer compared: its data is in data/ (checked below) and its trainer
+    # moved to PoPunkouterSoftware/docs/unite/tasks/poraceunreal (2026-12-01).
     ("tools/blender", "tools/blender"),
     ("tools/android", "tools/android"),
-    ("Assets/Policies", "training/models/brains"),
-    ("Assets/MuJoCo", "training/models/unity_flat"),
+    ("Assets/Policies", "data/models/brains"),
+    ("Assets/MuJoCo", "data/models/unity_flat"),
     ("Assets/Art/Raw", "Content/Art/Raw"),
     ("Assets/Art/Exports/GLB", "Content/Art/Exports"),
     ("docs", "docs"),
@@ -46,27 +47,27 @@ SKIP_SUFFIX = {".meta", ".pyc"}
 
 # brain -> (observation size, action size)
 BRAINS = {
-    "training/models/brains/go2_loco.onnx": (48, 12),
-    "training/models/brains/go2_loco_fast.onnx": (48, 12),
-    "training/models/brains/go2_loco_bank.onnx": (48, 12),
-    "training/models/brains/go2_loco_steeple.onnx": (48, 12),
-    "training/models/brains/go2_getup.onnx": (42, 12),
-    "training/models/brains/zero_policy.onnx": (48, 12),
-    "training/models/brains/matt_loco.onnx": (103, 29),
-    "training/final/matt_m20.onnx": (103, 29),
-    "training/final/grandma_g14.onnx": (103, 29),
+    "data/models/brains/go2_loco.onnx": (48, 12),
+    "data/models/brains/go2_loco_fast.onnx": (48, 12),
+    "data/models/brains/go2_loco_bank.onnx": (48, 12),
+    "data/models/brains/go2_loco_steeple.onnx": (48, 12),
+    "data/models/brains/go2_getup.onnx": (42, 12),
+    "data/models/brains/zero_policy.onnx": (48, 12),
+    "data/models/brains/matt_loco.onnx": (103, 29),
+    "data/final/matt_m20.onnx": (103, 29),
+    "data/final/grandma_g14.onnx": (103, 29),
 }
 # model -> actuator count
 MODELS = {
-    "training/assets/go2/scene_porace.xml": 12,
-    "training/assets/go2/scene_steeple.xml": 12,
-    "training/matt/assets/matt_porace.xml": 29,
-    "training/grandma/assets/grandma_porace.xml": 29,
-    "training/g1/assets/g1_porace.xml": None,
-    "training/models/unity_flat/go2_unity.xml": 12,
-    "training/models/unity_flat/matt/matt_unity.xml": None,
-    "training/models/unity_flat/grandma/grandma_unity.xml": None,
-    "training/models/unity_flat/g1/g1_unity.xml": None,
+    "data/assets/go2/scene_porace.xml": 12,
+    "data/assets/go2/scene_steeple.xml": 12,
+    "data/assets/matt/matt_porace.xml": 29,
+    "data/assets/grandma/grandma_porace.xml": 29,
+    "data/assets/g1/g1_porace.xml": None,
+    "data/models/unity_flat/go2_unity.xml": 12,
+    "data/models/unity_flat/matt/matt_unity.xml": None,
+    "data/models/unity_flat/grandma/grandma_unity.xml": None,
+    "data/models/unity_flat/g1/g1_unity.xml": None,
 }
 TRACKS = ["planar_sprint", "flat_oval", "banked_oval", "steeplechase"]
 CHARACTERS = ["go2", "matt", "grandma"]
@@ -144,7 +145,7 @@ def check_models():
 
 def check_cards():
     for name in TRACKS:
-        p = ROOT / "training" / "tracks" / f"{name}.json"
+        p = ROOT / "data" / "tracks" / f"{name}.json"
         try:
             t = json.loads(p.read_text(encoding="utf-8"))
             ok = len(t["centerline"]) >= 2 and t["halfWidth"] > 0
@@ -155,9 +156,9 @@ def check_cards():
                 f"{t['displayName']}, {len(t['centerline'])} points, closed={t['closed']}",
             )
         except Exception as e:  # noqa: BLE001
-            row("card", f"training/tracks/{name}.json", False, f"{type(e).__name__}: {e}")
+            row("card", f"data/tracks/{name}.json", False, f"{type(e).__name__}: {e}")
     for name in CHARACTERS:
-        p = ROOT / "training" / "characters" / f"{name}.json"
+        p = ROOT / "data" / "characters" / f"{name}.json"
         try:
             c = json.loads(p.read_text(encoding="utf-8"))
             row(
@@ -167,7 +168,7 @@ def check_cards():
                 f"{c['displayName']}, raceable={c.get('raceable')}",
             )
         except Exception as e:  # noqa: BLE001
-            row("card", f"training/characters/{name}.json", False, f"{type(e).__name__}: {e}")
+            row("card", f"data/characters/{name}.json", False, f"{type(e).__name__}: {e}")
 
 
 def main() -> int:

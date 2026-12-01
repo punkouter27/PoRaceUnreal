@@ -4,7 +4,7 @@
 
 URaceRewardConfig::URaceRewardConfig()
 {
-	// Same order and values as training/reward_config.json "curriculum".
+	// Same order and values as data/reward_config.json "curriculum".
 	AddStage(TEXT("r0"), 1.0f, TEXT("pass fraction of seeded eval episodes: stand 10 s on a zero command"));
 	AddStage(TEXT("r1"), 1.0f, TEXT("pass fraction: velocity tracking error < 0.2 m/s"));
 	AddStage(TEXT("r2"), 0.9f, TEXT("pass fraction: 30 N.s push + 1 kg cube drop"));

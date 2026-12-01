@@ -32,7 +32,7 @@ jobs:
       # Only the LFS files the tests and the site need (brains, MJCF meshes, showcase screenshots), cached between runs
       # so the LFS bandwidth is spent once per change of those files.
       - name: List the needed LFS objects
-        run: git lfs ls-files -l -I "training/assets/**,training/models/**,SCREENSHOTS/slice4/*" | cut -d' ' -f1 | sort > .lfs-needed
+        run: git lfs ls-files -l -I "data/assets/**,data/models/**,SCREENSHOTS/slice4/*" | cut -d' ' -f1 | sort > .lfs-needed
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -40,7 +40,7 @@ jobs:
           key: lfs-${{ hashFiles('.lfs-needed') }}
 
       - name: Pull LFS files (brains, meshes, screenshots)
-        run: git lfs pull --include="training/assets/**,training/models/**,SCREENSHOTS/slice4/*"
+        run: git lfs pull --include="data/assets/**,data/models/**,SCREENSHOTS/slice4/*"
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -50,7 +50,6 @@ jobs:
       - name: Install Python dependencies
         run: >
           python -m pip install "pytest>=8.0" "ruff==0.17.6" "mujoco==4.0.0" numpy onnxruntime
-          "playground==0.2.0" "jax==0.11.2" ml-collections
 
       - name: Lint
         run: ruff check .

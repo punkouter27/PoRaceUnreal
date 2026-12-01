@@ -31,11 +31,11 @@ sys.path.insert(0, str(Path(__file__).parent))
 from go2 import constants as C  # noqa: E402
 from go2.sim import DEFAULT, Go2Sim, brain, find, qpos_slot  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
-REPLAYS = ROOT / "training" / "replays"
+ROOT = Path(__file__).resolve().parents[2]
+REPLAYS = ROOT / "Saved" / "PoRace" / "replays"
 SAVED = ROOT / "Saved" / "PoRace"
 MJB = ROOT / "Saved" / "PoRace" / "model_bound.mjb"  # the model as URacerController runs it (after its corrections)
-FP = json.loads((ROOT / "training" / "models" / "go2_fingerprint.json").read_text())
+FP = json.loads((ROOT / "data" / "models" / "go2_fingerprint.json").read_text())
 UE = (
     Path(os.environ.get("UE_ROOT", r"C:\Program Files\Epic Games\UE_5.8"))
     / "Engine"
@@ -61,7 +61,7 @@ def make():
     ref = json.loads((ROOT / "docs" / "parity" / "reference_trajectory.json").read_text())
     for name, ctrl in (("hold", hold), ("replay", [f["ctrl"] for f in ref["frames"]])):
         (REPLAYS / f"go2_{name}.json").write_text(json.dumps({**base, "ctrl": ctrl}))
-        print(f"wrote training/replays/go2_{name}.json ({len(ctrl)} control steps)")
+        print(f"wrote Saved/PoRace/replays/go2_{name}.json ({len(ctrl)} control steps)")
 
 
 # --- the two Python models -------------------------------------------------------------------------------------------
@@ -314,10 +314,10 @@ def launch(name):
         "-FullStdOutLogOutput",
     ]
     if mode == "Replay":
-        args.append(f"-RaceReplay=training/replays/go2_{name}.json")
+        args.append(f"-RaceReplay=Saved/PoRace/replays/go2_{name}.json")
     else:
         args += [
-            f"-RaceBrain=training/models/brains/{POLICY_BRAIN}.onnx",
+            f"-RaceBrain=data/models/brains/{POLICY_BRAIN}.onnx",
             f"-RaceCommand={','.join(str(x) for x in POLICY_COMMAND)}",
             f"-RaceRecord={seconds}",
         ]

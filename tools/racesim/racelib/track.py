@@ -1,4 +1,4 @@
-"""A track as data (training/tracks/<id>.json). The centre line is a polyline in the MuJoCo frame (x forward, y left,
+"""A track as data (data/tracks/<id>.json). The centre line is a polyline in the MuJoCo frame (x forward, y left,
 metres); rails, lanes, grid, checkpoints and steering targets all follow from it. Port of the Unity MapDefinition;
 Source/PoRaceUnreal/RaceTrack.cpp is the same maths.
 """
@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-TRACKS = Path(__file__).resolve().parent.parent / "tracks"
+TRACKS = Path(__file__).resolve().parents[3] / "data" / "tracks"
 
 
 def curve(keys, t, default):

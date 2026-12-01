@@ -20,7 +20,7 @@ from . import constants as C
 
 Q, V = slice(7, C.NQ_ROBOT), slice(6, C.NV_ROBOT)
 DEFAULT = np.array(C.DEFAULT_POSE, np.float32)
-BRAINS = C.ROOT_PATH / "models" / "brains"
+BRAINS = C.DATA_PATH / "models" / "brains"
 
 
 class Policy:

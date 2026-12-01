@@ -41,7 +41,7 @@ ROLE_SLOTS = (
 DEFAULT_GAIT_PERIOD_S = 0.8
 MOVING_COMMAND_THRESHOLD = 0.1
 
-UNITE = pathlib.Path(__file__).resolve().parents[3] / "PoPunkouterSoftware" / "docs" / "unite"
+UNITE = pathlib.Path(__file__).resolve().parents[4] / "PoPunkouterSoftware" / "docs" / "unite"
 CREATURES = UNITE / "creatures"
 
 

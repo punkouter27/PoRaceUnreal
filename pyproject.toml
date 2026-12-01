@@ -1,24 +1,21 @@
 [project]
 name = "poraceunreal"
 version = "0.1.0"
-# Unreal's and Blender's bundled Pythons are 3.11; the trainer (training/pyproject.toml) needs 3.12.
+# Unreal's and Blender's bundled Pythons are 3.11. The trainer moved to PoPunkouterSoftware/docs/unite/tasks/poraceunreal.
 requires-python = ">=3.11"
 
 [dependency-groups]
-# CI installs this list (.github/workflows/deploy.yml); playground + jax let the tests import the trainers (CPU).
+# CI installs this list (.github/workflows/deploy.yml). No trainer stack: this repo no longer trains (UNITE does).
 dev = [
     "pytest>=8.0",
     "ruff==0.17.6",
     "mujoco==4.0.0",
     "numpy",
     "onnxruntime",
-    "playground==0.2.0",
-    "jax==0.11.2",
-    "ml-collections",
 ]
 
 [tool.pytest.ini_options]
-pythonpath = [".", "training"]
+pythonpath = [".", "tools/racesim"]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -30,9 +27,9 @@ extend-exclude = ["Plugins", "reference", "node_modules", "dist", ".venv*", "Int
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 ignore = [
     "E741",  # l / I / O are used as math names (lengths, inertia, origin) in the physics scripts; not a defect
-    "E731",  # small named lambdas are the trainers' idiom for reward terms and filters; not a defect
+    "E731",  # small named lambdas are the physics scripts' idiom for filters; not a defect
 ]
 
 [tool.ruff.lint.per-file-ignores]
 # watch() is a callback run synchronously inside the same loop iteration, so late binding cannot bite
-"training/human_check.py" = ["B023"]
+"tools/racesim/human_check.py" = ["B023"]

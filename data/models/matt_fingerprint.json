@@ -1,7 +1,7 @@
 {
  "creature": "matt",
  "mujoco": "4.0.0",
- "source": "training/matt/assets/matt_porace.xml",
+ "source": "data/assets/matt/matt_porace.xml",
  "option": {
   "timestep": 0.004,
   "impratio": 1.0,

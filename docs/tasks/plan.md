@@ -29,10 +29,10 @@ Each slice ends with something that runs and a check that passes. A slice does n
 
 **Goal:** Blue runs Planar Sprint from countdown to finish, unattended.
 
-- **Acceptance:** track JSON → MuJoCo rails → Unreal level by script; `training/race.py` (reference) and Unreal both run the race; get-up switch works; auto-reset works; build stamp shows.
+- **Acceptance:** track JSON → MuJoCo rails → Unreal level by script; `tools/racesim/race.py` (reference) and Unreal both run the race; get-up switch works; auto-reset works; build stamp shows.
 - **Test assertions:** `-RaceTest -Map=0 -Seed=1..5`: 5/5 finish, 0 resets, time within 2 % of the logged Unity time (74.4 s); Python reference and Unreal agree on finish time within 1 %; a forced flip at 20 s still finishes.
 - **Verification:** `scripts/regress.ps1 -Maps 0`.
-- **Blast radius:** contract generation (`training/contract.py`); everything later reads it.
+- **Blast radius:** contract generation (`tools/racesim/contract.py`); everything later reads it.
 
 ## Slice 3 — Matt and mixed fields
 
@@ -59,7 +59,7 @@ Each slice ends with something that runs and a check that passes. A slice does n
 - **Acceptance:** tactics (pass, block, lateral cap), yellow flag, finish window and DNF classification, handicap, unstick logic, contact audit.
 - **Test assertions:** `-NoTactics` reproduces Slice 3 result lines exactly; with tactics, Flat Oval seeds 1–5 all finish with ≥ 1 pass logged; forced double fall triggers a yellow flag of ≤ 5 s at 80 % pace; `-ContactGate` passes on every track built so far.
 - **Verification:** `scripts/regress.ps1` against the Python reference race.
-- **Blast radius:** `URaceOrchestrator` and `training/race.py` must change together.
+- **Blast radius:** `URaceOrchestrator` and `tools/racesim/race.py` must change together.
 
 ## Slice 6 — All four tracks
 

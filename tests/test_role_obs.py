@@ -14,12 +14,14 @@ import pytest
 from racelib import role_obs
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-FINGERPRINTS = sorted((ROOT / "training" / "models").glob("*_fingerprint.json"))
+FINGERPRINTS = sorted((ROOT / "data" / "models").glob("*_fingerprint.json"))
 # R28: bodies this repo races that PoPunkouterSoftware/docs/unite has no creature for. Reported, never invented.
 EXPECTED_WITHOUT_CONTRACT = {"stroller_fingerprint.json"}
 TOLERANCE = 1e-5
 
-pytestmark = pytest.mark.skipif(not role_obs.available(), reason="PoPunkouterSoftware/docs/unite is not present in this checkout")
+pytestmark = pytest.mark.skipif(
+    not role_obs.available(), reason="PoPunkouterSoftware/docs/unite is not present in this checkout"
+)
 
 CREATURES = ("g1", "go2", "grandma", "matthew", "streetball_humanoid", "unitree_r1_a5")
 
@@ -63,7 +65,7 @@ def test_reproduces_the_golden(cid, joint_names):
 
 def test_every_raced_body_maps_to_a_contract():
     """Every body fingerprint must resolve to a contract, except the ones listed as an R28 gap."""
-    assert FINGERPRINTS, "no *_fingerprint.json under training/models"
+    assert FINGERPRINTS, "no *_fingerprint.json under data/models"
     missing = []
     for path in FINGERPRINTS:
         fp = json.loads(path.read_text(encoding="utf-8"))

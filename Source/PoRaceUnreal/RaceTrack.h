@@ -1,7 +1,7 @@
 #pragma once
 
-// A track as data (training/tracks/<id>.json): the centre line in the MuJoCo frame (x forward, y left, metres) and
-// everything that follows from it. training/racelib/track.py is the same maths.
+// A track as data (data/tracks/<id>.json): the centre line in the MuJoCo frame (x forward, y left, metres) and
+// everything that follows from it. tools/racesim/racelib/track.py is the same maths.
 
 #include "CoreMinimal.h"
 

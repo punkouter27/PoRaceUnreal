@@ -1,9 +1,9 @@
 <!--
-  PoRace training/parity scene: Go2 + flat floor + 4 pooled projectile cubes.
+  PoRace training and parity scene: Go2 + flat floor + 4 pooled projectile cubes.
   Cubes park on the floor far from the origin (x=20+2k, y=20) and are fired by writing qpos/qvel.
   qpos layout: [0:19] robot (7 free + 12 joints), then 7 per cube in order cube0..cube3.
   Keyframe "home" lives here because nq includes the cubes.
-  Unity cannot read <include>; training/flatten_for_unity.py emits the flat go2_unity.xml.
+  Unity cannot read <include>; tools/racesim/flatten_for_unity.py emits the flat go2_unity.xml.
 -->
 <mujoco model="go2 porace steeple scene">
   <include file="go2_porace.xml"/>

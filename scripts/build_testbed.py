@@ -3,7 +3,7 @@
     UnrealEditor-Cmd.exe PoRaceUnreal.uproject -run=pythonscript -script="<abs path>/Scripts/build_testbed.py" -unattended
 
 Run from PowerShell, not Git Bash (Git Bash rewrites "/Game/..." values into Windows paths).
-Imports training/assets/go2/scene_porace.xml through URLab, puts a URacerController on the imported Blueprint and
+Imports data/assets/go2/scene_porace.xml through URLab, puts a URacerController on the imported Blueprint and
 builds /Game/Project/Environments/Levels/L_Testbed. RACE_BRAIN = an .onnx to import as the default brain (default go2_loco).
 
 Chaos stays out: nothing placed here collides or simulates. MuJoCo (URLab) owns all physics.
@@ -19,8 +19,8 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 # a commandlet starts before the asset registry has scanned Content: without this, does_asset_exist() answered False for
 # a Blueprint that was there, the old one was never deleted and the new import could not take its name (Slice 3)
 unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(["/Game"], True)
-MODEL = os.environ.get("RACE_MODEL", "training/assets/go2/scene_porace.xml")
-BRAIN = os.environ.get("RACE_BRAIN", "training/models/brains/go2_loco.onnx")
+MODEL = os.environ.get("RACE_MODEL", "data/assets/go2/scene_porace.xml")
+BRAIN = os.environ.get("RACE_BRAIN", "data/models/brains/go2_loco.onnx")
 LEVEL = "/Game/Project/Environments/Levels/L_Testbed"
 BP = "/Game/Project/Agents/Racers/Go2/BP_Go2_testbed"
 
@@ -80,7 +80,7 @@ for h in handles:
     obj = lib.get_associated_object(lib.get_data(h))
     if isinstance(obj, unreal.RacerController):
         obj.set_editor_property("brain", brain)
-        obj.set_editor_property("fingerprint", "training/models/go2_fingerprint.json")
+        obj.set_editor_property("fingerprint", "data/models/go2_fingerprint.json")
         obj.set_editor_property("mode", unreal.RaceControlMode.POLICY)
 unreal.BlueprintEditorLibrary.compile_blueprint(racer_bp)
 ASSETS.save_loaded_asset(racer_bp)
