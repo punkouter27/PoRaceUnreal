@@ -19,7 +19,7 @@ if (-not (Test-Path $plugin)) {
     git -C $plugin checkout -q $UrlabBase
     git -C $plugin -c user.name=setup_urlab -c user.email=setup_urlab@localhost am $patch
     if ($LASTEXITCODE) { throw 'git am of Plugins/urlab_porace.patch failed' }
-    git -C $plugin submodule update --init --recursive   # the patch moves MuJoCo's gitlink to 4.0.0
+    git -C $plugin submodule update --init --recursive   # the patch moves MuJoCo's gitlink to 4.1.0
     if ($LASTEXITCODE) { throw 'submodule update failed' }
 }
 

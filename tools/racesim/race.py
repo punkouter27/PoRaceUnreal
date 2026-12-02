@@ -1,6 +1,6 @@
 """The reference race: one race on CPU MuJoCo with the real brains, printing the same result line Unreal prints.
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with onnxruntime --with numpy python race.py planar_sprint --seed 1
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with onnxruntime --with numpy python race.py planar_sprint --seed 1
       [--racers blue,matt] [--laps 2] [--flip-at 20 [--flip-count 2]] [--no-tactics] [--handicap] [--yellow-flag]
       [--audit | --contact-gate] [--mjb Saved/PoRace/model_bound_<track>.mjb] [--log race.jsonl]
 

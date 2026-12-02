@@ -171,7 +171,6 @@ int32 RaceModel::ApplyNumbers(mjModel* m, const FJsonObject& Numbers, const FStr
 			Put(O, TEXT("friction"), m->geom_friction + 3 * g, 3);
 			Put(O, TEXT("solref"), m->geom_solref + mjNREF * g, mjNREF);
 			Put(O, TEXT("solimp"), m->geom_solimp + mjNIMP * g, mjNIMP);
-			PutNumber(O, TEXT("solmix"), m->geom_solmix[g]);
 		}
 	return Missing;
 }

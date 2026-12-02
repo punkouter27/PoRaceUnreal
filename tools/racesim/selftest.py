@@ -1,7 +1,7 @@
 """The tactics and yellow-flag rules on made-up racers, no physics. FRaceRules::SelfTest (Unreal, -RaceSelfTest) prints
 the same lines; scripts/selftest.ps1 diffs them. Also checks each line against what the rule should do.
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with onnxruntime --with numpy python selftest.py
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with onnxruntime --with numpy python selftest.py
 """
 
 import sys

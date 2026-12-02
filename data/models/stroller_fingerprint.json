@@ -1,6 +1,6 @@
 {
  "creature": "stroller",
- "mujoco": "4.0.0",
+ "mujoco": "4.1.0",
  "source": "data/assets/stroller/stroller_porace.xml",
  "option": {
   "timestep": 0.004,
@@ -638,8 +638,7 @@
      0.001,
      0.5,
      2.0
-    ],
-    "solmix": 1.0
+    ]
    },
    {
     "body": "chassis",
@@ -678,8 +677,7 @@
      0.001,
      0.5,
      2.0
-    ],
-    "solmix": 1.0
+    ]
    },
    {
     "body": "chassis",
@@ -718,8 +716,7 @@
      0.001,
      0.5,
      2.0
-    ],
-    "solmix": 1.0
+    ]
    },
    {
     "body": "chassis",
@@ -758,8 +755,7 @@
      0.001,
      0.5,
      2.0
-    ],
-    "solmix": 1.0
+    ]
    },
    {
     "body": "chassis",
@@ -798,8 +794,7 @@
      0.001,
      0.5,
      2.0
-    ],
-    "solmix": 1.0
+    ]
    },
    {
     "body": "wheel_front",
@@ -838,8 +833,7 @@
      0.001,
      0.5,
      2.0
-    ],
-    "solmix": 1.0
+    ]
    },
    {
     "body": "wheel_rear_l",
@@ -878,8 +872,7 @@
      0.001,
      0.5,
      2.0
-    ],
-    "solmix": 1.0
+    ]
    },
    {
     "body": "wheel_rear_r",
@@ -918,8 +911,7 @@
      0.001,
      0.5,
      2.0
-    ],
-    "solmix": 1.0
+    ]
    }
   ]
  }

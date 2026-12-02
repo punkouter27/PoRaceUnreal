@@ -32,8 +32,8 @@ param(
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-# the same Python as verify_all.ps1 (uv, MuJoCo 4.0.0): web/build.py checks the brains on CPU before it ships them
-$UvPy = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.0.0", "--with", "onnxruntime", "--with", "numpy", "python")
+# the same Python as verify_all.ps1 (uv, MuJoCo 4.1.0): web/build.py checks the brains on CPU before it ships them
+$UvPy = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.1.0", "--with", "onnxruntime", "--with", "numpy", "python")
 $Sizes = @(@(1366, 768), @(390, 844))
 $Stamp = (Get-Date).ToUniversalTime().ToString("yyMMdd")
 $Slug = "$Stamp-$Feature"

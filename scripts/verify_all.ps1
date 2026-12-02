@@ -16,7 +16,7 @@ param(
 $ErrorActionPreference = "Continue"
 $Root = Split-Path -Parent $PSScriptRoot
 $UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { "C:\Program Files\Epic Games\UE_5.8" }
-$Py = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.0.0", "--with", "onnxruntime", "--with", "numpy", "python")
+$Py = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.1.0", "--with", "onnxruntime", "--with", "numpy", "python")
 
 $Results = @()
 function Step($Group, $Name, $Script) {

@@ -1,6 +1,6 @@
 """The parity gate (SPEC 5): does Unreal + URLab move the Go2 exactly as CPU MuJoCo does?
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with onnxruntime --with numpy python parity_check.py run
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with onnxruntime --with numpy python parity_check.py run
     ... parity_check.py make                       # only write the replay files Unreal plays
     ... parity_check.py compare <name>             # only compare an existing Unreal dump
 

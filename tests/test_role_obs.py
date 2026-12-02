@@ -90,20 +90,23 @@ def test_masked_roles_are_zero(joint_names):
         if k == 0:
             for slot in ("joint_pos_rel", "joint_vel", "prev_action"):
                 assert iface.obs.slice_of(obs, slot)[i] == 0.0
-    assert abs(float(iface.obs.slice_of(obs, "morphology_onehot").sum()) - 1.0) < 1e-6
+    start, size, scale = next(
+        (s["start"], s["size"], s["scale"]) for s in contract["observation"]["slots"] if s["name"] == "morphology_desc"
+    )
+    assert np.allclose(obs[start : start + size], np.asarray(contract["roles"]["morphology_desc"]) * scale, atol=1e-6)
 
 
 def test_zero_action_holds_the_nominal_pose(joint_names):
     contract = role_obs.contract_for("go2")
     iface = role_obs.RoleInterface(contract, joint_names["go2"])
-    q = iface.targets(np.zeros(28))
+    q = iface.targets(np.zeros(contract["action"]["n_action"]))
     assert np.allclose(q, iface.action.q_default)
 
 
 def test_action_is_clipped_to_soft_limits(joint_names):
     contract = role_obs.contract_for("go2")
     iface = role_obs.RoleInterface(contract, joint_names["go2"])
-    q = iface.targets(np.full(28, 5.0))
+    q = iface.targets(np.full(contract["action"]["n_action"], 5.0))
     amap = iface.action
     assert np.all(q >= amap.lo - 1e-12) and np.all(q <= amap.hi + 1e-12)
 
@@ -116,8 +119,8 @@ def _fake_policy(tmp_path, contract, *, corrupt=False, name="policy"):
     sc = {
         "policy_name": name,
         "creature": contract["creature"],
-        "n_obs": 131,
-        "n_action": 28,
+        "n_obs": contract["observation"]["n_obs"],
+        "n_action": contract["action"]["n_action"],
         "interface_sha256": contract["hashes"]["interface_sha256"],
         "morphology_sha256": contract["hashes"]["morphology_sha256"],
         "physics_sha256": contract["hashes"]["physics_sha256"],
@@ -126,12 +129,15 @@ def _fake_policy(tmp_path, contract, *, corrupt=False, name="policy"):
     if corrupt:
         sc["interface_sha256"] = "0" * 64
     onnx.with_suffix(".json").write_text(json.dumps(sc), encoding="utf-8")
-    return types.SimpleNamespace(path=onnx, num_obs=131, num_actions=28)
+    return types.SimpleNamespace(
+        path=onnx, num_obs=contract["observation"]["n_obs"], num_actions=contract["action"]["n_action"]
+    )
 
 
 def test_conforming_policy_is_accepted(tmp_path, joint_names):
     contract = role_obs.contract_for("go2")
-    assert role_obs.for_policy(_fake_policy(tmp_path, contract), joint_names["go2"], contract).n_obs == 131
+    iface = role_obs.for_policy(_fake_policy(tmp_path, contract), joint_names["go2"], contract)
+    assert iface.n_obs == contract["observation"]["n_obs"]
 
 
 def test_stale_sidecar_is_refused(tmp_path, joint_names):

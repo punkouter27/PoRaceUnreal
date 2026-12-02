@@ -1,6 +1,6 @@
 """A track's MuJoCo model: floor, rails and every racer of the roster, in one file Unreal imports through URLab.
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy python build_track_model.py planar_sprint [--racers go2]
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy python build_track_model.py planar_sprint [--racers go2]
 
 Writes
   data/assets/tracks/<track>.xml              the model (meshes are read from the creatures' own asset folders)
@@ -174,7 +174,6 @@ def build(track_id, racer_cards):
                 "gap": float(m2.geom_gap[g]),
                 "solref": floats(m2.geom_solref[g]),
                 "solimp": floats(m2.geom_solimp[g]),
-                "solmix": float(m2.geom_solmix[g]),
             }
         )
     fp = {
