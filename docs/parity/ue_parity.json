@@ -1,5 +1,5 @@
 {
- "mujoco": "4.0.0",
+ "mujoco": "4.1.0",
  "pass": true,
  "rows": [
   {
@@ -25,12 +25,12 @@
   {
    "name": "policy vs Unreal model",
    "status": "OK",
-   "note": "base 0.000 cm apart after 5 s (Unreal x 2.029 m, Python 2.029 m), worst body gap 0.00 mm, upright Unreal 1.000 / Python 1.000"
+   "note": "base 0.000 cm apart after 5 s (Unreal x 2.021 m, Python 2.021 m), worst body gap 0.00 mm, upright Unreal 1.000 / Python 1.000"
   },
   {
    "name": "policy vs source XML",
    "status": "OK",
-   "note": "base 0.000 cm apart after 5 s (Unreal x 2.029 m, Python 2.029 m), worst body gap 0.00 mm, upright Unreal 1.000 / Python 1.000"
+   "note": "base 0.000 cm apart after 5 s (Unreal x 2.021 m, Python 2.021 m), worst body gap 0.00 mm, upright Unreal 1.000 / Python 1.000"
   },
   {
    "name": "policy: Unreal's brain vs onnxruntime",
@@ -40,7 +40,7 @@
   {
    "name": "model readback (Unreal model vs training model)",
    "status": "OK",
-   "note": "140 physics arrays compared, 0 differ"
+   "note": "139 physics arrays compared, 0 differ"
   }
  ]
 }
