@@ -1,4 +1,5 @@
-"""The role-ordered interface for this app: 131 observations in, 28 role actions out.
+"""The role-ordered interface for this app, sized by the creature's UNITE v3 archetype: a humanoid is 131 observations
+in, 28 role actions out; a quadruped (Go2) 67 in, 12 out.
 
 RULES.md R6-R8/R13/R14 in ``PoPunkouterSoftware/docs/unite/RULES.md``. Race builds three brains (Go2, Matt, Grandma, G1) plus the
 Unreal and web twins, and each of those bodies already has a contract under ``PoPunkouterSoftware/docs/unite/creatures``. This
@@ -43,6 +44,8 @@ MOVING_COMMAND_THRESHOLD = 0.1
 
 UNITE = pathlib.Path(__file__).resolve().parents[4] / "PoPunkouterSoftware" / "docs" / "unite"
 CREATURES = UNITE / "creatures"
+# R46: the UNITE contract major this runtime speaks (v3: MuJoCo 4.1.0). A contract or sidecar of another major is refused.
+CONTRACT_MAJOR = 3
 
 
 class ContractMismatch(RuntimeError):
@@ -67,7 +70,12 @@ def contract_for(creature_id: str) -> dict:
     path = CREATURES / creature_id / "contract.json"
     if not path.is_file():
         raise ContractMismatch(f"no contract at {path}; R28: report the gap, do not invent one")
-    return json.loads(path.read_text(encoding="utf-8"))
+    c = json.loads(path.read_text(encoding="utf-8"))
+    if int(c.get("contract_version", 1)) != CONTRACT_MAJOR:
+        raise ContractMismatch(
+            f"{creature_id}: contract_version {c.get('contract_version')} != {CONTRACT_MAJOR} (R46: this runtime is UNITE v3)"
+        )
+    return c
 
 
 def find_contract(joint_names: Sequence[str]) -> str | None:
@@ -104,7 +112,7 @@ def projected_gravity(quat: Sequence[float]) -> np.ndarray:
 
 
 class RoleObs:
-    """131 floats, role ordered, zero where this body has no joint for a role (R6)."""
+    """The contract's n_obs floats, role ordered, zero where this body has no joint for a role (R6)."""
 
     def __init__(self, contract: dict, joint_names: Sequence[str]):
         self.roles: list[str] = list(contract["roles"]["canonical_order"])
@@ -195,7 +203,7 @@ class RoleObs:
 
 
 class RoleActionMap:
-    """28 role actions -> joint targets, with the contract's gains (R7, layer 6)."""
+    """The archetype's role actions -> joint targets, with the contract's gains (R7, layer 6)."""
 
     def __init__(self, contract: dict, joint_names: Sequence[str]):
         self.roles: list[str] = list(contract["roles"]["canonical_order"])
@@ -305,6 +313,8 @@ def sidecar_problems(policy_path: str | pathlib.Path, contract: dict, *, foreign
         return [f"{path.name} has no sidecar ({sidecar.name}); R10 requires one beside every onnx"]
     sc = json.loads(sidecar.read_text(encoding="utf-8"))
     problems: list[str] = []
+    if int(sc.get("contract_version", 1)) != CONTRACT_MAJOR:
+        problems.append(f"sidecar contract_version {sc.get('contract_version', 1)} != {CONTRACT_MAJOR} (R46: refused)")
     for key in ("interface_sha256", "morphology_sha256", "physics_sha256", "policy_sha256"):
         if not sc.get(key):
             problems.append(f"sidecar is missing {key}")

@@ -6,7 +6,7 @@ import mujoco
 def test_mujoco_is_the_contract_version():
     import contract
 
-    assert mujoco.__version__ == contract.MUJOCO_VERSION == "4.0.0"
+    assert mujoco.__version__ == contract.MUJOCO_VERSION == "4.1.0"
 
 
 def test_generated_contract_is_current(run_racesim):

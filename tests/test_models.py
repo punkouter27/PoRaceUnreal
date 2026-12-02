@@ -1,4 +1,4 @@
-"""Every racer model compiles with MuJoCo 4.0.0 and steps without NaN; every shipped brain loads in onnxruntime."""
+"""Every racer model compiles with MuJoCo 4.1.0 and steps without NaN; every shipped brain loads in onnxruntime."""
 
 import json
 from pathlib import Path

@@ -38,7 +38,7 @@ $Pascal = (($Track -split "_") | ForEach-Object { $_.Substring(0, 1).ToUpper() +
 $Level = "/Game/Project/Environments/Levels/L_$Pascal"
 $Out = Join-Path $Root "Saved\PoRace\regress"
 New-Item -ItemType Directory -Force $Out | Out-Null
-$Py = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.0.0", "--with", "onnxruntime", "--with", "numpy", "python")
+$Py = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.1.0", "--with", "onnxruntime", "--with", "numpy", "python")
 $Tag = if ($Racers) { "_" + ($Racers -replace ",", "-") } else { "" }
 $Extra = @()   # the same race for Python
 if ($FlipAt -ge 0) { $Extra += @("--flip-at", "$FlipAt") }

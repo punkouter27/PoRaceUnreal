@@ -12,7 +12,7 @@ physics authority; Unreal renders and presents the simulation. Read `docs/spec.m
 | Path | What |
 |---|---|
 | `Source/PoRaceUnreal/` | Game module (C++): race director, racers, HUD (`RaceHUD*.cpp`), theme tokens (`UiTheme.h`) |
-| `Plugins/UnrealRoboticsLab/` | URLab (MuJoCo in Unreal): NOT tracked (git-ignored, owner decision ca8af3d); `scripts/setup_urlab.ps1` clones upstream at a pinned commit, applies `Plugins/urlab_porace.patch` and builds its third-party libs |
+| `Plugins/UnrealRoboticsLab/` | URLab (MuJoCo in Unreal): NOT tracked (git-ignored, owner decision ca8af3d); `scripts/setup_urlab.ps1` clones upstream at a pinned commit, applies `Plugins/urlab_porace.patch` (13 commits; MuJoCo 4.1.0, `mjVERSION_HEADER` 4001000) and builds its third-party libs |
 | `data/` | Runtime data the game, tests, web and tools read: `tracks/`, `characters/` (cards), `models/` (`brains/*.onnx`, `*_fingerprint.json`, `tracks/*_fingerprint.json`, `unity_flat/`), `assets/` (creature and track MJCF, meshes), `reward_config.json` (training checkpoints live in `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/final/`) |
 | `tools/racesim/` | Python reference race the C++ mirrors (`race.py`, `racelib/`, `go2/`), `contract.py` (writes `RaceContract.gen.h` + fingerprints), `build_track_model.py`, `selftest.py`, `parity_check.py`, brain checks (`version_check.py`, `human_check.py`, `stroller_ladder.py`) |
 | `tests/` | pytest suite (`pytest` from the repo root) |
@@ -31,7 +31,8 @@ physics authority; Unreal renders and presents the simulation. Read `docs/spec.m
   contracts. Changes to them require the corresponding parity and race gates in
   `docs/tasks/plan.md`; do not retrain, promote, or replace brains without those gates.
 - **Cross-app agent interface (UNITE).** `tools/racesim/racelib/role_obs.py` builds the portable
-  **131-float / 28-role** observation and action map for any body that has a contract under
+  UNITE **v3** (`CONTRACT_MAJOR = 3`, MuJoCo 4.1.0; R46) observation and action map, sized by archetype (humanoid
+  131 / 28, quadruped 67 / 12), for any body that has a contract under
   `PoPunkouterSoftware/docs/unite/creatures` (Go2, Matt, Grandma, G1), and reproduces each creature's
   `golden_role_obs.npz` to 1e-5 (`tests/test_role_obs.py`). It does **not** replace the racing
   layout in `racelib/human.py` / `go2racer.py`, which `Source/PoRaceUnreal/RacerHuman.cpp` mirrors
@@ -88,6 +89,7 @@ physics authority; Unreal renders and presents the simulation. Read `docs/spec.m
 | Web `/diag` footer: sticky at the viewport bottom above 600 px (content scrolls under the 20 px strip); after the content on phones | owner layout kept on desktop; a fixed stamp covered content on phones | `fda29fc` 2026-11-22 | `git revert fda29fc` (stamp part) |
 | `/diag`: a service switched off on purpose shows a neutral **Off**, not counted | not a fault | `fda29fc` 2026-11-22 | — |
 | Gaze is render-only | the racers' MJCF has no neck joint; frozen contracts | `fda29fc` 2026-11-22 | owner decision |
+| Shipped brains (`data/models/brains/*.onnx`: go2_*, matt_loco, stroller_roll) are **legacy** (2026-12-02): racing-layout brains with no UNITE sidecar, trained on MuJoCo 3.x / 4.0.0; they run on 4.1.0 through the racing layout only and are never loaded by the v3 role loader | MuJoCo 4.1.0 / UNITE v3 upgrade (R46); no retraining here | uncommitted 2026-12-02 | replace with UNITE v3 brains from PoPunkouterSoftware |
 | Shipped brains predate the torque² / joint angular velocity² (and humans' action-rate / foot-slip) penalties | not retrained (owner decision) | — | retrain through the gates |
 | `Content/Art/` holds raw source files, not assets; no `Core`/`UI` assets (HUD is C++ Slate) | files, not cooked assets | `ffa6927` 2026-11-22 | — |
 | Unreal is built and tested locally only; CI runs the Python checks and the showcase site | no Unreal Engine on GitHub runners | — | — |

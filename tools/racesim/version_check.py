@@ -1,6 +1,6 @@
 """Slice 1.0: do the Go2 brains (trained on MuJoCo 3.15.0) still work on another MuJoCo version?
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with onnxruntime --with numpy python version_check.py
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with onnxruntime --with numpy python version_check.py
     uv run --no-project --python 3.12 --with mujoco==3.15.0 ... (the same checks on the training version, for comparison)
 
 CPU MuJoCo + ONNX only. Four groups of checks, one row each:

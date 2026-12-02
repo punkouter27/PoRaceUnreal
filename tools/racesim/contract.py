@@ -1,7 +1,7 @@
 """The contract every runtime shares (Python reference, Unreal, browser), and the tool that writes it out.
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy python contract.py          # write the files
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with numpy python contract.py --check  # exit 1 if any is stale
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy python contract.py          # write the files
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with numpy python contract.py --check  # exit 1 if any is stale
 
 Writes, from the trainer's own constants and compiled models:
   data/models/go2_fingerprint.json        the Go2 model as Unreal must reproduce it (options, names, home pose)
@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from go2 import constants as G  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-MUJOCO_VERSION = "4.0.0"
+MUJOCO_VERSION = "4.1.0"
 
 # mjOption fields copied into the fingerprint (scalars, then vectors). Unreal sets exactly these.
 OPT_SCALARS = [
@@ -163,7 +163,6 @@ def model_numbers(m, root_body=G.ROOT_BODY):
                         "gap": float(m.geom_gap[g]),
                         "solref": floats(m.geom_solref[g]),
                         "solimp": floats(m.geom_solimp[g]),
-                        "solmix": float(m.geom_solmix[g]),
                     }
                 )
             continue
@@ -194,7 +193,6 @@ def model_numbers(m, root_body=G.ROOT_BODY):
                 "gap": float(m.geom_gap[g]),
                 "solref": floats(m.geom_solref[g]),
                 "solimp": floats(m.geom_solimp[g]),
-                "solmix": float(m.geom_solmix[g]),
             }
         )
     return {"bodies": bodies, "joints": joints, "actuators": actuators, "sites": sites, "geoms": geoms}

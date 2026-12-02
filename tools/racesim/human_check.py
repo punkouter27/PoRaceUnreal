@@ -1,6 +1,6 @@
 """Slice 3: does Matt's brain (m20, trained on MuJoCo 3.x) still walk on MuJoCo 4.0.0, through racelib/human.py?
 
-    uv run --no-project --python 3.12 --with mujoco==4.0.0 --with onnxruntime --with numpy python human_check.py [--creature matt]
+    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with onnxruntime --with numpy python human_check.py [--creature matt]
 
   replay   the training recording's controls played open loop (docs/parity/matt_reference_m20.json, made by
            matt/sim.py record from the JAX checkpoint): how far does the physics itself drift on this version?

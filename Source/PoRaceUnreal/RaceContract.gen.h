@@ -3,7 +3,7 @@
 
 namespace RaceContract
 {
-	inline constexpr int MuJoCoVersionHeader = 4000000;	// mjVERSION_HEADER the brains are gated on (4.0.0)
+	inline constexpr int MuJoCoVersionHeader = 4001000;	// mjVERSION_HEADER the brains are gated on (4.1.0)
 
 	namespace Go2
 	{

@@ -125,6 +125,4 @@ def apply_numbers(m, numbers, prefix=""):
         ):
             if k in o:
                 _put(dst, o[k])
-        if "solmix" in o:
-            m.geom_solmix[g] = o["solmix"]
     return missing

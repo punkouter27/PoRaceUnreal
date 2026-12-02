@@ -83,7 +83,7 @@ def test_masked_roles_are_zero(joint_names):
     state = role_obs.RoleState(
         q=np.full(n, 0.4), dq=np.full(n, 1.0), imu_quat=np.array([1.0, 0, 0, 0]), gyro=np.zeros(3)
     )
-    obs = iface.build(state, np.ones(28))
+    obs = iface.build(state, np.ones(iface.n_action))
     mask = iface.obs.slice_of(obs, "role_mask")
     assert int(mask.sum()) == sum(contract["roles"]["mask"])
     for i, k in enumerate(contract["roles"]["mask"]):
@@ -96,14 +96,14 @@ def test_masked_roles_are_zero(joint_names):
 def test_zero_action_holds_the_nominal_pose(joint_names):
     contract = role_obs.contract_for("go2")
     iface = role_obs.RoleInterface(contract, joint_names["go2"])
-    q = iface.targets(np.zeros(28))
+    q = iface.targets(np.zeros(iface.n_action))
     assert np.allclose(q, iface.action.q_default)
 
 
 def test_action_is_clipped_to_soft_limits(joint_names):
     contract = role_obs.contract_for("go2")
     iface = role_obs.RoleInterface(contract, joint_names["go2"])
-    q = iface.targets(np.full(28, 5.0))
+    q = iface.targets(np.full(iface.n_action, 5.0))
     amap = iface.action
     assert np.all(q >= amap.lo - 1e-12) and np.all(q <= amap.hi + 1e-12)
 
@@ -116,8 +116,9 @@ def _fake_policy(tmp_path, contract, *, corrupt=False, name="policy"):
     sc = {
         "policy_name": name,
         "creature": contract["creature"],
-        "n_obs": 131,
-        "n_action": 28,
+        "contract_version": contract["contract_version"],
+        "n_obs": contract["observation"]["n_obs"],
+        "n_action": contract["action"]["n_action"],
         "interface_sha256": contract["hashes"]["interface_sha256"],
         "morphology_sha256": contract["hashes"]["morphology_sha256"],
         "physics_sha256": contract["hashes"]["physics_sha256"],
@@ -126,18 +127,34 @@ def _fake_policy(tmp_path, contract, *, corrupt=False, name="policy"):
     if corrupt:
         sc["interface_sha256"] = "0" * 64
     onnx.with_suffix(".json").write_text(json.dumps(sc), encoding="utf-8")
-    return types.SimpleNamespace(path=onnx, num_obs=131, num_actions=28)
+    return types.SimpleNamespace(
+        path=onnx, num_obs=contract["observation"]["n_obs"], num_actions=contract["action"]["n_action"]
+    )
 
 
 def test_conforming_policy_is_accepted(tmp_path, joint_names):
     contract = role_obs.contract_for("go2")
-    assert role_obs.for_policy(_fake_policy(tmp_path, contract), joint_names["go2"], contract).n_obs == 131
+    assert (
+        role_obs.for_policy(_fake_policy(tmp_path, contract), joint_names["go2"], contract).n_obs
+        == contract["observation"]["n_obs"]
+    )
 
 
 def test_stale_sidecar_is_refused(tmp_path, joint_names):
     contract = role_obs.contract_for("go2")
     with pytest.raises(role_obs.ContractMismatch):
         role_obs.for_policy(_fake_policy(tmp_path, contract, corrupt=True), joint_names["go2"], contract)
+
+
+def test_v2_brain_is_refused(tmp_path, joint_names):
+    """R46: a brain from another contract major (v2, MuJoCo 4.0.0) is refused by this v3 runtime."""
+    contract = role_obs.contract_for("go2")
+    nn = _fake_policy(tmp_path, contract, name="v2")
+    sc = json.loads(nn.path.with_suffix(".json").read_text(encoding="utf-8"))
+    sc["contract_version"] = 2
+    nn.path.with_suffix(".json").write_text(json.dumps(sc), encoding="utf-8")
+    with pytest.raises(role_obs.ContractMismatch):
+        role_obs.for_policy(nn, joint_names["go2"], contract)
 
 
 def test_foreign_brain_is_loadable_but_flagged(tmp_path, joint_names):
