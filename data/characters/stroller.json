@@ -27,7 +27,7 @@
  ],
  "_terrains_note": "Flat tracks only: it was trained on flat ground (banks and hurdles are untested; a 6 cm hurdle is a third of its front wheel).",
  "impratio": 1.0,
- "_impratio_note": "At impratio 100 the stiff friction under the race's 1-iteration solver binds the three wheels and steering does nothing (PoPunkouterSoftware/docs/unite/tasks/poraceunreal/stroller/make_model.py); it trains and races at 1, as Matt does.",
+ "_impratio_note": "At impratio 100 the stiff friction under the race's 1-iteration solver binds the three wheels and steering does nothing (stroller/make_model.py of the retired PoRaceUnreal task trainer, removed 2026-12-02); it trains and races at 1, as Matt does.",
  "brains": {
   "flat": "stroller_roll"
  },

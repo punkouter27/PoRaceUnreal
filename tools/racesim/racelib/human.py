@@ -1,7 +1,7 @@
 """A human racer (Matt; later Grandma) in a shared race model: the G1-layout walking brain, the gait clock, and the
 race's handling of a fall. Source/PoRaceUnreal/RacerHuman.cpp is the same class line for line.
 
-The brain loop is PoPunkouterSoftware/docs/unite/tasks/poraceunreal/g1/sim.py's control_step (what the brain was trained and graduated on):
+The brain loop is g1/sim.py's control_step in the retired PoRaceUnreal task trainer, removed 2026-12-02 (what the brain was trained and graduated on):
   slew the command; build the observation (phase from BEFORE this step's advance); act (actions are NOT clipped);
   ctrl = default + 0.5 * action; physics; then advance the gait phase by this step's command (not on the first step).
 Around it, the Unity race's MattController rules:

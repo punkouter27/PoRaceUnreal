@@ -1,7 +1,7 @@
 #pragma once
 
 // The stroller, a wheeled racer, in a shared race model. tools/racesim/racelib/stroller.py is the same class line for line:
-// one rolling brain (stroller/env.py in the trainer, now PoPunkouterSoftware/docs/unite/tasks/poraceunreal) that steers
+// one rolling brain (stroller/env.py in the retired PoRaceUnreal task trainer, removed 2026-12-02) that steers
 // the front wheel and drives the two rear wheels; no get-up
 // (a tipped stroller lies there until the 5 s reset).
 

@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # source (relative to the Unity project) -> destination (relative to this repo)
 TREES = [
     # The Unity project's training/ tree is no longer compared: its data is in data/ (checked below) and its trainer
-    # moved to PoPunkouterSoftware/docs/unite/tasks/poraceunreal (2026-12-01).
+    # moved to PoPunkouterSoftware (2026-12-01) and was retired there on 2026-12-02.
     ("tools/blender", "tools/blender"),
     ("tools/android", "tools/android"),
     ("Assets/Policies", "data/models/brains"),

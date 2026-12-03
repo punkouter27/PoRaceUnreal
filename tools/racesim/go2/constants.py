@@ -1,5 +1,5 @@
 """Go2 constants shared by the reference race and the runtime checks. Single source of truth for ordering.
-(The trainer keeps its own copy in PoPunkouterSoftware/docs/unite/tasks/poraceunreal/go2/constants.py.)
+(The trainer kept its own copy in go2/constants.py; the retired PoRaceUnreal task trainer, removed 2026-12-02.)
 
 Order everywhere (qpos[7:], qvel[6:], ctrl, obs slices, action index): FL, FR, RL, RR x hip, thigh, calf.
 docs/joint_order.md is the human copy of the same table and must stay in sync.

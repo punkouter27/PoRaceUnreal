@@ -1,7 +1,7 @@
 [project]
 name = "poraceunreal"
 version = "0.1.0"
-# Unreal's and Blender's bundled Pythons are 3.11. The trainer moved to PoPunkouterSoftware/docs/unite/tasks/poraceunreal.
+# Unreal's and Blender's bundled Pythons are 3.11. The trainer moved to PoPunkouterSoftware and was retired on 2026-12-02.
 requires-python = ">=3.11"
 
 [dependency-groups]

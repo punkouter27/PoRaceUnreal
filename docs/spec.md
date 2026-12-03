@@ -47,7 +47,7 @@ PoRaceUnreal/
   scripts/                    Unreal editor Python: build_track.py, set_brain.py, setup_urlab.ps1, verify_all.ps1
   data/                       runtime data: tracks/, characters/, models/ (brains, fingerprints), assets/ (MJCF), final/
   tools/racesim/              Python reference race (race.py, racelib/), contract.py, parity and brain checks
-                              (the trainer moved to PoPunkouterSoftware/docs/unite/tasks/poraceunreal on 2026-12-01)
+                              (the trainer moved to PoPunkouterSoftware on 2026-12-01 and was retired 2026-12-02)
   tools/blender/              rig and prop scripts
   tests/                      pytest suite (contract, rng, models + brains, rules self-test, reference race, rewards)
   web/                        static showcase site + /diag (web/build.py), deployed to swa-poraceunreal
@@ -114,9 +114,9 @@ A race test prints one result line per race in the Unity format (`FINISHED|DNF m
 
 ## 4. Pipelines
 
-**Body:** Blender source → `tools/blender/*` → MJCF in `data/assets/<name>/` → `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/check_model.py` gate → `tools/racesim/build_track_model.py` composes track + every ready racer into one MJCF → `scripts/build_track.py` imports it through URLab into `/Game/Project/Environments/Levels/L_<Track>`.
+**Body:** Blender source → `tools/blender/*` → MJCF in `data/assets/<name>/` → `check_model.py` gate (retired 2026-12-02 with the PoRaceUnreal task trainer; no replacement yet) → `tools/racesim/build_track_model.py` composes track + every ready racer into one MJCF → `scripts/build_track.py` imports it through URLab into `/Game/Project/Environments/Levels/L_<Track>`.
 
-**Brain:** `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/train.py` → ladder → graduation (100 straight trials) → `export_onnx.py` → `data/models/brains/<name>_<skill>.onnx` → `export_cpu_brains.py` → `Content/Data/Brains/*.bin` → `scripts/set_brain.py`.
+**Brain:** the legacy brains came from the PoRaceUnreal task trainer: `train.py` → ladder → graduation (100 straight trials) → `export_onnx.py` → `data/models/brains/<name>_<skill>.onnx` → `export_cpu_brains.py` → `Content/Data/Brains/*.bin` → `scripts/set_brain.py`. That trainer was retired on 2026-12-02; the legacy brains stay as they are. New brains (only for this app's UNITE creature) are trained with `PoPunkouterSoftware/docs/unite/tools/unite_train.py`.
 
 **Track:** track JSON → `build_track_model.py` (rails, obstacles, bank as MuJoCo geoms) → `scripts/build_track.py` (level, visual meshes, lighting, trackside props).
 
@@ -124,10 +124,10 @@ A race test prints one result line per race in the Unity format (`FINISHED|DNF m
 
 | Gate | Pass condition | Tool |
 |---|---|---|
-| Model readback | Compiled `.mjb` matches the source model field by field | `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/compare_models.py` |
-| Zero-brain hold | 2 s home pose, max joint difference < 1e-6 | `-ParityDir`, `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/zero_brain.py` |
-| Replay | Recorded actions: every body within 1 mm at every step; brain output difference < 1e-4 | `-Replay`, `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/replay_check.py` |
-| Closed loop | 5 s live: base within 1 cm, same fall outcome | `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/compare_closed_loop.py` |
+| Model readback | Compiled `.mjb` matches the source model field by field | `tools/racesim/parity_check.py run` (readback, Go2) |
+| Zero-brain hold | 2 s home pose, max joint difference < 1e-6 | `-ParityDir`, `tools/racesim/parity_check.py run hold` (Go2) |
+| Replay | Recorded actions: every body within 1 mm at every step; brain output difference < 1e-4 | `-Replay`, `tools/racesim/parity_check.py run replay` (bodies, Go2); brain output in `run policy` |
+| Closed loop | 5 s live: base within 1 cm, same fall outcome | `tools/racesim/parity_check.py run policy` (Go2) |
 | Race regression | Per track, seeds 1–5: finishers, times, resets against the Python reference race and the Unity times logged in `docs/unity_tasks.md` | `scripts/regress.ps1` |
 | No Chaos | No racer, rail or obstacle has a simulating physics body | `-RaceTest` startup assert |
 | Contact audit | Deepest penetration per contact class under limit | `-ContactGate` |
@@ -141,7 +141,7 @@ A race test prints one result line per race in the Unity format (`FINISHED|DNF m
 
 | From `PoRace/` | To `PoRaceUnreal/` | Notes |
 |---|---|---|
-| `training/` (all) | `data/` (runtime data); the trainer is in `PoPunkouterSoftware/docs/unite/tasks/poraceunreal/` since 2026-12-01 | Trainer, envs, gates, `final/` checkpoints and `matt_m20.onnx` |
+| `training/` (all) | `data/` (runtime data); the trainer moved to PoPunkouterSoftware on 2026-12-01 and was retired on 2026-12-02 | Trainer, envs, gates, `final/` checkpoints and `matt_m20.onnx` |
 | `Assets/Policies/*.onnx` | `data/models/brains/` | 5 Go2 brains, Matt, zero policy |
 | `Assets/MuJoCo/**` | `data/models/unity_flat/` | Reference only; Unreal imports from the trainer's source MJCF |
 | `Assets/Art/Raw/*` | `Content/Art/Raw/` | `.blend` sources, `Matt.glb` |

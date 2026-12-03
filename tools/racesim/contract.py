@@ -280,7 +280,7 @@ def human_fingerprint(creature):
 
 
 def stroller_fingerprint():
-    """The wheeled stroller (PoPunkouterSoftware/docs/unite/tasks/poraceunreal/stroller/make_model.py): a free chassis, a steering fork and three wheel hinges.
+    """The wheeled stroller (stroller/make_model.py of the retired PoRaceUnreal task trainer, removed 2026-12-02): a free chassis, a steering fork and three wheel hinges.
     Options are the stroller scene's (scene_stroller.xml, the race's); the body file is what a track model attaches."""
     scene = ROOT / "data" / "assets" / "stroller" / "scene_stroller.xml"
     m = mujoco.MjModel.from_xml_path(str(scene))
