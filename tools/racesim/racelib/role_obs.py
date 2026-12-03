@@ -1,5 +1,4 @@
-"""The role-ordered interface for this app, sized by the creature's UNITE v3 archetype: a humanoid is 131 observations
-in, 28 role actions out; a quadruped (Go2) 67 in, 12 out.
+"""The role-ordered interface for this app: n_obs observations in, n_action role actions out (from the contract).
 
 RULES.md R6-R8/R13/R14 in ``PoPunkouterSoftware/docs/unite/RULES.md``. Race builds three brains (Go2, Matt, Grandma, G1) plus the
 Unreal and web twins, and each of those bodies already has a contract under ``PoPunkouterSoftware/docs/unite/creatures``. This
@@ -37,7 +36,7 @@ ROLE_SLOTS = (
     "velocity_commands",
     "gait_phase",
     "role_mask",
-    "morphology_onehot",
+    "morphology_desc",  # UNITE v3: 8 continuous descriptors (contract roles.morphology_desc), replaced the v2 one-hot
 )
 DEFAULT_GAIT_PERIOD_S = 0.8
 MOVING_COMMAND_THRESHOLD = 0.1
@@ -122,8 +121,7 @@ class RoleObs:
             s["name"]: (int(s["start"]), int(s["size"]), float(s["scale"])) for s in contract["observation"]["slots"]
         }
         self.n_obs = int(contract["observation"]["n_obs"])
-        self.onehot_size = int(contract["roles"].get("morphology_onehot_size", 8))
-        self.morphology_id = int(contract["roles"].get("morphology_id", 0))
+        self.morphology_desc = np.asarray(contract["roles"]["morphology_desc"], dtype=np.float64)
         self.joint_index: dict[str, int] = {n: i for i, n in enumerate(joint_names)}
 
         self.joint_of_role: dict[str, int] = {}
@@ -179,10 +177,6 @@ class RoleObs:
         else:
             gait = np.zeros(2)
 
-        onehot = np.zeros(self.onehot_size, dtype=np.float64)
-        if 0 <= self.morphology_id < self.onehot_size:
-            onehot[self.morphology_id] = 1.0
-
         blocks = {
             "joint_pos_rel": pos,
             "joint_vel": vel,
@@ -192,7 +186,7 @@ class RoleObs:
             "velocity_commands": cmd,
             "gait_phase": gait,
             "role_mask": self.mask,
-            "morphology_onehot": onehot,
+            "morphology_desc": self.morphology_desc,
         }
         for name, values in blocks.items():
             start, size, scale = self.slots[name]

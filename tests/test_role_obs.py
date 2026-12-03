@@ -90,20 +90,23 @@ def test_masked_roles_are_zero(joint_names):
         if k == 0:
             for slot in ("joint_pos_rel", "joint_vel", "prev_action"):
                 assert iface.obs.slice_of(obs, slot)[i] == 0.0
-    assert abs(float(iface.obs.slice_of(obs, "morphology_onehot").sum()) - 1.0) < 1e-6
+    start, size, scale = next(
+        (s["start"], s["size"], s["scale"]) for s in contract["observation"]["slots"] if s["name"] == "morphology_desc"
+    )
+    assert np.allclose(obs[start : start + size], np.asarray(contract["roles"]["morphology_desc"]) * scale, atol=1e-6)
 
 
 def test_zero_action_holds_the_nominal_pose(joint_names):
     contract = role_obs.contract_for("go2")
     iface = role_obs.RoleInterface(contract, joint_names["go2"])
-    q = iface.targets(np.zeros(iface.n_action))
+    q = iface.targets(np.zeros(contract["action"]["n_action"]))
     assert np.allclose(q, iface.action.q_default)
 
 
 def test_action_is_clipped_to_soft_limits(joint_names):
     contract = role_obs.contract_for("go2")
     iface = role_obs.RoleInterface(contract, joint_names["go2"])
-    q = iface.targets(np.full(iface.n_action, 5.0))
+    q = iface.targets(np.full(contract["action"]["n_action"], 5.0))
     amap = iface.action
     assert np.all(q >= amap.lo - 1e-12) and np.all(q <= amap.hi + 1e-12)
 
@@ -116,7 +119,6 @@ def _fake_policy(tmp_path, contract, *, corrupt=False, name="policy"):
     sc = {
         "policy_name": name,
         "creature": contract["creature"],
-        "contract_version": contract["contract_version"],
         "n_obs": contract["observation"]["n_obs"],
         "n_action": contract["action"]["n_action"],
         "interface_sha256": contract["hashes"]["interface_sha256"],
@@ -134,10 +136,8 @@ def _fake_policy(tmp_path, contract, *, corrupt=False, name="policy"):
 
 def test_conforming_policy_is_accepted(tmp_path, joint_names):
     contract = role_obs.contract_for("go2")
-    assert (
-        role_obs.for_policy(_fake_policy(tmp_path, contract), joint_names["go2"], contract).n_obs
-        == contract["observation"]["n_obs"]
-    )
+    iface = role_obs.for_policy(_fake_policy(tmp_path, contract), joint_names["go2"], contract)
+    assert iface.n_obs == contract["observation"]["n_obs"]
 
 
 def test_stale_sidecar_is_refused(tmp_path, joint_names):

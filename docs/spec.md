@@ -11,7 +11,7 @@ One rule above all: **MuJoCo moves the racers; Unreal only draws them.** Chaos n
 |---|---|---|
 | Engine | Unreal Engine 5.8, C++ module `PoRaceUnreal` | Installed at `C:\Program Files\Epic Games\UE_5.8`; PoSlapUnreal uses it |
 | Physics | MuJoCo through the URLab plugin (`Plugins/UnrealRoboticsLab`, cloned and patched, not tracked) | PoSlapUnreal pattern; patch kept as `Plugins/urlab_porace.patch` |
-| MuJoCo version | **4.0.0** in the trainer, URLab, Android and web (`mujoco`, `mujoco-warp` 4.0.0; needs Python 3.11+) | Owner's call 2026-11-10. Brains were trained on 3.15.0: each is re-gated on 4.0.0 and retrained only if it fails. All salvaged models compile on 4.0.0 |
+| MuJoCo version | **4.1.0** in the trainer, URLab, Android and web (`mujoco`, `mujoco-warp` 4.1.0; needs Python 3.11+) | Owner decision 2026-12-02: MuJoCo 4.1.0 everywhere (before: 4.0.0 from 2026-11-10, 3.15.0 earlier). Brains trained on older versions are legacy and must be re-gated on 4.1.0 before they count |
 | Brains | ONNX. Windows: NNE ONNX Runtime. Android: NNE Basic CPU with weights exported to `.bin` | PoSlapUnreal: UE 5.8 has no ONNX runtime on Android |
 | Trainer | PoRace's Docker trainer moved as is (`mujoco_playground` on MuJoCo Warp, Brax PPO) | Graduated brains and gates depend on it |
 | Reference runtime | Python CPU MuJoCo race (`tools/racesim/race.py`), new, ported from `MultiRaceOrchestrator` | Makes the rules testable without Unreal and gives the browser a second implementation to check against |
