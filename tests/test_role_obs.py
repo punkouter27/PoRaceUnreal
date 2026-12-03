@@ -16,14 +16,17 @@ from racelib import role_obs
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FINGERPRINTS = sorted((ROOT / "data" / "models").glob("*_fingerprint.json"))
 # R28: bodies this repo races that PoPunkouterSoftware/docs/unite has no creature for. Reported, never invented.
-EXPECTED_WITHOUT_CONTRACT = {"stroller_fingerprint.json"}
+# matt: UNITE removed its "matthew" creature (with g1, grandma, streetball_humanoid) as incomplete in PoPunkouterSoftware
+# 42524a3 (2026-12-02), so Matt's body has no UNITE contract until one is re-adopted.
+EXPECTED_WITHOUT_CONTRACT = {"stroller_fingerprint.json", "matt_fingerprint.json"}
 TOLERANCE = 1e-5
 
 pytestmark = pytest.mark.skipif(
     not role_obs.available(), reason="PoPunkouterSoftware/docs/unite is not present in this checkout"
 )
 
-CREATURES = ("g1", "go2", "grandma", "matthew", "streetball_humanoid", "unitree_r1_a5")
+# the UNITE creatures this repo races or hosts; g1, grandma, matthew and streetball_humanoid left UNITE in 42524a3
+CREATURES = ("go2", "unitree_r1_a5")
 
 
 @pytest.fixture(scope="module")
@@ -77,9 +80,9 @@ def test_every_raced_body_maps_to_a_contract():
 
 
 def test_masked_roles_are_zero(joint_names):
-    contract = role_obs.contract_for("matthew")
-    iface = role_obs.RoleInterface(contract, joint_names["matthew"])
-    n = len(joint_names["matthew"])
+    contract = role_obs.contract_for("unitree_r1_a5")  # 2 masked roles (go2 has none)
+    iface = role_obs.RoleInterface(contract, joint_names["unitree_r1_a5"])
+    n = len(joint_names["unitree_r1_a5"])
     state = role_obs.RoleState(
         q=np.full(n, 0.4), dq=np.full(n, 1.0), imu_quat=np.array([1.0, 0, 0, 0]), gyro=np.zeros(3)
     )
@@ -119,6 +122,7 @@ def _fake_policy(tmp_path, contract, *, corrupt=False, name="policy"):
     sc = {
         "policy_name": name,
         "creature": contract["creature"],
+        "contract_version": int(contract["contract_version"]),  # R46: a sidecar without it is a v1 brain
         "n_obs": contract["observation"]["n_obs"],
         "n_action": contract["action"]["n_action"],
         "interface_sha256": contract["hashes"]["interface_sha256"],
