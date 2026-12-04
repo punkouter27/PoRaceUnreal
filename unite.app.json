@@ -1,0 +1,7 @@
+{
+  "repo": "PoRaceUnreal",
+  "brains_dir": "data/models",
+  "no_index": "PoRaceUnreal has no brain index (it loads data/models/ by path)",
+  "runtime_lang": "cpp",
+  "out_dir": "Source/PoRaceUnreal/Unite"
+}
