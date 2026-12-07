@@ -4,14 +4,14 @@
   "tagline": "A watch-only racing simulation: every racer is a physically simulated body moved by a learned brain.",
   "repo": "https://github.com/punkouter27/PoRaceUnreal",
   "intro": [
-    "PoRace races very different creatures against each other on the same track under the same physics: a Unitree Go2 robot dog, a tall man (Matt), a small older woman (Grandma) and a jogging stroller.",
-    "Nobody steers and nothing is animated. MuJoCo simulates every body; each racer's brain learned to walk, run, recover and get up through reinforcement learning, and Unreal Engine 5 presents the race like a sports broadcast."
+    "PoRace races physically simulated bodies on the same track under MuJoCo physics, hosting portable UNITE v3.2 humanoid brains alongside the broadcast track simulation.",
+    "Nobody steers and nothing is animated. MuJoCo simulates every body; each brain runs unchanged from its verified ONNX package, and Unreal Engine 5 presents the race like a sports broadcast."
   ],
   "facts": [
     ["Engine", "Unreal Engine 5.8, Windows and Android"],
-    ["Physics", "MuJoCo 4.0.0 inside Unreal (URLab plugin); Chaos is off"],
-    ["Brains", "PPO (Brax / mujoco_playground) exported to ONNX, run with Unreal NNE"],
-    ["Checks", "A Python reference race on CPU MuJoCo matches the Unreal race seed for seed"]
+    ["Physics", "MuJoCo 4.1.0 inside Unreal (URLab plugin); Chaos is off"],
+    ["Brains", "UNITE v3.2 portable ONNX packages (unite/brains/), run with Unreal NNE"],
+    ["Checks", "CPU MuJoCo 4.1.0 reference rollouts and UNITE contract locks verified in CI"]
   ],
   "screenshots": [
     {"src": "SCREENSHOTS/slice4/PlanarSprint_2_racing.png", "caption": "Planar Sprint: Matt mid-stride, chasing the Go2"},
@@ -20,12 +20,24 @@
     {"src": "SCREENSHOTS/slice4/Menu_1280x720.png", "caption": "Track and field picker"},
     {"src": "SCREENSHOTS/slice4/FlatOval_1_grid_540x1170.png", "caption": "The same race on a phone (portrait)"}
   ],
-  "_replays_doc": "Policy viewer (/viewer): each entry ships data/models/brains/<brain>.onnx and the recorded CPU MuJoCo rollout of that brain (obs, action, qpos per 50 Hz step). web/build.py checks that the ONNX reproduces the recorded actions.",
+  "_replays_doc": "Policy viewer (/viewer): each entry ships unite/brains/<brain>/policy.onnx and a recorded CPU MuJoCo 4.1.0 rollout of that brain (obs, action, stick-figure points per 50 Hz step). web/build.py checks that the ONNX reproduces the recorded actions.",
   "replays": [
-    {"name": "go2_loco", "label": "Blue (Go2) walking at 0.5 m/s", "character": "go2", "brain": "go2_loco", "recording": "docs/parity/reference_trajectory.json", "model": "data/assets/go2/scene_porace.xml"},
-    {"name": "go2_fast", "label": "Blue (Go2) running at 2 m/s", "character": "go2", "brain": "go2_loco_fast", "recording": "docs/parity/reference_fast.json", "model": "data/assets/go2/scene_porace.xml"},
-    {"name": "go2_steeple", "label": "Blue (Go2), steeple brain, 1.5 m/s", "character": "go2", "brain": "go2_loco_steeple", "recording": "docs/parity/reference_steeple.json", "model": "data/assets/go2/scene_porace.xml"},
-    {"name": "matt", "label": "Matt running at 1.2 m/s", "character": "matt", "brain": "matt_loco", "recording": "docs/parity/matt_reference_m20.json", "model": "data/assets/matt/matt_porace.xml"}
+    {
+      "name": "r1_walk_v12",
+      "label": "Unitree R1 walking at 0.5 m/s (UNITE v3.2)",
+      "racer": "Unitree R1",
+      "color": [0.22, 0.72, 0.98],
+      "brain": "r1_walk_v12_portable",
+      "recording": "docs/parity/r1_walk_v12.json"
+    },
+    {
+      "name": "r1_stand_v5",
+      "label": "Unitree R1 standing balance (UNITE v3.2)",
+      "racer": "Unitree R1",
+      "color": [0.35, 0.85, 0.55],
+      "brain": "r1_stand_v5_portable",
+      "recording": "docs/parity/r1_stand_v5.json"
+    }
   ],
   "extra_files": ["privacy-policy.html"]
 }

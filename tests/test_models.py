@@ -1,5 +1,6 @@
-"""Every racer model compiles with MuJoCo 4.1.0 and steps without NaN; every shipped brain loads in onnxruntime."""
+"""Every racer model compiles with MuJoCo 4.1.0 and steps without NaN; every shipped UNITE brain loads and matches its package."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 TRACKS = sorted((ROOT / "data" / "models" / "tracks").glob("*_fingerprint.json"))
-BRAINS = sorted((ROOT / "data" / "models" / "brains").glob("*.onnx"))
+BRAINS = sorted((ROOT / "unite" / "brains").glob("*/policy.onnx"))
 
 
 @pytest.mark.parametrize("fp", TRACKS, ids=lambda p: p.stem)
@@ -24,7 +25,28 @@ def test_track_model_steps_without_nan(fp):
     assert m.opt.gravity[2] == pytest.approx(-9.81)
 
 
-@pytest.mark.parametrize("onnx_path", BRAINS, ids=lambda p: p.stem)
+def test_unite_brain_packages_and_registry_are_consistent():
+    assert BRAINS, "no UNITE brain packages found under unite/brains/"
+    registry = json.loads((ROOT / "agents" / "registry.json").read_text(encoding="utf-8"))
+    lock = json.loads((ROOT / "contracts.lock.json").read_text(encoding="utf-8"))
+    locked = {c["id"]: c["hashes"] for c in lock["creatures"]}
+    by_path = {p["path"]: p for p in registry["policies"]}
+    for onnx_path in BRAINS:
+        pkg = onnx_path.parent
+        for fname in ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv"):
+            assert (pkg / fname).is_file(), f"missing {fname} in {pkg}"
+        sc = json.loads((pkg / "policy.json").read_text(encoding="utf-8"))
+        assert sc["portable"] is True and sc["contract_version"] == 3
+        sha = hashlib.sha256(onnx_path.read_bytes()).hexdigest()
+        assert sc["policy_sha256"] == sha
+        hashes = locked[sc["creature"]]
+        for key in ("interface_sha256", "morphology_sha256", "physics_sha256"):
+            assert sc[key] == hashes[key]
+        rel = onnx_path.relative_to(ROOT).as_posix()
+        assert rel in by_path and by_path[rel]["policy_sha256"] == sha
+
+
+@pytest.mark.parametrize("onnx_path", BRAINS, ids=lambda p: p.parent.name)
 def test_brain_loads_and_runs(onnx_path):
     ort = pytest.importorskip("onnxruntime")
     sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])

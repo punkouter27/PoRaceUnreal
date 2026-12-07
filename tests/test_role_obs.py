@@ -17,16 +17,16 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 FINGERPRINTS = sorted((ROOT / "data" / "models").glob("*_fingerprint.json"))
 # R28: bodies this repo races that PoPunkouterSoftware/docs/unite has no creature for. Reported, never invented.
 # matt: UNITE removed its "matthew" creature (with g1, grandma, streetball_humanoid) as incomplete in PoPunkouterSoftware
-# 42524a3 (2026-12-02), so Matt's body has no UNITE contract until one is re-adopted.
-EXPECTED_WITHOUT_CONTRACT = {"stroller_fingerprint.json", "matt_fingerprint.json"}
+# 42524a3 (2026-12-02), and removed "go2" in b0889b6, so only unitree_r1_a5 remains among this repo's bodies.
+EXPECTED_WITHOUT_CONTRACT = {"stroller_fingerprint.json", "matt_fingerprint.json", "go2_fingerprint.json"}
 TOLERANCE = 1e-5
 
 pytestmark = pytest.mark.skipif(
     not role_obs.available(), reason="PoPunkouterSoftware/docs/unite is not present in this checkout"
 )
 
-# the UNITE creatures this repo races or hosts; g1, grandma, matthew and streetball_humanoid left UNITE in 42524a3
-CREATURES = ("go2", "unitree_r1_a5")
+# the UNITE creatures this repo races or hosts; g1, grandma, matthew, streetball_humanoid and go2 left UNITE
+CREATURES = ("unitree_r1_a5",)
 
 
 @pytest.fixture(scope="module")
@@ -100,15 +100,15 @@ def test_masked_roles_are_zero(joint_names):
 
 
 def test_zero_action_holds_the_nominal_pose(joint_names):
-    contract = role_obs.contract_for("go2")
-    iface = role_obs.RoleInterface(contract, joint_names["go2"])
+    contract = role_obs.contract_for("unitree_r1_a5")
+    iface = role_obs.RoleInterface(contract, joint_names["unitree_r1_a5"])
     q = iface.targets(np.zeros(contract["action"]["n_action"]))
     assert np.allclose(q, iface.action.q_default)
 
 
 def test_action_is_clipped_to_soft_limits(joint_names):
-    contract = role_obs.contract_for("go2")
-    iface = role_obs.RoleInterface(contract, joint_names["go2"])
+    contract = role_obs.contract_for("unitree_r1_a5")
+    iface = role_obs.RoleInterface(contract, joint_names["unitree_r1_a5"])
     q = iface.targets(np.full(contract["action"]["n_action"], 5.0))
     amap = iface.action
     assert np.all(q >= amap.lo - 1e-12) and np.all(q <= amap.hi + 1e-12)
@@ -139,41 +139,41 @@ def _fake_policy(tmp_path, contract, *, corrupt=False, name="policy"):
 
 
 def test_conforming_policy_is_accepted(tmp_path, joint_names):
-    contract = role_obs.contract_for("go2")
-    iface = role_obs.for_policy(_fake_policy(tmp_path, contract), joint_names["go2"], contract)
+    contract = role_obs.contract_for("unitree_r1_a5")
+    iface = role_obs.for_policy(_fake_policy(tmp_path, contract), joint_names["unitree_r1_a5"], contract)
     assert iface.n_obs == contract["observation"]["n_obs"]
 
 
 def test_stale_sidecar_is_refused(tmp_path, joint_names):
-    contract = role_obs.contract_for("go2")
+    contract = role_obs.contract_for("unitree_r1_a5")
     with pytest.raises(role_obs.ContractMismatch):
-        role_obs.for_policy(_fake_policy(tmp_path, contract, corrupt=True), joint_names["go2"], contract)
+        role_obs.for_policy(_fake_policy(tmp_path, contract, corrupt=True), joint_names["unitree_r1_a5"], contract)
 
 
 def test_v2_brain_is_refused(tmp_path, joint_names):
     """R46: a brain from another contract major (v2, MuJoCo 4.0.0) is refused by this v3 runtime."""
-    contract = role_obs.contract_for("go2")
+    contract = role_obs.contract_for("unitree_r1_a5")
     nn = _fake_policy(tmp_path, contract, name="v2")
     sc = json.loads(nn.path.with_suffix(".json").read_text(encoding="utf-8"))
     sc["contract_version"] = 2
     nn.path.with_suffix(".json").write_text(json.dumps(sc), encoding="utf-8")
     with pytest.raises(role_obs.ContractMismatch):
-        role_obs.for_policy(nn, joint_names["go2"], contract)
+        role_obs.for_policy(nn, joint_names["unitree_r1_a5"], contract)
 
 
 def test_foreign_brain_is_loadable_but_flagged(tmp_path, joint_names):
-    contract = role_obs.contract_for("go2")
+    contract = role_obs.contract_for("unitree_r1_a5")
     nn = _fake_policy(tmp_path, contract, name="foreign")
     sc = json.loads(nn.path.with_suffix(".json").read_text(encoding="utf-8"))
-    sc["creature"] = "unitree_r1_a5"
+    sc["creature"] = "foreign_humanoid"
     sc["morphology_sha256"] = "a" * 64
     nn.path.with_suffix(".json").write_text(json.dumps(sc), encoding="utf-8")
-    iface = role_obs.for_policy(nn, joint_names["go2"], contract)
-    assert iface.foreign and iface.trained_for == "unitree_r1_a5"
+    iface = role_obs.for_policy(nn, joint_names["unitree_r1_a5"], contract)
+    assert iface.foreign and iface.trained_for == "foreign_humanoid"
 
 
 def test_wrong_shape_is_refused(joint_names):
-    contract = role_obs.contract_for("go2")
+    contract = role_obs.contract_for("unitree_r1_a5")
     nn = types.SimpleNamespace(path=pathlib.Path("nope.onnx"), num_obs=83, num_actions=24)
     with pytest.raises(role_obs.ContractMismatch):
-        role_obs.for_policy(nn, joint_names["go2"], contract)
+        role_obs.for_policy(nn, joint_names["unitree_r1_a5"], contract)

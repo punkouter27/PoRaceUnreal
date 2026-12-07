@@ -1,7 +1,7 @@
 {
   "repo": "PoRaceUnreal",
   "brains_dir": "unite/brains",
-  "no_index": "PoRaceUnreal has no brain index (it loads unite/brains/ by path)",
+  "index": "agents/registry.json",
   "runtime_lang": "cpp",
   "out_dir": "Source/PoRaceUnreal/Unite"
 }

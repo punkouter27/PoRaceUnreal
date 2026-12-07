@@ -126,7 +126,6 @@ def expand_checks(spec: dict, dist: Path, shot_urls: list[str], policy_urls: lis
 
 def build_replays(site: dict, dist: Path) -> list[dict]:
     """dist/policies/<brain>.onnx + dist/data/<name>.json per replay, and the list the viewer loads (data/replays.json)."""
-    import mujoco
     import numpy as np
     import onnxruntime as ort
 
@@ -135,8 +134,15 @@ def build_replays(site: dict, dist: Path) -> list[dict]:
     index = []
     for rp in site["replays"]:
         rec = json.loads((ROOT / rp["recording"]).read_text(encoding="utf-8"))
-        char = json.loads((ROOT / "data" / "characters" / f"{rp['character']}.json").read_text(encoding="utf-8"))
-        onnx = ROOT / "data" / "models" / "brains" / f"{rp['brain']}.onnx"
+        char = (
+            json.loads((ROOT / "data" / "characters" / f"{rp['character']}.json").read_text(encoding="utf-8"))
+            if "character" in rp
+            else None
+        )
+        brain_dir = ROOT / "unite" / "brains" / rp["brain"]
+        onnx = brain_dir / "policy.onnx"
+        sidecar_path = brain_dir / "policy.json"
+        sidecar = json.loads(sidecar_path.read_text(encoding="utf-8")) if sidecar_path.is_file() else {}
         frames = rec["frames"]
         obs = np.array([f["obs"] for f in frames], np.float32)
         act = np.array([f["action"] for f in frames], np.float32)
@@ -148,32 +154,39 @@ def build_replays(site: dict, dist: Path) -> list[dict]:
         diff = float(np.abs(out - act).max())
         if diff > MAX_POLICY_DIFF:
             raise SystemExit(f"{rp['name']}: {onnx.name} does not reproduce {rp['recording']} (max diff {diff:.2e})")
-        m = mujoco.MjModel.from_xml_path(str(ROOT / rp["model"]))
-        d = mujoco.MjData(m)
-        root = m.body(char["rootBody"]).id
-        bodies = [b for b in range(1, m.nbody) if m.body_rootid[b] == m.body_rootid[root]]
-        # stick figure: each body to its parent, and each leaf body to its farthest geom (foot, hand, wheel)
-        segs, tips = [], []
-        for b in bodies:
-            if b != root and m.body_parentid[b] in bodies:
-                segs.append([bodies.index(b), bodies.index(m.body_parentid[b])])
-            geoms = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b]
-            if geoms and b not in m.body_parentid[bodies]:
-                far = max(geoms, key=lambda g: float(np.linalg.norm(m.geom_pos[g])))
-                tips.append(far)
-                segs.append([len(bodies) + len(tips) - 1, bodies.index(b)])
-        pts = []
-        for f in frames:
-            q = np.asarray(f["qpos"], np.float64)
-            if q.size != m.nq:
-                raise SystemExit(f"{rp['name']}: qpos has {q.size} values, {rp['model']} needs {m.nq}")
-            d.qpos[:] = q
-            mujoco.mj_kinematics(m, d)
-            xyz = np.vstack([d.xpos[bodies], d.geom_xpos[tips]]) if tips else d.xpos[bodies]
-            if not np.isfinite(xyz).all():
-                raise SystemExit(f"{rp['name']}: non-finite body positions")
-            pts.append([round(float(v), 3) for v in xyz.ravel()])
+        if "segments" in rec and frames and "points" in frames[0]:
+            segs = rec["segments"]
+            pts = [f["points"] for f in frames]
+        else:
+            import mujoco
+
+            m = mujoco.MjModel.from_xml_path(str(ROOT / rp["model"]))
+            d = mujoco.MjData(m)
+            root = m.body(char["rootBody"]).id
+            bodies = [b for b in range(1, m.nbody) if m.body_rootid[b] == m.body_rootid[root]]
+            # stick figure: each body to its parent, and each leaf body to its farthest geom (foot, hand, wheel)
+            segs, tips = [], []
+            for b in bodies:
+                if b != root and m.body_parentid[b] in bodies:
+                    segs.append([bodies.index(b), bodies.index(m.body_parentid[b])])
+                geoms = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b]
+                if geoms and b not in m.body_parentid[bodies]:
+                    far = max(geoms, key=lambda g: float(np.linalg.norm(m.geom_pos[g])))
+                    tips.append(far)
+                    segs.append([len(bodies) + len(tips) - 1, bodies.index(b)])
+            pts = []
+            for f in frames:
+                q = np.asarray(f["qpos"], np.float64)
+                if q.size != m.nq:
+                    raise SystemExit(f"{rp['name']}: qpos has {q.size} values, {rp['model']} needs {m.nq}")
+                d.qpos[:] = q
+                mujoco.mj_kinematics(m, d)
+                xyz = np.vstack([d.xpos[bodies], d.geom_xpos[tips]]) if tips else d.xpos[bodies]
+                if not np.isfinite(xyz).all():
+                    raise SystemExit(f"{rp['name']}: non-finite body positions")
+                pts.append([round(float(v), 3) for v in xyz.ravel()])
         name = rp["name"]
+        policy_file = f"{rp['brain']}.onnx"
         data = {
             "segments": segs,
             "frames": pts,
@@ -181,17 +194,21 @@ def build_replays(site: dict, dist: Path) -> list[dict]:
             "action": [[round(float(v), 6) for v in a] for a in act],
         }
         (dist / "data" / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-        shutil.copyfile(onnx, dist / "policies" / onnx.name)
-        stage = next((s["stage"] for s in reversed(STAGES) if s["stage"] in rp["brain"]), None)
+        shutil.copyfile(onnx, dist / "policies" / policy_file)
+        if sidecar.get("tier") and sidecar.get("skill"):
+            stage_label = f"{sidecar['tier']} / {sidecar['skill']} ({rp['brain']})"
+        else:
+            stage = next((s["stage"] for s in reversed(STAGES) if s["stage"] in rp["brain"]), None)
+            stage_label = f"{stage} ({rp['brain']})" if stage else f"{rp['brain']} (no curriculum stage in its name)"
         index.append(
             {
                 "name": name,
                 "label": rp["label"],
-                "racer": char["racerName"],
-                "color": char["racerColor"],
-                "policy": f"policies/{onnx.name}",
+                "racer": rp["racer"] if "racer" in rp else char["racerName"],
+                "color": rp["color"] if "color" in rp else char["racerColor"],
+                "policy": f"policies/{policy_file}",
                 "brain": rp["brain"],
-                "stage": f"{stage} ({rp['brain']})" if stage else f"{rp['brain']} (no curriculum stage in its name)",
+                "stage": stage_label,
                 "command": rec.get("command"),
                 "frameTime": float(rec["ctrl_dt"]),
                 "frames": len(pts),

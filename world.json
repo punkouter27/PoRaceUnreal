@@ -1,0 +1,23 @@
+{
+  "_comment": "PoRaceUnreal track world declaration for UNITE v3.2 (RULES.md R18, R19, R37; checked by check_training.py world). Floor contact values match the compiled flat_oval.xml guest track.",
+  "name": "porace_flat_oval",
+  "creatures": ["unitree_r1_a5"],
+  "scene": "data/assets/tracks/flat_oval.xml",
+  "floor_friction": 0.6,
+  "terrain_rough_max_m": 0.0,
+  "terrain_slope_max_deg": 0.0,
+  "action_latency_ms": 0.0,
+  "condim": 3,
+  "gravity": [0.0, 0.0, -9.81],
+  "control_dt": 0.02,
+  "contact": {
+    "floor": {
+      "friction": [0.6, 0.005, 0.0001],
+      "solref": [0.02, 1.0],
+      "solimp": [0.9, 0.95, 0.001, 0.5, 2.0],
+      "priority": 1,
+      "condim": 3
+    },
+    "cone": "pyramidal"
+  }
+}
