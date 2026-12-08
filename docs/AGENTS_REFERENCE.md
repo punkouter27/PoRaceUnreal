@@ -91,4 +91,4 @@ powershell -ExecutionPolicy Bypass -File Scripts\screenshots.ps1 -Feature <name>
 
 - Independent repo (no cross-repo shared code; third-party plugins pinned/vendored locally; shared Azure resources via `PoShared` if needed).
 - Web page chrome drawn once outside canvas (44 px top bar, 20 px footer), full-viewport canvas, `/diag` live-probing all dependencies from `web/diag_checks.json`, `Tab`/touch diagnostics overlay (C12), 30 s idle demo mode (C13), editor-first DataAsset config (C9/C10).
-- Models and behaviours come from UNITE in `PoPunkouterSoftware` (`docs/unite/RULES.md`). Read UNITE data by path; never copy UNITE files into this repo; never invent a missing creature contract.
+- Models and behaviours come from UNITE in `PoPunkouterSoftware` (`docs/unite/RULES.md`). Deployed models and brains are copied into this repo (`unite/models/<id>/`, `unite/brains/<brain>/`) by Step 6 and run from there, never from `../PoPunkouterSoftware` (R26/R27, 2026-12-08); never invent a missing creature contract.
