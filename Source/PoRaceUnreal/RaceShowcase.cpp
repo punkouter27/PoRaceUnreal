@@ -247,8 +247,10 @@ void URaceShowcaseSubsystem::AddWidgets()
 
 	if (bTouchButton)
 	{
+		// bottom-left: top-right is the HUD's settings gear (fleet corner rule) and bottom-right the version stamp;
+		// top-right here covered the gear on phones
 		ButtonWidget = SNew(SBox)
-			.HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(8.f))
+			.HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(8.f))
 			.Visibility_Lambda([Weak] { return Weak.IsValid() && !Weak->IsDemoActive() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed; })
 			[
 				SNew(SBox).WidthOverride(44.f).HeightOverride(44.f)
