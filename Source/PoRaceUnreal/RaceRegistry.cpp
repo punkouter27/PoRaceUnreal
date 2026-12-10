@@ -27,7 +27,7 @@ namespace
 		const TSharedPtr<FJsonObject>* Model;
 		const TSharedPtr<FJsonObject>* Bodies;
 		if (!Fp->TryGetObjectField(TEXT("model"), Model) || !(*Model)->TryGetObjectField(TEXT("bodies"), Bodies)) return 0.0;
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& B : (*Bodies)->Values)
+		for (const TPair<FString, TSharedPtr<FJsonValue>> B : (*Bodies)->Values)
 		{
 			bool bOptional = false;
 			B.Value->AsObject()->TryGetBoolField(TEXT("optional"), bOptional);

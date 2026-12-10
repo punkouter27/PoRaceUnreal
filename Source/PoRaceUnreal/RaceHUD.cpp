@@ -189,7 +189,7 @@ void ARaceHUD::DrawHUD()
 		if (PC->WasInputKeyJustPressed(EKeys::F1)) AppModeIndex = (AppModeIndex + 1) % 3;
 		if (PC->WasInputKeyJustPressed(EKeys::F2))
 		{
-			for (TActorIterator<ARaceDirector> It(GetWorld()); It; ++It) { It->CycleCameraMode(); break; }
+			if (TActorIterator<ARaceDirector> It(GetWorld()); It) { It->CycleCameraMode(); }
 		}
 		if (PC->WasInputKeyJustPressed(EKeys::F3)) bTelemetryVisible = !bTelemetryVisible;
 		if (PC->WasInputKeyJustPressed(EKeys::F4) && Controller.IsValid()) Controller->CyclePolicyOverride();
@@ -468,11 +468,10 @@ void ARaceHUD::HandleDemoMode(bool bActive)
 
 void ARaceHUD::HandleDemoCamera(FName CameraName, int32 Index)
 {
-	for (TActorIterator<ARaceDirector> It(GetWorld()); It; ++It)
+	if (TActorIterator<ARaceDirector> It(GetWorld()); It)
 	{
 		It->SetCameraMode(CameraName == TEXT("Follow") ? ERaceCameraMode::Follow : CameraName == TEXT("Orbit") ? ERaceCameraMode::Orbit
 			: CameraName == TEXT("Free") ? ERaceCameraMode::Free : ERaceCameraMode::Broadcast);
-		break;
 	}
 }
 

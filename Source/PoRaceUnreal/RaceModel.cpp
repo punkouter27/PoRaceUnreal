@@ -73,7 +73,7 @@ int32 RaceModel::ApplyNumbers(mjModel* m, const FJsonObject& Numbers, const FStr
 
 	const TSharedPtr<FJsonObject>* Bodies;
 	if (Numbers.TryGetObjectField(TEXT("bodies"), Bodies))
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& B : (*Bodies)->Values)
+		for (const TPair<FString, TSharedPtr<FJsonValue>> B : (*Bodies)->Values)
 		{
 			const FJsonObject& O = *B.Value->AsObject();
 			const int32 b = Race::Find(m, mjOBJ_BODY, m->nbody, Prefix + B.Key);
@@ -116,7 +116,7 @@ int32 RaceModel::ApplyNumbers(mjModel* m, const FJsonObject& Numbers, const FStr
 
 	const TSharedPtr<FJsonObject>* Actuators;
 	if (Numbers.TryGetObjectField(TEXT("actuators"), Actuators))
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& A : (*Actuators)->Values)
+		for (const TPair<FString, TSharedPtr<FJsonValue>> A : (*Actuators)->Values)
 		{
 			const FJsonObject& O = *A.Value->AsObject();
 			const int32 a = Race::Find(m, mjOBJ_ACTUATOR, m->nu, Prefix + A.Key);
@@ -130,7 +130,7 @@ int32 RaceModel::ApplyNumbers(mjModel* m, const FJsonObject& Numbers, const FStr
 
 	const TSharedPtr<FJsonObject>* Sites;
 	if (Numbers.TryGetObjectField(TEXT("sites"), Sites))
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& S : (*Sites)->Values)
+		for (const TPair<FString, TSharedPtr<FJsonValue>> S : (*Sites)->Values)
 		{
 			const FJsonObject& O = *S.Value->AsObject();
 			const int32 s = Race::Find(m, mjOBJ_SITE, m->nsite, Prefix + S.Key);
