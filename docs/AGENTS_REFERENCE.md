@@ -2,7 +2,7 @@
 
 Detailed technical reference moved from `AGENTS.md` to keep the root guide concise.
 
-For UNITE model and brain rules, see `../PoPunkouterSoftware/docs/unite/RULES.md` and `../PoPunkouterSoftware/docs/unite/docs/AGENTS-SECTION.md`.
+For UNITE model and brain rules, see `../PoPunkouterSoftware/unite/RULES.md` and `../PoPunkouterSoftware/unite/docs/AGENTS-SECTION.md`.
 
 ## All training starts and ends in PoPunkouterSoftware (owner rule 2026-12-03)
 
@@ -29,7 +29,7 @@ For UNITE model and brain rules, see `../PoPunkouterSoftware/docs/unite/RULES.md
 
 - Keep the Python reference race, Unreal runtime, and browser runtime aligned. `tools/racesim/contract.py` is the source for generated contract files; regenerate and run `--check` instead of editing `RaceContract.gen.h` by hand.
 - Preserve frozen physics, observation, action, joint-order, and checkpoint contracts. Changes require the parity and race gates in `docs/tasks/plan.md`.
-- **Cross-app agent interface (UNITE):** `tools/racesim/racelib/role_obs.py` builds the portable UNITE v3 (`CONTRACT_MAJOR = 3`, MuJoCo 4.1.0; R46) observation and action map for any body with a contract under `PoPunkouterSoftware/docs/unite/creatures`, reproducing `golden_role_obs.npz` to `1e-5` (`tests/test_role_obs.py`). It does **not** replace the legacy racing layout in `racelib/human.py` / `go2racer.py` (`Source/PoRaceUnreal/RacerHuman.cpp` mirrors it line for line). Bodies without a UNITE contract (stroller, matt, go2) are reported gaps (R28), never invented.
+- **Cross-app agent interface (UNITE):** `tools/racesim/racelib/role_obs.py` builds the portable UNITE v4 (`CONTRACT_MAJOR = 4`, MuJoCo 4.1.0; R46) observation and action map for `unitree_r1_a5`, `grandma`, `matt`, `go2`, and `stroller`, reproducing `golden_role_obs.npz` to `1e-5` (`tests/test_role_obs.py`). It does **not** replace the legacy racing layout in `racelib/human.py` / `go2racer.py`; migration to v4 app brains must be gated rather than assumed compatible.
 - Chaos must not simulate racers, track elements, or props (verified by `ARaceDirector::CheckChaos`).
 - Reward penalty weights and curriculum thresholds live in `data/reward_config.json` and are mirrored in Unreal DataAssets (`tests/test_unreal_reward_mirror.py`). Shipped brains predate this file.
 - Seeds: `-Seed=<n>` CLI parameter / `?Seed=<n>` URL option seeds `FRaceRules::Seed`.
@@ -56,7 +56,7 @@ For UNITE model and brain rules, see `../PoPunkouterSoftware/docs/unite/RULES.md
 | Web `/diag` footer sticky above 600 px; static after content on phones | fixed stamp covered content on phones | `fda29fc` 2026-11-22 | revert `fda29fc` stamp change |
 | `/diag` switched-off services show neutral **Off**, not counted | not a fault | `fda29fc` 2026-11-22 | — |
 | Gaze is render-only | racers' MJCF has no neck joint; frozen contracts | `fda29fc` 2026-11-22 | owner decision |
-| Shipped brains (`data/models/brains/*.onnx`) are **legacy** (no UNITE sidecar, baked norm, racing layouts, trained on MuJoCo 3.x/4.0.0) | MuJoCo 4.1.0 / UNITE v3 upgrade (R46); no retraining here | 2026-12-02 | replace with UNITE v3 brains from `PoPunkouterSoftware` |
+| Legacy race brains (`data/models/brains/*.onnx`) and preserved v3 UNITE packages are not current v4 releases | MuJoCo 4.1.0 / UNITE v4 migration (R46); no retraining here | 2026-12-19 | replace with v4 app brains from `PoPunkouterSoftware` |
 | Shipped brains predate torque² / vel² / action-rate / foot-slip penalties | not retrained (owner decision) | — | retrain through gates |
 | `Content/Art/` holds raw source files; no `Core`/`UI` assets (HUD is C++ Slate) | raw files, not cooked assets | `ffa6927` 2026-11-22 | — |
 | Unreal built and tested locally; CI covers Python + showcase site | no UE on GitHub runners | — | — |
@@ -91,4 +91,4 @@ powershell -ExecutionPolicy Bypass -File Scripts\screenshots.ps1 -Feature <name>
 
 - Independent repo (no cross-repo shared code; third-party plugins pinned/vendored locally; shared Azure resources via `PoShared` if needed).
 - Web page chrome drawn once outside canvas (44 px top bar, 20 px footer), full-viewport canvas, `/diag` live-probing all dependencies from `web/diag_checks.json`, `Tab`/touch diagnostics overlay (C12), 30 s idle demo mode (C13), editor-first DataAsset config (C9/C10).
-- Models and behaviours come from UNITE in `PoPunkouterSoftware` (`docs/unite/RULES.md`). Deployed models and brains are copied into this repo (`unite/models/<id>/`, `unite/brains/<brain>/`) by Step 6 and run from there, never from `../PoPunkouterSoftware` (R26/R27, 2026-12-08); never invent a missing creature contract.
+- Models and behaviours come from UNITE in `PoPunkouterSoftware` (`unite/RULES.md`). Generated contract runtimes and fetched brains are deployed into this repo by Step 6; physics remains read from the factory's pinned creature source for development checks. Never invent a missing creature contract.

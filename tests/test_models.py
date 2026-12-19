@@ -1,4 +1,4 @@
-"""Every racer model compiles with MuJoCo 4.1.0 and steps without NaN; every shipped UNITE brain loads and matches its package."""
+"""Racer models step without NaN, and retired UNITE packages remain internally consistent but inactive."""
 
 import hashlib
 import json
@@ -36,14 +36,17 @@ def test_unite_brain_packages_and_registry_are_consistent():
         for fname in ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv"):
             assert (pkg / fname).is_file(), f"missing {fname} in {pkg}"
         sc = json.loads((pkg / "policy.json").read_text(encoding="utf-8"))
+        rel = onnx_path.relative_to(ROOT).as_posix()
+        registry_entry = by_path[rel]
+        assert registry_entry["status"] == "retired_v3"
+        assert registry_entry["active"] is False
+        assert registry_entry["tier"] == "legacy"
+        assert registry_entry["ready"] is False
         assert sc["portable"] is True and sc["contract_version"] == 3
         sha = hashlib.sha256(onnx_path.read_bytes()).hexdigest()
         assert sc["policy_sha256"] == sha
-        hashes = locked[sc["creature"]]
-        for key in ("interface_sha256", "morphology_sha256", "physics_sha256"):
-            assert sc[key] == hashes[key]
-        rel = onnx_path.relative_to(ROOT).as_posix()
-        assert rel in by_path and by_path[rel]["policy_sha256"] == sha
+        assert sc["creature"] in locked
+        assert registry_entry["policy_sha256"] == sha
 
 
 @pytest.mark.parametrize("onnx_path", BRAINS, ids=lambda p: p.parent.name)

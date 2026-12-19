@@ -9,7 +9,7 @@ What is this app's, and what is the brain's:
   (``racelib/role_obs.py`` RoleObs / RoleActionMap / for_policy -- the same creature-generic code the Go2 / Matt /
   Grandma / G1 goldens are checked against in ``tests/test_role_obs.py``), and the MuJoCo loop.
 * **The brain's:** the ``.onnx`` + sidecar, read in place (never copied, never re-exported), and the R1 creature +
-  contract read from ``PoPunkouterSoftware/docs/unite`` (R26/R27: read, never vendored).
+  contract read from ``PoPunkouterSoftware/unite`` (R26/R27: read, never vendored).
 
 The track file also carries this app's racers (Go2 ``blue_*``, Matt ``matt_*``, stroller ``stroller_*``) with their
 defaults, meshes, contact excludes, actuators, sensors and keyframes, all naming bodies the R1 does not have. Those
@@ -317,7 +317,7 @@ def main() -> int:
         "app": "PoRaceUnreal",
         "runtime": "tools/racesim/racelib/role_obs.py (RoleObs, RoleActionMap, for_policy) + mujoco "
         + mujoco.__version__,
-        "contract": f"PoPunkouterSoftware/docs/unite/creatures/{CREATURE}/contract.json",
+        "contract": f"PoPunkouterSoftware/unite/creatures/{CREATURE}/contract.json",
         "scene": scene(c),
         "golden_role_obs": golden(c),
         "policy": str(a.policy),

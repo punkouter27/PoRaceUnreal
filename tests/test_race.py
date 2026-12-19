@@ -1,4 +1,4 @@
-"""End to end: the tactics / yellow-flag self-test and UNITE v3 portable brains running on PoRace's track."""
+"""End to end: tactics, yellow flags, and UNITE v4 contract acceptance on PoRace's track."""
 
 from pathlib import Path
 
@@ -16,7 +16,7 @@ def test_rules_selftest(run_racesim):
 
 @pytest.mark.skipif(
     not (r1_guest.CREATURE_DIR / "contract.json").is_file(),
-    reason="PoPunkouterSoftware/docs/unite is not present",
+    reason="PoPunkouterSoftware/unite is not present",
 )
 def test_unite_r1_stand_survives_track_pushes():
     pytest.importorskip("onnxruntime")

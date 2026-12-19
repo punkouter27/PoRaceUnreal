@@ -4,13 +4,13 @@
   "tagline": "A watch-only racing simulation: every racer is a physically simulated body moved by a learned brain.",
   "repo": "https://github.com/punkouter27/PoRaceUnreal",
   "intro": [
-    "PoRace races physically simulated bodies on the same track under MuJoCo physics, hosting portable UNITE v3.2 humanoid brains alongside the broadcast track simulation.",
+    "PoRace races physically simulated bodies on the same track under MuJoCo physics. Its UNITE consumer is migrated to v4 contracts; preserved v3 brain packages are retired until replacement.",
     "Nobody steers and nothing is animated. MuJoCo simulates every body; each brain runs unchanged from its verified ONNX package, and Unreal Engine 5 presents the race like a sports broadcast."
   ],
   "facts": [
     ["Engine", "Unreal Engine 5.8, Windows and Android"],
     ["Physics", "MuJoCo 4.1.0 inside Unreal (URLab plugin); Chaos is off"],
-    ["Brains", "UNITE v3.2 portable ONNX packages (unite/brains/), run with Unreal NNE"],
+    ["Brains", "UNITE v4 contracts for R1, Grandma, Matt, Go2, and Stroller; active packages arrive from the Dark Factory"],
     ["Checks", "CPU MuJoCo 4.1.0 reference rollouts and UNITE contract locks verified in CI"]
   ],
   "screenshots": [
@@ -24,7 +24,7 @@
   "replays": [
     {
       "name": "r1_walk_v12",
-      "label": "Unitree R1 walking at 0.5 m/s (UNITE v3.2)",
+      "label": "Unitree R1 walking demonstration (retired v3 package)",
       "racer": "Unitree R1",
       "color": [0.22, 0.72, 0.98],
       "brain": "r1_walk_v12_portable",
@@ -32,7 +32,7 @@
     },
     {
       "name": "r1_stand_v5",
-      "label": "Unitree R1 standing balance (UNITE v3.2)",
+      "label": "Unitree R1 standing balance demonstration (retired v3 package)",
       "racer": "Unitree R1",
       "color": [0.35, 0.85, 0.55],
       "brain": "r1_stand_v5_portable",

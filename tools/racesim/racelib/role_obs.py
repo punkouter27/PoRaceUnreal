@@ -1,7 +1,7 @@
 """The role-ordered interface for this app: n_obs observations in, n_action role actions out (from the contract).
 
-RULES.md R6-R8/R13/R14 in ``PoPunkouterSoftware/docs/unite/RULES.md``. Race builds three brains (Go2, Matt, Grandma, G1) plus the
-Unreal and web twins, and each of those bodies already has a contract under ``PoPunkouterSoftware/docs/unite/creatures``. This
+RULES.md R6-R8/R13/R14 in ``PoPunkouterSoftware/unite/RULES.md``. Race supports Go2, Matt, Grandma, Stroller, and
+Unitree R1; each body has a contract under ``PoPunkouterSoftware/unite/creatures``. This
 module is the portable view of any of them, so a brain trained against the shared interface can be driven in a
 race without re-deriving the layout.
 
@@ -11,7 +11,7 @@ mirrors that class line for line; the two must keep agreeing with each other, no
 answers the other question: can this body be driven by a brain trained anywhere in the family?
 
 Every implementation must reproduce the creature's ``golden_role_obs.npz`` to 1e-5 — written by
-``PoPunkouterSoftware/docs/unite/tools/role_obs.py``, which is the authority. ``tests/test_role_obs.py`` is the proof, per creature.
+``PoPunkouterSoftware/unite/tools/role_obs.py``, which is the authority. ``tests/test_role_obs.py`` is the proof, per creature.
 
 R28: a body with no contract is not invented here. ``find_contract`` returns ``None`` and the caller reports the gap.
 """
@@ -41,10 +41,10 @@ ROLE_SLOTS = (
 DEFAULT_GAIT_PERIOD_S = 0.8
 MOVING_COMMAND_THRESHOLD = 0.1
 
-UNITE = pathlib.Path(__file__).resolve().parents[4] / "PoPunkouterSoftware" / "docs" / "unite"
+UNITE = pathlib.Path(__file__).resolve().parents[4] / "PoPunkouterSoftware" / "unite"
 CREATURES = UNITE / "creatures"
-# R46: the UNITE contract major this runtime speaks (v3: MuJoCo 4.1.0). A contract or sidecar of another major is refused.
-CONTRACT_MAJOR = 3
+# R46: the UNITE contract major this runtime speaks. A contract or sidecar of another major is refused.
+CONTRACT_MAJOR = 4
 
 
 class ContractMismatch(RuntimeError):
@@ -72,7 +72,8 @@ def contract_for(creature_id: str) -> dict:
     c = json.loads(path.read_text(encoding="utf-8"))
     if int(c.get("contract_version", 1)) != CONTRACT_MAJOR:
         raise ContractMismatch(
-            f"{creature_id}: contract_version {c.get('contract_version')} != {CONTRACT_MAJOR} (R46: this runtime is UNITE v3)"
+            f"{creature_id}: contract_version {c.get('contract_version')} != {CONTRACT_MAJOR} "
+            "(R46: this runtime is UNITE v4)"
         )
     return c
 
@@ -274,7 +275,18 @@ class RoleInterface:
     def from_fingerprint(cls, fingerprint: dict) -> RoleInterface:
         """Build from one of this repo's ``*_fingerprint.json`` files. Raises when no contract covers the body."""
         names = list(fingerprint["joints"])
-        creature = find_contract(names)
+        declared = str(fingerprint.get("creature") or "").strip()
+        creature = declared if declared and (CREATURES / declared / "contract.json").is_file() else None
+        if creature:
+            contract = contract_for(creature)
+            contract_names = {j["name"] for j in contract["morphology"]["joints"]}
+            if not contract_names <= set(names):
+                raise ContractMismatch(
+                    f"{declared}: fingerprint joints do not cover its contract "
+                    f"({len(contract_names)} expected, {len(names)} supplied)"
+                )
+        else:
+            creature = find_contract(names)
         if creature is None:
             raise ContractMismatch(
                 f"no UNITE contract covers this body ({len(names)} joints); R28: report the gap, do not invent one"

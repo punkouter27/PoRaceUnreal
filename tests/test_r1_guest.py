@@ -10,7 +10,7 @@ import pytest
 from racelib import r1_guest, role_obs
 
 pytestmark = pytest.mark.skipif(
-    not (r1_guest.CREATURE_DIR / "contract.json").is_file(), reason="PoPunkouterSoftware/docs/unite is not present"
+    not (r1_guest.CREATURE_DIR / "contract.json").is_file(), reason="PoPunkouterSoftware/unite is not present"
 )
 
 

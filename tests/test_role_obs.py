@@ -1,6 +1,6 @@
 """The role interface must cover every body this repo races and reproduce each creature's golden.
 
-The goldens are written by ``PoPunkouterSoftware/docs/unite/tools/role_obs.py`` — the reference this module has to agree with to
+The goldens are written by ``PoPunkouterSoftware/unite/tools/role_obs.py`` — the reference this module has to agree with to
 1e-5. A checkout without ``global/`` skips instead of inventing a layout, and a body with no contract is a
 reported gap (R28), not something to special-case.
 """
@@ -15,18 +15,16 @@ from racelib import role_obs
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FINGERPRINTS = sorted((ROOT / "data" / "models").glob("*_fingerprint.json"))
-# R28: bodies this repo races that PoPunkouterSoftware/docs/unite has no creature for. Reported, never invented.
-# matt: UNITE removed its "matthew" creature (with g1, grandma, streetball_humanoid) as incomplete in PoPunkouterSoftware
-# 42524a3 (2026-12-02), and removed "go2" in b0889b6, so only unitree_r1_a5 remains among this repo's bodies.
-EXPECTED_WITHOUT_CONTRACT = {"stroller_fingerprint.json", "matt_fingerprint.json", "go2_fingerprint.json"}
+# Every PoRace body must have an approved v4 Dark Factory creature contract.
+EXPECTED_WITHOUT_CONTRACT = set()
 TOLERANCE = 1e-5
 
 pytestmark = pytest.mark.skipif(
-    not role_obs.available(), reason="PoPunkouterSoftware/docs/unite is not present in this checkout"
+    not role_obs.available(), reason="PoPunkouterSoftware/unite is not present in this checkout"
 )
 
-# the UNITE creatures this repo races or hosts; g1, grandma, matthew, streetball_humanoid and go2 left UNITE
-CREATURES = ("unitree_r1_a5",)
+# The app's v4 contract roster.
+CREATURES = ("unitree_r1_a5", "grandma", "matt", "go2", "stroller")
 
 
 @pytest.fixture(scope="module")
@@ -151,7 +149,7 @@ def test_stale_sidecar_is_refused(tmp_path, joint_names):
 
 
 def test_v2_brain_is_refused(tmp_path, joint_names):
-    """R46: a brain from another contract major (v2, MuJoCo 4.0.0) is refused by this v3 runtime."""
+    """R46: a brain from another contract major is refused by this v4 runtime."""
     contract = role_obs.contract_for("unitree_r1_a5")
     nn = _fake_policy(tmp_path, contract, name="v2")
     sc = json.loads(nn.path.with_suffix(".json").read_text(encoding="utf-8"))

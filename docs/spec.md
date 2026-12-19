@@ -116,7 +116,7 @@ A race test prints one result line per race in the Unity format (`FINISHED|DNF m
 
 **Body:** Blender source → `tools/blender/*` → MJCF in `data/assets/<name>/` → `check_model.py` gate (retired 2026-12-02 with the PoRaceUnreal task trainer; no replacement yet) → `tools/racesim/build_track_model.py` composes track + every ready racer into one MJCF → `scripts/build_track.py` imports it through URLab into `/Game/Project/Environments/Levels/L_<Track>`.
 
-**Brain:** the legacy brains came from the PoRaceUnreal task trainer: `train.py` → ladder → graduation (100 straight trials) → `export_onnx.py` → `data/models/brains/<name>_<skill>.onnx` → `export_cpu_brains.py` → `Content/Data/Brains/*.bin` → `scripts/set_brain.py`. That trainer was retired on 2026-12-02; the legacy brains stay as they are. New brains (only for this app's UNITE creature) are trained with `PoPunkouterSoftware/docs/unite/tools/unite_train.py`.
+**Brain:** the legacy brains came from the retired PoRaceUnreal task trainer; they remain reference artifacts only. New app brains for `unitree_r1_a5`, `grandma`, `matt`, `go2`, and `stroller` are trained with UNITE v4 in `PoPunkouterSoftware/unite/tools/unite_train.py`, then fetched as complete packages and accepted by the gates below.
 
 **Track:** track JSON → `build_track_model.py` (rails, obstacles, bank as MuJoCo geoms) → `scripts/build_track.py` (level, visual meshes, lighting, trackside props).
 
