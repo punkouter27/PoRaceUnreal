@@ -15,6 +15,13 @@
   <nav class="bar__actions" aria-label="Site">
     <a href="/">Home</a>
     <a href="/diag">Status</a>
+    <details style="position:relative;display:inline-block;">
+      <summary aria-label="Settings" title="Settings" style="cursor:pointer;list-style:none;padding:2px 6px;">⚙</summary>
+      <div style="position:absolute;right:0;top:100%;min-width:170px;background:#171c26;border:1px solid #2b3446;border-radius:8px;padding:10px;display:grid;gap:6px;z-index:50;font-size:0.85rem;">
+        <div>Theme: Device</div>
+        <a href="/diag">Diagnostics (/diag)</a>
+      </div>
+    </details>
   </nav>
 </header>
 <main class="viewer" id="stage">
