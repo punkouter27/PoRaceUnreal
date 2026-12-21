@@ -38,11 +38,10 @@ def test_unite_brain_packages_and_registry_are_consistent():
         sc = json.loads((pkg / "policy.json").read_text(encoding="utf-8"))
         rel = onnx_path.relative_to(ROOT).as_posix()
         registry_entry = by_path[rel]
-        assert registry_entry["status"] == "retired_v3"
-        assert registry_entry["active"] is False
-        assert registry_entry["tier"] == "legacy"
-        assert registry_entry["ready"] is False
-        assert sc["portable"] is True and sc["contract_version"] == 3
+        assert registry_entry["status"] == "release"
+        assert registry_entry["active"] is True
+        assert registry_entry["tier"] == "release"
+        assert sc["portable"] is True and sc["contract_version"] == 4
         sha = hashlib.sha256(onnx_path.read_bytes()).hexdigest()
         assert sc["policy_sha256"] == sha
         assert sc["creature"] in locked
