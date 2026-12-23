@@ -72,10 +72,10 @@
       "mujoco": "4.1.0",
       "hardware": false,
       "hashes": {
-        "interface_sha256": "e00de34a5b74db26bfd7a796ea37036c4fe36016c43b15d8beb3c00337266e77",
-        "morphology_sha256": "a3267a9eef01f86f88e6077461fc964c551fc88ade7290b03eb3f97b1f5f4ba6",
+        "interface_sha256": "c2983d90877a34a165624fdd444a2a8e46d923f6c36677e26de138be0e0605fe",
+        "morphology_sha256": "ccea7b99b84592697804986c470d96dc0759007812ffd699d642cd3cb0b65c3c",
         "physics_sha256": "9736a404c19337c790372378c354385f7507e892cda6ad5032c12c8bbcbc9ed4",
-        "interface_sha256_16": "e00de34a5b74db26"
+        "interface_sha256_16": "c2983d90877a34a1"
       }
     },
     {
@@ -94,6 +94,24 @@
         "morphology_sha256": "abfd502eb6db3d9d7c61879a51cfaabb4479120cc0010531816e76f520918c64",
         "physics_sha256": "c0d4e85a94b3322806b0f0ff08d58a69286f591b151ba6bc751a59c6e7dff7d4",
         "interface_sha256_16": "5e9a3d41b88438c5"
+      }
+    },
+    {
+      "id": "audience_worm3",
+      "contract_version": 4,
+      "path": "PoPunkouterSoftware/unite/creatures/audience_worm3/contract.json",
+      "n_obs": 67,
+      "n_action": 12,
+      "control_dt": 0.02,
+      "decimation": 4,
+      "timestep": 0.005,
+      "mujoco": "4.1.0",
+      "hardware": false,
+      "hashes": {
+        "interface_sha256": "ed66b813010c41c6e42422209e1a5fb7dc3c3abbe64d28fe2199e3fa573de544",
+        "morphology_sha256": "7fb6ef69ac439de01b98f8abb554a90797d2bd87985379bc06397162fff93b56",
+        "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+        "interface_sha256_16": "ed66b813010c41c6"
       }
     }
   ],

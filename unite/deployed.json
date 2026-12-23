@@ -1,0 +1,22 @@
+{
+  "_comment": "Written by PoPunkouterSoftware unite/tools/brains.py deploy-model (UNITE R26/R27). This repo runs its UNITE models and brains from these committed copies only; changes in PoPunkouterSoftware reach it only when deployed again. Do not hand-edit.",
+  "models": {
+    "audience_worm3": {
+      "model_sha256": "b5cfba7e3a8220bb331487db2f126923882b8430413b3f88c97157196f8f3a04",
+      "interface_sha256_16": "ed66b813010c41c6",
+      "morphology_sha256_16": "7fb6ef69ac439de0",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "files": 7,
+      "brains": [
+        "audience_worm3_crawl_patrol_v1"
+      ],
+      "deployed_at": "2026-12-23T02:09:44Z",
+      "source_commit": "55dc90e0cd5a36fa20b0f9aebeccb9f032e109ba",
+      "source_dirty": false
+    }
+  },
+  "data": {
+    "training-envelope.json": "97c133c07b5ecb28d77882a820d7ee260a35882b1c8ec503a724b45bc3e4c81e",
+    "postures.json": "4b2f9d4f76738d995a7ca57ab8af61b3fbb6a5ad3ae3f165374edf55ddfb4527"
+  }
+}
