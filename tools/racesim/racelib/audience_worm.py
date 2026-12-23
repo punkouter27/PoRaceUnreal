@@ -188,6 +188,41 @@ def build_model(track_id: str, contract: dict, slot: int = 0) -> mujoco.MjModel:
     return m
 
 
+def build_multi_model(track_id: str, contract: dict) -> tuple[mujoco.MjModel, list[str]]:
+    """Build a single MuJoCo scene with all 4 sideline audience_worm3 spectators prefixed w0_..w3_."""
+    o = contract["physics"]["option"]
+    cxml = creature_dir() / "creature.xml"
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        tpath = guest_track(track_id, tmp)
+        spec = mujoco.MjSpec.from_file(str(tpath))
+        spec.modelname = f"{track_id}_with_4_{CREATURE}"
+        spec.compiler.degree = False
+        opt = spec.option
+        opt.timestep = float(o["timestep"])
+        opt.integrator = int(o["integrator"])
+        opt.cone = int(o["cone"])
+        opt.solver = int(o["solver"])
+        opt.jacobian = int(o["jacobian"])
+        opt.iterations = int(o["iterations"])
+        opt.ls_iterations = int(o["ls_iterations"])
+        opt.impratio = float(o["impratio"])
+        opt.tolerance = float(o["tolerance"])
+        opt.gravity[:] = o["gravity"]
+
+        prefixes: list[str] = []
+        for idx in range(len(sideline_spawns(track_id))):
+            prefix = f"w{idx}_"
+            child = mujoco.MjSpec.from_file(str(cxml))
+            frame = spec.worldbody.add_frame(pos=[0.0, 0.0, 0.0])
+            frame.attach_body(child.body("seg0"), prefix, "")
+            prefixes.append(prefix)
+
+        m = spec.compile()
+    assert_physics(m, contract)
+    return m, prefixes
+
+
 def scene(track_id: str, contract: dict | None = None, slot: int = 0) -> dict:
     c = contract if contract is not None else load_contract()
     m = build_model(track_id, c, slot=slot)
@@ -360,7 +395,7 @@ def run(
     }
 
 
-def launch_viewer(track_id: str, policy: pathlib.Path, slot: int = 0) -> int:
+def launch_viewer(track_id: str, policy: pathlib.Path, slot: int | None = None) -> int:
     import mujoco.viewer
 
     contract = load_contract()
@@ -368,54 +403,89 @@ def launch_viewer(track_id: str, policy: pathlib.Path, slot: int = 0) -> int:
     nn = Onnx(policy)
     joint_names = [j["name"] for j in contract["morphology"]["joints"]]
     iface = role_obs.for_policy(nn, joint_names, contract)
-    m = build_model(track_id, contract, slot=slot)
-    d = mujoco.MjData(m)
-    mujoco.mj_resetDataKeyframe(m, d, 0)
-    mujoco.mj_forward(m, d)
-
-    jids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, n) for n in joint_names]
-    qadr = np.array([m.jnt_qposadr[j] for j in jids], dtype=int)
-    vadr = np.array([m.jnt_dofadr[j] for j in jids], dtype=int)
-    act_ids = np.array(
-        [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, j["actuator"]) for j in contract["morphology"]["joints"]],
-        dtype=int,
-    )
-    fj = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, "root")
-    rq, rv = int(m.jnt_qposadr[fj]), int(m.jnt_dofadr[fj])
-    sx, sy, yaw, _, _, init_dir = sideline_spawns(track_id)[slot]
-    hx, hy = math.cos(yaw), math.sin(yaw)
     vx_lo, vx_hi = _load_vx_bounds(policy)
     dec = int(contract["physics"]["decimation"])
     dt = float(contract["physics"]["control_dt"])
-    prev = np.zeros(iface.n_action, dtype=np.float32)
-    patrol_dir = init_dir
-    k = 0
+    all_spawns = sideline_spawns(track_id)
 
+    if slot is None:
+        m, prefixes = build_multi_model(track_id, contract)
+        spawns = all_spawns
+    else:
+        m = build_model(track_id, contract, slot=slot)
+        prefixes = [""]
+        spawns = [all_spawns[slot]]
+
+    d = mujoco.MjData(m)
+    mujoco.mj_resetData(m, d)
+
+    worms = []
+    for prefix, (sx, sy, yaw, _, _, init_dir) in zip(prefixes, spawns, strict=True):
+        jids = [mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, prefix + n) for n in joint_names]
+        qadr = np.array([m.jnt_qposadr[j] for j in jids], dtype=int)
+        vadr = np.array([m.jnt_dofadr[j] for j in jids], dtype=int)
+        act_ids = np.array(
+            [
+                mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_ACTUATOR, prefix + j["actuator"])
+                for j in contract["morphology"]["joints"]
+            ],
+            dtype=int,
+        )
+        fj = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, prefix + "root")
+        rq, rv = int(m.jnt_qposadr[fj]), int(m.jnt_dofadr[fj])
+        qw, qz = math.cos(yaw * 0.5), math.sin(yaw * 0.5)
+        d.qpos[rq : rq + 7] = [sx, sy, HOME_Z, qw, 0.0, 0.0, qz]
+        worms.append(
+            {
+                "prefix": prefix,
+                "sx": sx,
+                "sy": sy,
+                "hx": math.cos(yaw),
+                "hy": math.sin(yaw),
+                "patrol_dir": init_dir,
+                "qadr": qadr,
+                "vadr": vadr,
+                "act_ids": act_ids,
+                "rq": rq,
+                "rv": rv,
+                "prev": np.zeros(iface.n_action, dtype=np.float32),
+            }
+        )
+    mujoco.mj_forward(m, d)
+
+    k = 0
     with mujoco.viewer.launch_passive(m, d) as viewer:
-        viewer.cam.lookat[:] = [sx, sy, 0.1]
-        viewer.cam.distance = 2.0
-        viewer.cam.elevation = -22.0
-        viewer.cam.azimuth = 120.0
+        if slot is None:
+            viewer.cam.lookat[:] = [14.0, 0.0, 0.2]
+            viewer.cam.distance = 9.5
+            viewer.cam.elevation = -28.0
+            viewer.cam.azimuth = 115.0
+        else:
+            viewer.cam.lookat[:] = [worms[0]["sx"], worms[0]["sy"], 0.1]
+            viewer.cam.distance = 2.0
+            viewer.cam.elevation = -22.0
+            viewer.cam.azimuth = 120.0
         while viewer.is_running():
             t0 = time.perf_counter()
-            along = float((d.qpos[rq] - sx) * hx + (d.qpos[rq + 1] - sy) * hy)
-            if along >= PATROL_HALF_SPAN_M:
-                patrol_dir = -1.0
-            elif along <= -PATROL_HALF_SPAN_M:
-                patrol_dir = 1.0
-            cmd = (max(vx_lo, min(vx_hi, patrol_dir * PATROL_SPEED_MPS)), 0.0, 0.0)
-            state = role_obs.RoleState(
-                q=d.qpos[qadr].copy(),
-                dq=d.qvel[vadr].copy(),
-                imu_quat=d.qpos[rq + 3 : rq + 7].copy(),
-                gyro=d.qvel[rv + 3 : rv + 6].copy(),
-            )
-            obs = iface.obs.build(state, prev, cmd, t=k * dt, gait_period_s=GAIT_PERIOD_S)
-            action = nn.act(obs)
-            d.ctrl[act_ids] = iface.targets(action)[: len(act_ids)]
+            for w in worms:
+                along = float((d.qpos[w["rq"]] - w["sx"]) * w["hx"] + (d.qpos[w["rq"] + 1] - w["sy"]) * w["hy"])
+                if along >= PATROL_HALF_SPAN_M:
+                    w["patrol_dir"] = -1.0
+                elif along <= -PATROL_HALF_SPAN_M:
+                    w["patrol_dir"] = 1.0
+                cmd = (max(vx_lo, min(vx_hi, w["patrol_dir"] * PATROL_SPEED_MPS)), 0.0, 0.0)
+                state = role_obs.RoleState(
+                    q=d.qpos[w["qadr"]].copy(),
+                    dq=d.qvel[w["vadr"]].copy(),
+                    imu_quat=d.qpos[w["rq"] + 3 : w["rq"] + 7].copy(),
+                    gyro=d.qvel[w["rv"] + 3 : w["rv"] + 6].copy(),
+                )
+                obs = iface.obs.build(state, w["prev"], cmd, t=k * dt, gait_period_s=GAIT_PERIOD_S)
+                action = nn.act(obs)
+                d.ctrl[w["act_ids"]] = iface.targets(action)[: len(w["act_ids"])]
+                w["prev"] = action
             for _ in range(dec):
                 mujoco.mj_step(m, d)
-            prev = action
             k += 1
             viewer.sync()
             sleep_s = dt - (time.perf_counter() - t0)
@@ -431,12 +501,12 @@ def main() -> int:
     ap.add_argument("--seconds", type=float, default=10.0)
     ap.add_argument("--record", type=pathlib.Path)
     ap.add_argument("--json", type=pathlib.Path)
-    ap.add_argument("--slot", type=int, choices=(0, 1, 2, 3), default=0)
+    ap.add_argument("--slot", type=int, choices=(0, 1, 2, 3), default=None)
     ap.add_argument("--viewer", action="store_true")
     a = ap.parse_args()
     if a.viewer:
         return launch_viewer(a.track, a.policy, slot=a.slot)
-    res = run(a.track, a.policy, a.seconds, slot=a.slot, record_path=a.record)
+    res = run(a.track, a.policy, a.seconds, slot=0 if a.slot is None else a.slot, record_path=a.record)
     text = json.dumps(res, indent=2)
     print(text)
     if a.json:
