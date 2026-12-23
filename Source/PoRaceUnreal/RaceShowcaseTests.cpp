@@ -2,7 +2,9 @@
 //   UnrealEditor.exe PoRaceUnreal.uproject -ExecCmds="Automation RunTests PoRace.Showcase;Quit" -unattended -nosplash
 //       -nosound -windowed -ResX=1280 -ResY=720 -TestExit="Automation Test Queue Empty"
 #include "Misc/AutomationTest.h"
+#include "RaceSha256.h"
 #include "RaceShowcase.h"
+#include "Unite/audience_worm3.gen.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,6 +38,27 @@ bool FRaceIdleClockTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("a 0.25 s frame still counts"), FMath::IsNearlyEqual(Idle, 20.25f, 0.01f));
 	TestFalse(TEXT("negative frame time is ignored"), FRaceIdleClock::Advance(Idle, -1.f, Max, Threshold));
 	TestTrue(TEXT("idle unchanged by a negative frame"), FMath::IsNearlyEqual(Idle, 20.25f, 0.01f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRaceAudienceWormContractTest, "PoRace.AudienceWorm.Contract",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FRaceAudienceWormContractTest::RunTest(const FString& Parameters)
+{
+	const uint8 Abc[] = { 'a', 'b', 'c' };
+	TestEqual(TEXT("FIPS 180-4 SHA-256('abc')"), RaceSha256::Hex(Abc, 3),
+		FString(TEXT("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")));
+	TestTrue(TEXT("accepts matching audience_worm3 contract hashes"),
+		UniteContract_audience_worm3::VerifySidecarHashes(
+			UniteContract_audience_worm3::kInterfaceSha256,
+			UniteContract_audience_worm3::kMorphologySha256,
+			UniteContract_audience_worm3::kPhysicsSha256));
+	TestFalse(TEXT("refuses mismatched interface hash (R14)"),
+		UniteContract_audience_worm3::VerifySidecarHashes(
+			"0000000000000000000000000000000000000000000000000000000000000000",
+			UniteContract_audience_worm3::kMorphologySha256,
+			UniteContract_audience_worm3::kPhysicsSha256));
 	return true;
 }
 

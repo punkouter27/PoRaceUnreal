@@ -54,7 +54,7 @@ private:
 	TWeakObjectPtr<URacerController> Controller;
 	FRaceHud Race;
 	TArray<FRaceRacerInfo> Roster;	// heights for the intro shots
-	bool bChaosChecked = false, bMarkerChecked = false, bHaveCamera = false, bSawRace = false, bParkedHidden = false;
+	bool bChaosChecked = false, bMarkerChecked = false, bHaveCamera = false, bSawRace = false, bParkedHidden = false, bAudienceSpawned = false;
 	int32 Ticks = 0, ShotsTaken = 0;
 	FString ShotDir;
 	double QuitAt = -1.0, WaitedSeconds = 0.0;
@@ -65,5 +65,6 @@ private:
 	FVector FreeCamPos = FVector::ZeroVector, FreeLookOffset = FVector(600.0, 0.0, -120.0);
 	void CheckChaos();
 	void CheckMarkers(float DeltaSeconds);
+	void SpawnAudienceWorm();
 	void Fail(const FString& What);
 };

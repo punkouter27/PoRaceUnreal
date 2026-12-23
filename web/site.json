@@ -10,7 +10,7 @@
   "facts": [
     ["Engine", "Unreal Engine 5.8, Windows and Android"],
     ["Physics", "MuJoCo 4.1.0 inside Unreal (URLab plugin); Chaos is off"],
-    ["Brains", "UNITE v4 contracts for R1, Grandma, Matt, Go2, and Stroller; active packages arrive from the Dark Factory"],
+    ["Brains", "UNITE v4 contracts for R1, Grandma, Matt, Go2, Stroller, and Audience Worm3; active packages arrive from the Dark Factory"],
     ["Checks", "CPU MuJoCo 4.1.0 reference rollouts and UNITE contract locks verified in CI"]
   ],
   "screenshots": [
@@ -37,6 +37,14 @@
       "color": [0.35, 0.85, 0.55],
       "brain": "r1_stand_v5_portable",
       "recording": "docs/parity/r1_stand_v5.json"
+    },
+    {
+      "name": "audience_worm3_crawl_patrol_v1",
+      "label": "Audience Worm3 sideline crawl patrol (UNITE v4)",
+      "racer": "Audience Worm3",
+      "color": [0.22, 0.78, 0.58],
+      "brain": "audience_worm3_crawl_patrol_v1",
+      "recording": "docs/parity/audience_worm3_crawl_patrol_v1.json"
     }
   ],
   "extra_files": ["privacy-policy.html"]

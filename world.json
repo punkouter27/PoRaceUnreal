@@ -1,7 +1,7 @@
 {
   "_comment": "PoRaceUnreal track world declaration for UNITE v4 (RULES.md R18, R19, R37; checked by check_training.py world). Floor contact values match the compiled flat_oval.xml guest track.",
   "name": "porace_flat_oval",
-  "creatures": ["unitree_r1_a5", "grandma", "matt", "go2", "stroller"],
+  "creatures": ["unitree_r1_a5", "grandma", "matt", "go2", "stroller", "audience_worm3"],
   "scene": "data/assets/tracks/flat_oval.xml",
   "floor_friction": 0.6,
   "terrain_rough_max_m": 0.0,

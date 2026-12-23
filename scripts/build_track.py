@@ -379,6 +379,36 @@ for r in FP["racers"]:
         comp.set_material(i, mat)
     log(f"{card['racerName']}: visual placed ({len(mesh.materials)} material slots)")
 
+# ---- sideline UNITE v4 audience worms (dedicated MuJoCo 4.1.0 simulations; outside track rails)
+if hasattr(unreal, "RaceAudienceWorm"):
+    L = track.length
+    clearance = track.half_width + 0.65
+    slots = (
+        (
+            (min(6.0, L * 0.12), 1.0, 1.0),
+            (min(14.0, L * 0.22), -1.0, -1.0),
+            (L * 0.56, 1.0, 1.0),
+            (L * 0.64, -1.0, -1.0),
+        )
+        if track.closed
+        else (
+            (min(6.0, L * 0.10), 1.0, 1.0),
+            (min(14.0, L * 0.20), -1.0, -1.0),
+            (L * 0.45, 1.0, 1.0),
+            (L * 0.75, -1.0, -1.0),
+        )
+    )
+    for idx, (s, side, init_dir) in enumerate(slots):
+        wp, wt = track.point_at(s)
+        wx = wp[0] - wt[1] * (side * clearance)
+        wy = wp[1] + wt[0] * (side * clearance)
+        wyaw = math.atan2(wt[1], wt[0])
+        worm = spawn(unreal.RaceAudienceWorm, f"AudienceWorm3_{idx}")
+        worm.set_editor_property("start_pos_mj", unreal.Vector2D(wx, wy))
+        worm.set_editor_property("start_yaw_rad", wyaw)
+        worm.set_editor_property("initial_patrol_dir", init_dir)
+    log(f"placed {len(slots)} AudienceWorm3 sideline spectators")
+
 # ---- light and air
 sun = spawn(unreal.DirectionalLight, "Sun", rot=(-42, 35, 0))
 sun.light_component.set_editor_property("intensity", 7.0)

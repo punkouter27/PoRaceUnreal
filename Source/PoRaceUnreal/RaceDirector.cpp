@@ -15,11 +15,14 @@ RACE_MUJOCO_INCLUDES_START
 #include "MuJoCo/Utils/MjUtils.h"
 RACE_MUJOCO_INCLUDES_END
 #include "RaceNames.h"
+#include "RaceAudienceWorm.h"
 #include "RaceRegistry.h"
+#include "RaceTrack.h"
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "UnrealClient.h"
+#include <cmath>
 
 ARaceDirector::ARaceDirector()
 {
@@ -57,6 +60,50 @@ void ARaceDirector::Fail(const FString& What)
 {
 	UE_LOG(LogRace, Error, TEXT("[Check] %s FAIL"), *What);
 	URacerController::CheckFailures.fetch_add(1);
+}
+
+void ARaceDirector::SpawnAudienceWorm()
+{
+	bAudienceSpawned = true;
+	if (FParse::Param(FCommandLine::Get(), TEXT("NoAudienceWorm"))) return;
+	for (TActorIterator<ARaceAudienceWorm> It(GetWorld()); It; ++It) return;
+	if (Race.TrackId.IsEmpty()) return;
+	const TSharedPtr<FJsonObject> TrackJson = Race::LoadJson(FString::Printf(TEXT("data/tracks/%s.json"), *Race.TrackId));
+	FRaceTrack Track;
+	if (!TrackJson || !Track.Load(*TrackJson) || Track.Length <= 0.0) return;
+
+	struct FSidelineSlot { double S; double Side; float Dir; };
+	const double L = Track.Length;
+	const double Clearance = Track.HalfWidth + 0.65;
+	const FSidelineSlot ClosedSlots[4] = {
+		{ FMath::Min(6.0, L * 0.12),  1.0,  1.0f },
+		{ FMath::Min(14.0, L * 0.22), -1.0, -1.0f },
+		{ L * 0.56,  1.0,  1.0f },
+		{ L * 0.64, -1.0, -1.0f },
+	};
+	const FSidelineSlot OpenSlots[4] = {
+		{ FMath::Min(6.0, L * 0.10),  1.0,  1.0f },
+		{ FMath::Min(14.0, L * 0.20), -1.0, -1.0f },
+		{ L * 0.45,  1.0,  1.0f },
+		{ L * 0.75, -1.0, -1.0f },
+	};
+	const FSidelineSlot* Slots = Track.bClosed ? ClosedSlots : OpenSlots;
+
+	int32 Spawned = 0;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		FVector2D Tan;
+		const FVector2D Pt = Track.PointAt(Slots[i].S, Tan);
+		const FVector2D PosMj = Pt + FRaceTrack::Left(Tan) * (Slots[i].Side * Clearance);
+		const double YawRad = std::atan2(Tan.Y, Tan.X);
+		if (ARaceAudienceWorm* Worm = GetWorld()->SpawnActorDeferred<ARaceAudienceWorm>(ARaceAudienceWorm::StaticClass(), FTransform::Identity))
+		{
+			Worm->ConfigureForTrack(PosMj, YawRad, Slots[i].Dir);
+			UGameplayStatics::FinishSpawningActor(Worm, FTransform::Identity);
+			++Spawned;
+		}
+	}
+	UE_LOG(LogRace, Display, TEXT("[AudienceWorm] spawned %d sideline spectators beside %s"), Spawned, *Race.TrackId);
 }
 
 void ARaceDirector::CheckChaos()
@@ -148,6 +195,7 @@ void ARaceDirector::Tick(float DeltaSeconds)
 			Ticks, Race.Phase == ERacePhase::Countdown ? TEXT("countdown") : TEXT("racing"), Race.CountdownLeft, Race.Steps);
 	}
 
+	if (!bAudienceSpawned) SpawnAudienceWorm();
 	if (!bChaosChecked) CheckChaos();
 	if (!bParkedHidden)	// racers parked off the grid are not drawn (they float still 40 m off the track)
 	{

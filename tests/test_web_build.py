@@ -44,7 +44,11 @@ def test_viewer_ships_brains_and_recordings(tmp_path):
     dist = tmp_path / "dist"
     web_build.build(dist)
     replays = json.loads((dist / "data" / "replays.json").read_text(encoding="utf-8"))
-    assert {r["brain"] for r in replays} >= {"r1_stand_v5_portable", "r1_walk_v12_portable"}
+    assert {r["brain"] for r in replays} >= {
+        "r1_stand_v5_portable",
+        "r1_walk_v12_portable",
+        "audience_worm3_crawl_patrol_v1",
+    }
     for r in replays:
         assert (dist / r["policy"]).is_file()
         data = json.loads((dist / "data" / f"{r['name']}.json").read_text(encoding="utf-8"))

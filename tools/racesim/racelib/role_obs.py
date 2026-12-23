@@ -41,6 +41,8 @@ ROLE_SLOTS = (
 DEFAULT_GAIT_PERIOD_S = 0.8
 MOVING_COMMAND_THRESHOLD = 0.1
 
+REPO = pathlib.Path(__file__).resolve().parents[3]
+LOCAL_MODELS = REPO / "unite" / "models"
 UNITE = pathlib.Path(__file__).resolve().parents[4] / "PoPunkouterSoftware" / "unite"
 CREATURES = UNITE / "creatures"
 # R46: the UNITE contract major this runtime speaks. A contract or sidecar of another major is refused.
@@ -61,14 +63,25 @@ class RoleState:
     gyro: np.ndarray  # body-frame angular velocity, (3,)
 
 
+def creature_dir(creature_id: str) -> pathlib.Path | None:
+    for root in (LOCAL_MODELS, CREATURES):
+        p = root / creature_id
+        if (p / "contract.json").is_file():
+            return p
+    return None
+
+
 def available() -> bool:
     return CREATURES.is_dir()
 
 
 def contract_for(creature_id: str) -> dict:
-    path = CREATURES / creature_id / "contract.json"
-    if not path.is_file():
-        raise ContractMismatch(f"no contract at {path}; R28: report the gap, do not invent one")
+    cdir = creature_dir(creature_id)
+    if cdir is None:
+        raise ContractMismatch(
+            f"no contract for {creature_id} under {LOCAL_MODELS} or {CREATURES}; R28: report the gap, do not invent one"
+        )
+    path = cdir / "contract.json"
     c = json.loads(path.read_text(encoding="utf-8"))
     if int(c.get("contract_version", 1)) != CONTRACT_MAJOR:
         raise ContractMismatch(
@@ -80,17 +93,22 @@ def contract_for(creature_id: str) -> dict:
 
 def find_contract(joint_names: Sequence[str]) -> str | None:
     """The creature whose contract joint set is contained in ``joint_names`` (largest match wins)."""
-    if not available():
+    if not (LOCAL_MODELS.is_dir() or CREATURES.is_dir()):
         return None
     names = set(joint_names)
     best: tuple[str, int] | None = None
-    for path in sorted(CREATURES.iterdir()):
-        if not (path / "contract.json").is_file():
+    seen: set[str] = set()
+    for root in (LOCAL_MODELS, CREATURES):
+        if not root.is_dir():
             continue
-        c = json.loads((path / "contract.json").read_text(encoding="utf-8"))
-        cj = {j["name"] for j in c["morphology"]["joints"]}
-        if cj <= names and (best is None or len(cj) > best[1]):
-            best = (path.name, len(cj))
+        for path in sorted(root.iterdir()):
+            if path.name in seen or not (path / "contract.json").is_file():
+                continue
+            seen.add(path.name)
+            c = json.loads((path / "contract.json").read_text(encoding="utf-8"))
+            cj = {j["name"] for j in c["morphology"]["joints"]}
+            if cj <= names and (best is None or len(cj) > best[1]):
+                best = (path.name, len(cj))
     return None if best is None else best[0]
 
 
@@ -276,7 +294,7 @@ class RoleInterface:
         """Build from one of this repo's ``*_fingerprint.json`` files. Raises when no contract covers the body."""
         names = list(fingerprint["joints"])
         declared = str(fingerprint.get("creature") or "").strip()
-        creature = declared if declared and (CREATURES / declared / "contract.json").is_file() else None
+        creature = declared if declared and creature_dir(declared) is not None else None
         if creature:
             contract = contract_for(creature)
             contract_names = {j["name"] for j in contract["morphology"]["joints"]}
