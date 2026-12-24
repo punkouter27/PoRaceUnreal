@@ -66,7 +66,7 @@ void ARaceDirector::SpawnAudienceWorm()
 {
 	bAudienceSpawned = true;
 	if (FParse::Param(FCommandLine::Get(), TEXT("NoAudienceWorm"))) return;
-	for (TActorIterator<ARaceAudienceWorm> It(GetWorld()); It; ++It) return;
+	if (TActorIterator<ARaceAudienceWorm>(GetWorld())) return;
 	if (Race.TrackId.IsEmpty()) return;
 	const TSharedPtr<FJsonObject> TrackJson = Race::LoadJson(FString::Printf(TEXT("data/tracks/%s.json"), *Race.TrackId));
 	FRaceTrack Track;
