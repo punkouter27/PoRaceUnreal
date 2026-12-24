@@ -4,7 +4,7 @@
 
 Run from PowerShell, not Git Bash (Git Bash rewrites "/Game/..." values into Windows paths).
 Imports data/assets/go2/scene_porace.xml through URLab, puts a URacerController on the imported Blueprint and
-builds /Game/Project/Environments/Levels/L_Testbed. RACE_BRAIN = an .onnx to import as the default brain (default go2_loco).
+builds /Game/Project/Environments/Levels/L_Testbed. RACE_BRAIN = an .onnx to import as the default brain (default go2_walk_v1).
 
 Chaos stays out: nothing placed here collides or simulates. MuJoCo (URLab) owns all physics.
 """
@@ -20,7 +20,7 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 # a Blueprint that was there, the old one was never deleted and the new import could not take its name (Slice 3)
 unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(["/Game"], True)
 MODEL = os.environ.get("RACE_MODEL", "data/assets/go2/scene_porace.xml")
-BRAIN = os.environ.get("RACE_BRAIN", "data/models/brains/go2_loco.onnx")
+BRAIN = os.environ.get("RACE_BRAIN", "unite/brains/go2_walk_v1/policy.onnx")
 LEVEL = "/Game/Project/Environments/Levels/L_Testbed"
 BP = "/Game/Project/Agents/Racers/Go2/BP_Go2_testbed"
 
