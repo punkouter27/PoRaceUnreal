@@ -197,7 +197,7 @@ void ARaceHUD::BuildMenu()
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(16.f, 12.f))
 			[Label(T(TEXT("PoRace")), 22, FSlateColor(Gold))]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(16.f, 12.f))
-			[SAssignNew(Gear, SRaceProbe)[Button(Label(T(TEXT("⚙")), 18, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->bHandicap = !Self->bHandicap; },
+			[SAssignNew(Gear, SRaceProbe)[Button(Label(T(TEXT("SET")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->bHandicap = !Self->bHandicap; },
 				[Self] { return Self.IsValid() && Self->bHandicap; }, nullptr, Touch)]]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(16.f, 16.f, 16.f, 48.f))
 			[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)[SAssignNew(MenuPanel, SRaceProbe)[Panel_]]]
