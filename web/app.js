@@ -81,6 +81,8 @@ function renderSlotGrid() {
     head.append(dot, badge);
 
     const sel = document.createElement("select");
+    sel.id = `slot-select-${i + 1}`;
+    sel.name = `slot_${i + 1}`;
     sel.disabled = !canPick;
     sel.setAttribute("aria-label", `Slot ${i + 1} racer brain`);
     if (!canPick) {
@@ -131,7 +133,7 @@ function buildSelectedSlots() {
 
 function ensureWorker() {
   if (!worker) {
-    worker = new Worker("./sim_worker.js", { type: "module" });
+    worker = new Worker("./sim_worker.js?v=2", { type: "module" });
     worker.onmessage = (ev) => {
       const msg = ev.data;
       if (!msg) return;

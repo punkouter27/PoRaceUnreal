@@ -99,6 +99,7 @@
     const t0 = performance.now();
     const ort = await import(c.url);
     ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = c.url.slice(0, c.url.lastIndexOf("/") + 1);
     const tLoad = performance.now() - t0;
     const data = await (await fetch(c.data)).json();
     const s = await ort.InferenceSession.create(c.policy, { executionProviders: ["wasm"] });

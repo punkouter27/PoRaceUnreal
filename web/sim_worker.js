@@ -28,8 +28,9 @@ import {
   yawRemainder,
 } from "./sim_core.js";
 
-const MUJOCO_URL = "https://cdn.jsdelivr.net/npm/mujoco-js@0.0.7/dist/mujoco_wasm.min.js";
-const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs";
+const MUJOCO_URL = "https://unpkg.com/mujoco-js@0.0.7/dist/mujoco_wasm.js";
+const ORT_BASE = "https://unpkg.com/onnxruntime-web@1.20.1/dist/";
+const ORT_URL = `${ORT_BASE}ort.wasm.min.mjs`;
 
 let mujoco = null;
 let ort = null;
@@ -62,6 +63,7 @@ async function ensureRuntimes() {
   if (!ort) {
     ort = await import(ORT_URL);
     ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = ORT_BASE;
   }
 }
 
@@ -602,7 +604,12 @@ onmessage = async (ev) => {
   const msg = ev.data;
   if (!msg) return;
   if (msg.type === "start") {
-    await startRace(msg);
+    try {
+      await startRace(msg);
+    } catch (err) {
+      running = false;
+      postMessage({ type: "error", message: String(err?.message || err) });
+    }
   } else if (msg.type === "pause") {
     paused = Boolean(msg.paused);
   } else if (msg.type === "stop") {

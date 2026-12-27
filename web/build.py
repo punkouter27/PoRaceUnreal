@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "tools" / "racesim"))
 STATIC = ["style.css", "diag.js", "viewer.js", "idle.js", "app.js", "sim_core.js", "sim_worker.js", "favicon.svg"]
 GROUPS = ("api", "data", "service")
 KINDS = ("files", "version", "none", "inference")
-ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs"  # the viewer's import (viewer.js)
+ORT_URL = "https://unpkg.com/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs"  # the viewer's import (viewer.js)
 MAX_POLICY_DIFF = 1e-4
 WEB_CREATURES = ("go2", "unitree_r1_a5", "audience_worm3")
 WEB_TRACKS = ("planar_sprint", "flat_oval")

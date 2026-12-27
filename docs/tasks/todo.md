@@ -45,8 +45,8 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 ## Slice U6 — UNITE Stand-Up (`getup`) Brains & R1 Model Deployment Integration
 - [ ] U6.1 *(External in `PoPunkouterSoftware/unite`)* Train, evaluate, verify (`verify_policy.py --check --write --require-card`), and publish `go2_getup` and `r1_getup`
 - [~] U6.2 `unite/models/unitree_r1_a5/` deployed via `brains.py deploy-model` (40 files) and `unitree_r1_a5_walk_slow_v1` fetched; pending `getup` brains from `PoPunkouterSoftware/unite`
-- [ ] U6.3 Add `Source/PoRaceUnreal/RacerHumanoid.{h,cpp}` (`unitree_r1_a5`, 131→28, R29–R34 proxy/retargeter, zero Chaos)
-- [ ] U6.4 Run forced-flip recovery tests (`>= 9/10`) for `go2` and `unitree_r1_a5`
+- [x] U6.3 Add `Source/PoRaceUnreal/RacerHumanoid.{h,cpp}` (`unitree_r1_a5`, 131→28, zero Chaos, UE 5.8 compile pending)
+- [ ] U6.4 Run forced-flip recovery tests (`>= 9/10`) for `go2` and `unitree_r1_a5` using `tools/racesim/check_getup.py` (selftest green; awaiting trained `getup` brains)
 
 ## Slice U7 — UE 5.8 Cooked Levels, Portrait Android Build & E2E Verification
 - [ ] U7.1 Compile `PoRaceUnrealEditor Win64 Development` with 0 errors/warnings on UE 5.8 workstation

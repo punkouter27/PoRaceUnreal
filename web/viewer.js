@@ -5,7 +5,8 @@
 // 30 s without input: demo mode (idle.js) cycles the races with an orbiting camera.
 import { createIdleClock, DEMO_DWELL_S } from "./idle.js";
 
-const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs";
+const ORT_BASE = "https://unpkg.com/onnxruntime-web@1.20.1/dist/";
+const ORT_URL = "https://unpkg.com/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs";
 const $ = (id) => document.getElementById(id);
 const canvas = $("view");
 const ctx = canvas.getContext("2d");
@@ -59,6 +60,7 @@ function session(url) {
         if (!ort) {
           ort = await import(ORT_URL);
           ort.env.wasm.numThreads = 1; // no cross-origin isolation (SharedArrayBuffer) needed
+          ort.env.wasm.wasmPaths = ORT_BASE;
         }
         return ort.InferenceSession.create(url, { executionProviders: ["wasm"] });
       })()
