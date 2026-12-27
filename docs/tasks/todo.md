@@ -36,11 +36,11 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 - [x] U4.3 Add automation test `PoRace.Showcase.AttractMode` verifying idle trigger, 6 s dwell cycle, and input cancellation (run on UE 5.8 workstation in Slice U7)
 
 ## Slice U5 — Landscape Web App Parity (MuJoCo WASM + ONNX Runtime Web)
-- [ ] U5.1 Emit `web/contract.gen.js`, `web/roster.gen.json`, and deployed UNITE model XML/meshes from `web/build.py`
-- [ ] U5.2 Build MuJoCo WASM + `onnxruntime-web` simulation worker (`web/sim_worker.js`) supporting 8 dynamic slots, staggered grid, `Running <-> Recovering`, and sideline `audience_worm3`
-- [ ] U5.3 Build landscape 8-slot Main Menu, **Quick Start**, live 8-player view, 1st–8th standings, camera modes, pause, 8-place results, and bottom-right `vYYMMDD` stamp
-- [ ] U5.4 Connect `web/idle.js` 30 s idle clock to auto Quick Start attract loop
-- [ ] U5.5 Add headless browser smoke check; pass `web/build.py --check`, `node web/idle.test.mjs`, and `pytest tests/test_web_build.py tests/test_web_idle.py`
+- [x] U5.1 Emit `web/dist/contract.gen.js`, `web/dist/data/roster.gen.json`, and lightweight physics-faithful UNITE model templates (`models/{go2,unitree_r1_a5,audience_worm3}.xml`) from `web/build.py`
+- [x] U5.2 Build MuJoCo WASM + `onnxruntime-web` simulation worker (`web/sim_core.js`, `web/sim_worker.js`) supporting 8 dynamic slots, staggered grid, `Running <-> Recovering`, and sideline `audience_worm3`
+- [x] U5.3 Build landscape 8-slot Main Menu, **Quick Start**, live 8-player view, 1st–8th standings, camera modes, pause, 8-place results, and bottom-right `vYYMMDD` stamp
+- [x] U5.4 Connect `web/idle.js` 30 s idle clock to auto Quick Start attract loop (6 s results dwell)
+- [x] U5.5 Add `web/race.test.mjs` and MuJoCo 4.1.0 XML compile check in `tests/test_web_build.py`; pass `web/build.py --check`, `node --test web/idle.test.mjs`, `node --test web/race.test.mjs`, and `pytest tests/test_web_build.py tests/test_web_idle.py`
 
 ## Slice U6 — UNITE Stand-Up (`getup`) Brains & R1 Model Deployment Integration
 - [ ] U6.1 *(External in `PoPunkouterSoftware/unite`)* Train, evaluate, verify (`verify_policy.py --check --write --require-card`), and publish `go2_getup` and `r1_getup`

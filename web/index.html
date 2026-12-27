@@ -17,7 +17,6 @@
     <a href="/viewer">Viewer</a>
     <a href="/diag">Status</a>
     <a href="%%REPO%%" rel="noopener">Source</a>
-    <span style="font-size:12px;opacity:.75;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="punkouter27@gmail.com">punkouter27@gmail.com</span>
     <details style="position:relative;display:inline-block;">
       <summary aria-label="Settings" title="Settings" style="cursor:pointer;list-style:none;padding:2px 6px;">⚙</summary>
       <div style="position:absolute;right:0;top:100%;min-width:170px;background:#171c26;border:1px solid #2b3446;border-radius:8px;padding:10px;display:grid;gap:6px;z-index:50;font-size:0.85rem;">
@@ -28,8 +27,104 @@
   </nav>
 </header>
 <main>
+  <section id="race-app" class="race-app" aria-label="8-player live UNITE race">
+    <div id="menu-view" class="race-menu">
+      <div class="race-menu__head">
+        <div>
+          <h2 class="race-menu__title">8-Player Live Race</h2>
+          <p class="race-menu__sub">Runs real MuJoCo WASM physics and UNITE v4 ONNX brains right in your browser. Pick 8 slots (duplicates allowed) or tap Quick Start.</p>
+        </div>
+        <div class="race-menu__ctas">
+          <button type="button" id="btn-quick-start" class="race-btn race-btn--gold">Quick Start</button>
+          <button type="button" id="btn-start-race" class="race-btn race-btn--primary">Start Race</button>
+        </div>
+      </div>
+
+      <div class="race-options">
+        <label class="race-opt">Track
+          <select id="sel-track"></select>
+        </label>
+        <div class="race-opt race-opt--laps">
+          <span>Laps</span>
+          <div class="lap-stepper">
+            <button type="button" id="btn-lap-dec" aria-label="Decrease laps">&minus;</button>
+            <strong id="lap-count">1</strong>
+            <button type="button" id="btn-lap-inc" aria-label="Increase laps">+</button>
+          </div>
+        </div>
+        <label class="race-opt race-opt--check">
+          <input type="checkbox" id="chk-handicap">
+          <span>Handicap</span>
+        </label>
+        <label class="race-opt race-opt--check">
+          <input type="checkbox" id="chk-audience" checked>
+          <span>Sideline Audience Worm3</span>
+        </label>
+        <label class="race-opt">Seed
+          <input type="number" id="inp-seed" value="1" min="1" max="999999">
+        </label>
+      </div>
+
+      <div id="slot-grid" class="slot-grid" aria-label="8 racing slots"></div>
+      <p id="roster-status" class="race-roster-note" aria-live="polite">Loading UNITE v4 roster…</p>
+      <p id="menu-error" class="race-menu__error" hidden></p>
+    </div>
+
+    <div id="race-view" class="race-stage" hidden>
+      <canvas id="race-canvas" aria-label="Live 8-player MuJoCo WASM race view"></canvas>
+
+      <aside class="standings" aria-label="Live standings">
+        <div class="standings__head">
+          <strong id="hud-track">Track</strong>
+          <span id="hud-clock">0.00 s</span>
+        </div>
+        <ol id="hud-standings" class="standings__list"></ol>
+      </aside>
+
+      <div id="hud-banner" class="race-banner" hidden></div>
+      <p id="race-status" class="race-status-line" aria-live="polite"></p>
+
+      <div class="race-controls" aria-label="Race controls">
+        <select id="sel-camera" aria-label="Camera mode">
+          <option value="auto">Auto-Chase</option>
+          <option value="follow">Follow Leader</option>
+          <option value="orbit">Orbit</option>
+          <option value="overview">Overview</option>
+        </select>
+        <button type="button" id="btn-pause">Pause</button>
+        <button type="button" id="btn-rematch">Rematch</button>
+        <button type="button" id="btn-menu">Menu</button>
+        <button type="button" id="btn-diag" class="race-ov-btn" aria-label="Diagnostics (Tab)" title="Diagnostics (Tab)" aria-expanded="false" aria-controls="race-overlay">i</button>
+      </div>
+
+      <section id="race-overlay" class="overlay race-overlay" hidden aria-label="Live diagnostics">
+        <dl>
+          <dt>FPS</dt><dd id="rov-fps">–</dd>
+          <dt>Sim rate</dt><dd id="rov-hz">–</dd>
+          <dt>Inference</dt><dd id="rov-infer">–</dd>
+          <dt>NaN / Inf</dt><dd id="rov-nan">0</dd>
+          <dt>Mode</dt><dd id="rov-mode">Manual</dd>
+          <dt>Engine</dt><dd>MuJoCo WASM + onnxruntime-web</dd>
+        </dl>
+      </section>
+
+      <div id="results-card" class="results-card" hidden role="dialog" aria-label="Race results">
+        <h3 id="results-title">Results</h3>
+        <ol id="results-list" class="results-card__list"></ol>
+        <div class="results-card__actions">
+          <button type="button" id="btn-res-rematch" class="race-btn race-btn--gold">Rematch</button>
+          <button type="button" id="btn-res-next" class="race-btn race-btn--primary">Next Track</button>
+          <button type="button" id="btn-res-menu" class="race-btn">Main Menu</button>
+        </div>
+      </div>
+
+      <p id="attract-banner" class="attract-banner" hidden>Attract Mode · press any key or click to return to menu</p>
+    </div>
+  </section>
+
 %%CONTENT%%
 </main>
 <footer class="foot"><span class="po-version">%%VERSION%%</span></footer>
+<script type="module" src="app.js"></script>
 </body>
 </html>

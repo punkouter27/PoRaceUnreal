@@ -24,15 +24,19 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
-STATIC = ["style.css", "diag.js", "viewer.js", "idle.js", "favicon.svg"]
+sys.path.insert(0, str(ROOT / "tools" / "racesim"))
+STATIC = ["style.css", "diag.js", "viewer.js", "idle.js", "app.js", "sim_core.js", "sim_worker.js", "favicon.svg"]
 GROUPS = ("api", "data", "service")
 KINDS = ("files", "version", "none", "inference")
 ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs"  # the viewer's import (viewer.js)
 MAX_POLICY_DIFF = 1e-4
+WEB_CREATURES = ("go2", "unitree_r1_a5", "audience_worm3")
+WEB_TRACKS = ("planar_sprint", "flat_oval")
 
 
 def version_stamp() -> tuple[str, str]:
@@ -224,6 +228,335 @@ def build_replays(site: dict, dist: Path) -> list[dict]:
 STAGES = json.loads((ROOT / "data" / "reward_config.json").read_text(encoding="utf-8"))["curriculum"]
 
 
+def _is_visual_mesh_geom(el: ET.Element) -> bool:
+    if el.tag != "geom":
+        return False
+    cls = el.attrib.get("class", "")
+    return el.attrib.get("type") == "mesh" or "mesh" in el.attrib or cls == "visual" or cls.endswith("_visual")
+
+
+def _rename_classes(el: ET.Element, class_map: dict[str, str]) -> None:
+    if "class" in el.attrib and el.attrib["class"] in class_map:
+        el.attrib["class"] = class_map[el.attrib["class"]]
+    if "childclass" in el.attrib and el.attrib["childclass"] in class_map:
+        el.attrib["childclass"] = class_map[el.attrib["childclass"]]
+    for child in el:
+        _rename_classes(child, class_map)
+
+
+def _prefix_element(el: ET.Element, token: str = "__P__") -> None:
+    for attr in ("name", "joint", "body1", "body2", "site"):
+        if attr in el.attrib and el.attrib[attr]:
+            el.attrib[attr] = token + el.attrib[attr]
+    for child in el:
+        _prefix_element(child, token)
+
+
+def build_web_model_template(creature_id: str, dist: Path) -> dict:
+    """Strip visual meshes from a UNITE creature.xml into a lightweight, physics-faithful browser MJCF template."""
+    src_xml = ROOT / "unite" / "models" / creature_id / "creature.xml"
+    c = json.loads((ROOT / "unite" / "models" / creature_id / "contract.json").read_text(encoding="utf-8"))
+    tree_root = ET.parse(src_xml).getroot()
+    wrap_cls = f"web_{creature_id}"
+    class_map: dict[str, str] = {}
+    for d in tree_root.iter("default"):
+        if "class" in d.attrib:
+            old = d.attrib["class"]
+            class_map[old] = f"{wrap_cls}_{old}"
+
+    # Merge top-level <default> blocks under one namespaced wrapper so mixed creatures never collide.
+    wrapper_def = ET.Element("default", {"class": wrap_cls})
+    for top_def in tree_root.findall("default"):
+        for child in list(top_def):
+            if child.tag == "default" and "class" in child.attrib:
+                _rename_classes(child, class_map)
+                wrapper_def.append(child)
+            else:
+                wrapper_def.append(child)
+
+    worldbody = tree_root.find("worldbody")
+    if worldbody is None:
+        raise SystemExit(f"{src_xml}: missing <worldbody>")
+    root_body_name = c["morphology"]["root_body"]
+    root_body = next((b for b in worldbody.findall("body") if b.attrib.get("name") == root_body_name), None)
+    if root_body is None:
+        raise SystemExit(f"{src_xml}: missing root body {root_body_name!r}")
+
+    # Collect articulated body-to-parent segments before prefixing.
+    segments: list[list[str]] = []
+
+    def _walk_body(b: ET.Element, parent_name: str | None) -> None:
+        bname = b.attrib.get("name", "")
+        if parent_name and bname:
+            segments.append([bname, parent_name])
+        for child in list(b):
+            if _is_visual_mesh_geom(child):
+                b.remove(child)
+            elif child.tag == "body":
+                _walk_body(child, bname)
+
+    _walk_body(root_body, None)
+    _rename_classes(root_body, class_map)
+    if "childclass" not in root_body.attrib:
+        root_body.attrib["childclass"] = wrap_cls
+    # Ensure free root joint has a predictable class-free state and explicit prefix.
+    _prefix_element(root_body, "__P__")
+
+    actuator_el = tree_root.find("actuator")
+    actuator_lines: list[str] = []
+    if actuator_el is not None:
+        for child in list(actuator_el):
+            _rename_classes(child, class_map)
+            _prefix_element(child, "__P__")
+            actuator_lines.append(ET.tostring(child, encoding="unicode"))
+
+    contact_el = tree_root.find("contact")
+    contact_lines: list[str] = []
+    if contact_el is not None:
+        for child in list(contact_el):
+            _prefix_element(child, "__P__")
+            contact_lines.append(ET.tostring(child, encoding="unicode"))
+
+    default_xml = ET.tostring(wrapper_def, encoding="unicode")
+    body_xml = ET.tostring(root_body, encoding="unicode")
+    actuator_xml = "\n".join(actuator_lines)
+    contact_xml = "\n".join(contact_lines)
+
+    # Save standalone inspectable model XML for dist/models/<creature>.xml.
+    standalone = (
+        f'<mujoco model="{creature_id}_web">\n'
+        '  <compiler angle="radian" autolimits="true"/>\n'
+        '  <option timestep="0.004" integrator="implicitfast" solver="Newton" iterations="10" ls_iterations="20" impratio="1.0" gravity="0 0 -9.81"/>\n'
+        f"  <default>\n    {default_xml}\n  </default>\n"
+        "  <worldbody>\n"
+        '    <geom name="floor" type="plane" size="0 0 0.01" friction="1.0 0.005 0.0001"/>\n'
+        f"    {body_xml.replace('__P__', '')}\n"
+        "  </worldbody>\n"
+        + (f"  <contact>\n    {contact_xml.replace('__P__', '')}\n  </contact>\n" if contact_xml else "")
+        + f"  <actuator>\n    {actuator_xml.replace('__P__', '')}\n  </actuator>\n"
+        "</mujoco>\n"
+    )
+    models_dir = dist / "models"
+    models_dir.mkdir(parents=True, exist_ok=True)
+    (models_dir / f"{creature_id}.xml").write_text(standalone, encoding="utf-8", newline="\n")
+
+    card_path = ROOT / "data" / "characters" / f"{creature_id}.json"
+    card = json.loads(card_path.read_text(encoding="utf-8")) if card_path.is_file() else {}
+    home_h = float(card.get("homeHeight", float((root_body.attrib.get("pos", "0 0 0.3").split())[2])))
+
+    return {
+        "creature": creature_id,
+        "rootBody": root_body_name,
+        "homeHeight": home_h,
+        "cruise": float(card.get("cruise", 1.0 if creature_id == "go2" else 0.75)),
+        "maxYawRate": float(card.get("maxYawRate", 1.2 if creature_id == "go2" else 0.6)),
+        "width": float(card.get("width", 0.35 if creature_id == "go2" else 0.55)),
+        "defaultXml": default_xml,
+        "bodyXml": body_xml,
+        "actuatorXml": actuator_xml,
+        "contactXml": contact_xml,
+        "segments": segments,
+    }
+
+
+def _contract_js_module(contracts: dict[str, dict], slot_colors: list[list[float]]) -> str:
+    payload = json.dumps(contracts, separators=(",", ":"))
+    colors = json.dumps(slot_colors)
+    return (
+        "// AUTO-GENERATED by web/build.py from unite/models/*/contract.json. Do not hand-edit.\n"
+        'export const MUJOCO_VERSION = "4.1.0";\n'
+        f"export const SLOT_COLORS = {colors};\n"
+        f"export const CONTRACTS = {payload};\n"
+        "\n"
+        "export function projectedGravity(q) {\n"
+        "  const w = q[0], x = q[1], y = q[2], z = q[3];\n"
+        "  const n = w * w + x * x + y * y + z * z;\n"
+        "  if (n < 1e-12) return [0, 0, -1];\n"
+        "  const s = 2.0 / n;\n"
+        "  return [\n"
+        "    -(s * (x * z - y * w)),\n"
+        "    -(s * (y * z + x * w)),\n"
+        "    -(1.0 - s * (x * x + y * y)),\n"
+        "  ];\n"
+        "}\n"
+        "\n"
+        "export function buildRoleObs(contract, state, prevAction, cmd, t, gaitPeriodS = 0.8) {\n"
+        "  const roles = contract.roles.canonical_order;\n"
+        "  const mask = contract.roles.mask;\n"
+        "  const slots = new Map(contract.observation.slots.map((s) => [s.name, s]));\n"
+        "  const obs = new Float32Array(contract.observation.n_obs);\n"
+        "  const jointByRole = new Map();\n"
+        "  contract.morphology.joints.forEach((j, idx) => {\n"
+        "    if (j.role) jointByRole.set(j.role, { idx, def: Number(j.default || 0) });\n"
+        "  });\n"
+        "  const sPos = slots.get('joint_pos_rel');\n"
+        "  const sVel = slots.get('joint_vel');\n"
+        "  const sPrev = slots.get('prev_action');\n"
+        "  for (let i = 0; i < roles.length; i++) {\n"
+        "    if (!mask[i]) continue;\n"
+        "    const meta = jointByRole.get(roles[i]);\n"
+        "    if (!meta) continue;\n"
+        "    obs[sPos.start + i] = (state.q[meta.idx] - meta.def) * sPos.scale;\n"
+        "    obs[sVel.start + i] = state.dq[meta.idx] * sVel.scale;\n"
+        "    if (prevAction && i < prevAction.length) obs[sPrev.start + i] = prevAction[i] * sPrev.scale;\n"
+        "  }\n"
+        "  const sAng = slots.get('base_ang_vel');\n"
+        "  for (let k = 0; k < 3; k++) obs[sAng.start + k] = state.gyro[k] * sAng.scale;\n"
+        "  const g = projectedGravity(state.imuQuat);\n"
+        "  const sGrav = slots.get('projected_gravity');\n"
+        "  for (let k = 0; k < 3; k++) obs[sGrav.start + k] = g[k] * sGrav.scale;\n"
+        "  const c0 = cmd ? cmd[0] : 0, c1 = cmd ? cmd[1] : 0, c2 = cmd ? cmd[2] : 0;\n"
+        "  const sCmd = slots.get('velocity_commands');\n"
+        "  obs[sCmd.start] = c0 * sCmd.scale;\n"
+        "  obs[sCmd.start + 1] = c1 * sCmd.scale;\n"
+        "  obs[sCmd.start + 2] = c2 * sCmd.scale;\n"
+        "  const sGait = slots.get('gait_phase');\n"
+        "  if (Math.hypot(c0, c1, c2) >= 0.1) {\n"
+        "    const phase = ((t / gaitPeriodS) % 1 + 1) % 1;\n"
+        "    obs[sGait.start] = Math.sin(2 * Math.PI * phase) * sGait.scale;\n"
+        "    obs[sGait.start + 1] = Math.cos(2 * Math.PI * phase) * sGait.scale;\n"
+        "  }\n"
+        "  const sMask = slots.get('role_mask');\n"
+        "  for (let i = 0; i < roles.length; i++) obs[sMask.start + i] = mask[i] * sMask.scale;\n"
+        "  const sDesc = slots.get('morphology_desc');\n"
+        "  const desc = contract.roles.morphology_desc;\n"
+        "  for (let i = 0; i < desc.length; i++) obs[sDesc.start + i] = desc[i] * sDesc.scale;\n"
+        "  return obs;\n"
+        "}\n"
+        "\n"
+        "export function mapRoleAction(contract, rawAction) {\n"
+        "  const roles = contract.roles.canonical_order;\n"
+        "  const mask = contract.roles.mask;\n"
+        "  const factor = Number(contract.action.soft_limit_factor ?? 0.9);\n"
+        "  const joints = contract.morphology.joints;\n"
+        "  const targets = new Float32Array(joints.length);\n"
+        "  const roleIdx = new Map(roles.map((r, i) => [r, i]));\n"
+        "  for (let j = 0; j < joints.length; j++) {\n"
+        "    const jm = joints[j];\n"
+        "    const def = Number(jm.default || 0);\n"
+        "    const lo0 = Number(jm.range[0]), hi0 = Number(jm.range[1]);\n"
+        "    const pad = (1 - factor) * 0.5 * (hi0 - lo0);\n"
+        "    const lo = lo0 + pad, hi = hi0 - pad;\n"
+        "    const ri = roleIdx.get(jm.role);\n"
+        "    if (ri === undefined || !mask[ri]) {\n"
+        "      targets[j] = def;\n"
+        "      continue;\n"
+        "    }\n"
+        "    const a = Number.isFinite(rawAction[ri]) ? Math.max(-5, Math.min(5, rawAction[ri])) : 0;\n"
+        "    targets[j] = Math.max(lo, Math.min(hi, def + a * Number(jm.action_scale || 0)));\n"
+        "  }\n"
+        "  return targets;\n"
+        "}\n"
+    )
+
+
+def build_roster_and_contracts(dist: Path, version: str, commit: str) -> list[str]:
+    """Emit dist/data/roster.gen.json, dist/contract.gen.js, dist/models/*.xml, and verified ONNX packages."""
+    import mujoco
+    import numpy as np
+    from build_track_model import rails as track_rails
+    from racelib.roster import SLOT_COLORS, discover_roster
+    from racelib.track import Track
+
+    (dist / "data").mkdir(parents=True, exist_ok=True)
+    (dist / "policies").mkdir(parents=True, exist_ok=True)
+
+    roster = discover_roster(ROOT)
+    copied_urls: list[str] = []
+    packages: list[dict] = []
+    for pkg in roster:
+        policy_rel = f"policies/{pkg.name}.onnx"
+        if pkg.onnx_path.is_file():
+            shutil.copyfile(pkg.onnx_path, dist / policy_rel)
+            copied_urls.append(policy_rel)
+        packages.append(
+            {
+                "name": pkg.name,
+                "creature": pkg.creature,
+                "skill": pkg.skill,
+                "role": pkg.role,
+                "eligibleForRace": pkg.eligible_for_race,
+                "reason": pkg.reason,
+                "policyUrl": f"/{policy_rel}",
+                "nObs": pkg.n_obs,
+                "nAction": pkg.n_action,
+                "policySha256": pkg.policy_sha256,
+                "getupBrain": pkg.getup_brain,
+            }
+        )
+
+    contracts = {
+        cid: json.loads((ROOT / "unite" / "models" / cid / "contract.json").read_text(encoding="utf-8"))
+        for cid in WEB_CREATURES
+    }
+    models = {cid: build_web_model_template(cid, dist) for cid in WEB_CREATURES}
+
+    # Build-time validation: compile and step a mixed go2 + unitree_r1_a5 + audience_worm3 XML.
+    test_xml = (
+        '<mujoco model="web_smoke">\n'
+        '  <compiler angle="radian" autolimits="true"/>\n'
+        '  <option timestep="0.004" integrator="implicitfast" solver="Newton" iterations="10" ls_iterations="20" impratio="1.0" gravity="0 0 -9.81"/>\n'
+        f"  <default>\n    {models['go2']['defaultXml']}\n    {models['unitree_r1_a5']['defaultXml']}\n    {models['audience_worm3']['defaultXml']}\n  </default>\n"
+        "  <worldbody>\n"
+        '    <geom name="floor" type="plane" size="0 0 0.01" friction="1.0 0.005 0.0001"/>\n'
+        f"    {models['go2']['bodyXml'].replace('__P__', 'slot0_')}\n"
+        f"    {models['unitree_r1_a5']['bodyXml'].replace('__P__', 'slot1_')}\n"
+        f"    {models['audience_worm3']['bodyXml'].replace('__P__', 'worm0_')}\n"
+        "  </worldbody>\n"
+        f"  <contact>\n    {models['unitree_r1_a5']['contactXml'].replace('__P__', 'slot1_')}\n  </contact>\n"
+        "  <actuator>\n"
+        f"    {models['go2']['actuatorXml'].replace('__P__', 'slot0_')}\n"
+        f"    {models['unitree_r1_a5']['actuatorXml'].replace('__P__', 'slot1_')}\n"
+        f"    {models['audience_worm3']['actuatorXml'].replace('__P__', 'worm0_')}\n"
+        "  </actuator>\n"
+        "</mujoco>\n"
+    )
+    m_test = mujoco.MjModel.from_xml_string(test_xml)
+    d_test = mujoco.MjData(m_test)
+    mujoco.mj_resetData(m_test, d_test)
+    for _ in range(5):
+        mujoco.mj_step(m_test, d_test)
+    if not (np.isfinite(d_test.qpos).all() and np.isfinite(d_test.qvel).all()):
+        raise SystemExit("web model template validation produced non-finite state")
+
+    tracks = []
+    for tid in WEB_TRACKS:
+        tr = Track.load(tid)
+        tracks.append(
+            {
+                "id": tr.id,
+                "displayName": tr.name,
+                "terrain": tr.terrain,
+                "closed": tr.closed,
+                "defaultLaps": tr.default_laps,
+                "halfWidth": tr.half_width,
+                "gridSlots": tr.grid_slots,
+                "laneSpacing": tr.lane_spacing,
+                "checkpointSpacing": tr.checkpoint_spacing,
+                "lookAhead": tr.look_ahead,
+                "length": tr.length,
+                "centerline": tr.data["centerline"],
+                "rails": [
+                    {"name": name, "x": x, "y": y, "half": half, "yaw": yaw}
+                    for name, x, y, half, yaw in track_rails(tr)
+                ],
+            }
+        )
+
+    slot_colors = [list(c) for c in SLOT_COLORS]
+    (dist / "contract.gen.js").write_text(_contract_js_module(contracts, slot_colors), encoding="utf-8", newline="\n")
+    roster_doc = {
+        "version": version,
+        "commit": commit,
+        "slotColors": slot_colors,
+        "packages": packages,
+        "tracks": tracks,
+        "models": models,
+    }
+    (dist / "data" / "roster.gen.json").write_text(json.dumps(roster_doc, indent=1) + "\n", encoding="utf-8")
+    return copied_urls + [f"models/{cid}.xml" for cid in WEB_CREATURES]
+
+
 def build(dist: Path) -> str:
     site = json.loads((WEB / "site.json").read_text(encoding="utf-8"))
     version, commit = version_stamp()
@@ -242,6 +575,7 @@ def build(dist: Path) -> str:
     for name in STATIC:
         shutil.copyfile(WEB / name, dist / name)
     replays = build_replays(site, dist)
+    web_assets = build_roster_and_contracts(dist, version, commit)
     # X-Commit on every response: the workflow (and anyone) can confirm which commit is live.
     swa = json.loads((WEB / "staticwebapp.config.json").read_text(encoding="utf-8"))
     swa.setdefault("globalHeaders", {})["x-commit"] = commit or "unknown"
@@ -265,7 +599,7 @@ def build(dist: Path) -> str:
         (dist / page).write_text(text, encoding="utf-8", newline="\n")
     (dist / "version.json").write_text(json.dumps({"version": version, "commit": commit}) + "\n", encoding="utf-8")
     spec = json.loads((WEB / "diag_checks.json").read_text(encoding="utf-8"))
-    policy_urls = sorted({r["policy"] for r in replays} | {f"data/{r['name']}.json" for r in replays})
+    policy_urls = sorted({r["policy"] for r in replays} | {f"data/{r['name']}.json" for r in replays} | set(web_assets))
     checks = expand_checks(spec, dist, [s["url"] for s in shots], policy_urls + ["data/replays.json"])
     (dist / "diag_checks.json").write_text(json.dumps(checks, indent=1) + "\n", encoding="utf-8")
     return version

@@ -68,3 +68,66 @@ def test_viewer_ships_brains_and_recordings(tmp_path):
     index = (dist / "index.html").read_text(encoding="utf-8")
     body = index.split("<body>", 1)[1]
     assert "<h1>PoRace</h1>" not in body and body.count(">PoRace<") == 1
+
+
+def test_web_race_assets_and_mujoco_xml_compile(tmp_path):
+    """Slice U5: web/build.py emits live race assets, roster classifications, contract.gen.js, and valid MJCF XML."""
+    import shutil
+
+    import mujoco
+    import numpy as np
+
+    spec = importlib.util.spec_from_file_location("web_build", ROOT / "web" / "build.py")
+    web_build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(web_build)
+    dist = tmp_path / "dist"
+    web_build.build(dist)
+
+    for rel in (
+        "app.js",
+        "sim_core.js",
+        "sim_worker.js",
+        "contract.gen.js",
+        "data/roster.gen.json",
+        "models/go2.xml",
+        "models/unitree_r1_a5.xml",
+        "models/audience_worm3.xml",
+    ):
+        assert (dist / rel).is_file(), f"missing {rel} in web dist"
+
+    roster = json.loads((dist / "data" / "roster.gen.json").read_text(encoding="utf-8"))
+    by_name = {p["name"]: p for p in roster["packages"]}
+    assert by_name["go2_walk_v1"]["eligibleForRace"] is True
+    assert by_name["r1_walk_v12_portable"]["eligibleForRace"] is True
+    assert by_name["unitree_r1_a5_walk_slow_v1"]["eligibleForRace"] is True
+    assert by_name["audience_worm3_crawl_patrol_v1"]["role"] == "spectator"
+    assert by_name["r1_stand_v5_portable"]["eligibleForRace"] is False
+
+    node = shutil.which("node")
+    assert node, "Node.js is needed for web/race.test.mjs"
+    res = subprocess.run(
+        [node, "--test", "--test-reporter=tap", str(ROOT / "web" / "race.test.mjs")],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert res.returncode == 0, res.stdout[-2000:] + res.stderr[-2000:]
+    assert "# fail 0" in res.stdout
+
+    # Compose an 8-slot mixed race + 2 sideline worms via sim_core.js and compile/step it in MuJoCo 4.1.0.
+    script = (
+        f"import fs from 'node:fs';"
+        f"import {{ quickStartLineup, composeRaceXml }} from 'file:///{(ROOT / 'web' / 'sim_core.js').as_posix()}';"
+        f"const r = JSON.parse(fs.readFileSync('{(dist / 'data' / 'roster.gen.json').as_posix()}', 'utf-8'));"
+        f"const slots = quickStartLineup(r.packages, 8);"
+        f"process.stdout.write(composeRaceXml(r.tracks[0], slots, r.models, {{ includeAudience: true }}));"
+    )
+    gen = subprocess.run([node, "--input-type=module", "-e", script], capture_output=True, text=True, check=True)
+    m = mujoco.MjModel.from_xml_string(gen.stdout)
+    d = mujoco.MjData(m)
+    mujoco.mj_resetData(m, d)
+    for _ in range(25):
+        mujoco.mj_step(m, d)
+    assert np.isfinite(d.qpos).all() and np.isfinite(d.qvel).all()

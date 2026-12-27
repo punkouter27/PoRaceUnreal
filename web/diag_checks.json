@@ -3,6 +3,7 @@
   "checks": [
     {"name": "page", "group": "api", "kind": "files", "label": "Showcase page", "purpose": "The home page, its stylesheet and icon are served", "files": ["/index.html", "/style.css", "/favicon.svg"]},
     {"name": "viewer", "group": "api", "kind": "files", "label": "Policy viewer", "purpose": "The viewer page and its scripts are served", "files": ["/viewer.html", "/viewer.js", "/idle.js"]},
+    {"name": "race-app", "group": "api", "kind": "files", "label": "8-player web app", "purpose": "The live MuJoCo WASM + ONNX Runtime Web 8-player race app assets are served", "files": ["/app.js", "/sim_core.js", "/sim_worker.js", "/contract.gen.js", "/data/roster.gen.json"]},
     {"name": "status-page", "group": "api", "kind": "files", "label": "Status page", "purpose": "This page and its probe script are served", "files": ["/diag.html", "/diag.js"]},
     {"name": "version", "group": "api", "kind": "version", "label": "Build version", "purpose": "version.json carries the same stamp and commit as this page (no stale or mixed deploy)", "path": "/version.json"},
     {"name": "screenshots", "group": "data", "kind": "files", "label": "Screenshots", "purpose": "Every screenshot on the home page is served and decodes", "files": "@screenshots"},

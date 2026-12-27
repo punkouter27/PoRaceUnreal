@@ -57,6 +57,9 @@ jobs:
       - name: Format
         run: ruff format --check .
 
+      - name: Web JS tests
+        run: node --test web/idle.test.mjs web/race.test.mjs
+
       - name: Tests
         run: python -m pytest
 
