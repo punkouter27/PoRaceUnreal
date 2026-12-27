@@ -13,10 +13,23 @@
       "deployed_at": "2026-12-23T02:10:09Z",
       "source_commit": "55dc90e0cd5a36fa20b0f9aebeccb9f032e109ba",
       "source_dirty": false
+    },
+    "go2": {
+      "model_sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
+      "interface_sha256_16": "c2983d90877a34a1",
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "physics_sha256_16": "9736a404c19337c7",
+      "files": 23,
+      "brains": [
+        "go2_walk_v1"
+      ],
+      "deployed_at": "2026-12-27T18:41:49Z",
+      "source_commit": "eedaf3b65e22704289cff42c998895d52cb88c0e",
+      "source_dirty": false
     }
   },
   "data": {
     "training-envelope.json": "97c133c07b5ecb28d77882a820d7ee260a35882b1c8ec503a724b45bc3e4c81e",
-    "postures.json": "4b2f9d4f76738d995a7ca57ab8af61b3fbb6a5ad3ae3f165374edf55ddfb4527"
+    "postures.json": "4c6acce5b63e7c34b3e8236d723fac0bda503252e5d4b1df6e711b49ea8f9d00"
   }
 }
