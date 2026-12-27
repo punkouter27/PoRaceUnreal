@@ -181,6 +181,59 @@ void ARaceHUD::QuickStart()
 	Start();
 }
 
+void ARaceHUD::StartAttractRace(bool bAdvanceTrack)
+{
+	URaceGameInstance* GI = GetGameInstance<URaceGameInstance>();
+	if (!GI || Tracks.Num() == 0) return;
+
+	const FString CurId = !Race.TrackId.IsEmpty() ? Race.TrackId : (Track() ? Track()->Id : GI->Track);
+	int32 StartIdx = Tracks.IndexOfByPredicate([&](const FRaceTrackInfo& Tr) { return Tr.Id == CurId; });
+	if (StartIdx < 0) StartIdx = 0;
+
+	int32 TargetIdx = -1;
+	const int32 StepStart = bAdvanceTrack ? 1 : 0;
+	for (int32 Offset = StepStart; Offset < Tracks.Num() + StepStart; ++Offset)
+	{
+		const int32 Idx = (StartIdx + Offset) % Tracks.Num();
+		if (Tracks[Idx].bBuilt && EligibleForTrack(&Tracks[Idx]).Num() > 0)
+		{
+			TargetIdx = Idx;
+			break;
+		}
+	}
+	if (TargetIdx < 0)
+	{
+		UE_LOG(LogRace, Log, TEXT("attract: no built track has eligible UNITE racers; staying on menu"));
+		return;
+	}
+
+	const TArray<const FRaceRacerInfo*> EligiblePtrs = EligibleForTrack(&Tracks[TargetIdx]);
+	TArray<FRaceRacerInfo> EligibleCopy;
+	EligibleCopy.Reserve(EligiblePtrs.Num());
+	for (const FRaceRacerInfo* R : EligiblePtrs)
+	{
+		if (R) EligibleCopy.Add(*R);
+	}
+	TArray<FRaceQuickStartSlot> QSlots;
+	FString Why;
+	if (!RaceRegistry::QuickStartLineup(EligibleCopy, NumRaceSlots, QSlots, &Why))
+	{
+		UE_LOG(LogRace, Log, TEXT("attract: QuickStart refused: %s"), *Why);
+		return;
+	}
+
+	GI->Track = Tracks[TargetIdx].Id;
+	GI->SlotBrains.Reset();
+	for (const FRaceQuickStartSlot& S : QSlots) GI->SlotBrains.Add(S.Brain);
+	GI->Racers.Reset();
+	GI->Laps = 0;
+	GI->bHandicap = bHandicap;
+	GI->bDemo = true;
+	GI->bAttract = true;
+	bAttract = true;
+	GI->StartRace(this);
+}
+
 void ARaceHUD::BuildMenu()
 {
 	// the choices of the last race, or the first built track with Quick Start 8-slot lineup

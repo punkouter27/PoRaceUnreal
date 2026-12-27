@@ -109,4 +109,42 @@ bool FRaceUniteRosterTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRaceAttractModeTest, "PoRace.Showcase.AttractMode",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FRaceAttractModeTest::RunTest(const FString& Parameters)
+{
+	const URaceShowcaseConfig* Cfg = GetDefault<URaceShowcaseConfig>();
+	TestEqual(TEXT("attract results dwell is 6 s"), Cfg->AttractResultsDwellSeconds, 6.f);
+
+	FRaceAttractState State;
+	TestEqual(TEXT("input while inactive is None"), State.OnUserInput(), FRaceAttractState::EAction::None);
+
+	// Hitch over MaxIdleFrameSeconds is ignored; 30 s of steady frames launches Quick Start.
+	TestEqual(TEXT("45 s hitch ignored"),
+		State.TickMenuIdle(45.f, Cfg->MaxIdleFrameSeconds, Cfg->IdleSeconds), FRaceAttractState::EAction::None);
+	TestFalse(TEXT("still inactive after hitch"), State.bActive);
+
+	FRaceAttractState::EAction Act = FRaceAttractState::EAction::None;
+	for (int32 i = 0; i < 30 * 60; ++i)
+	{
+		Act = State.TickMenuIdle(1.f / 60.f, Cfg->MaxIdleFrameSeconds, Cfg->IdleSeconds);
+		if (Act != FRaceAttractState::EAction::None) break;
+	}
+	TestEqual(TEXT("30 s idle launches Quick Start"), Act, FRaceAttractState::EAction::LaunchQuickStart);
+	TestTrue(TEXT("attract mode active"), State.bActive);
+
+	// 5.5 s results dwell does not cycle yet; 6.0+ s cycles and resets dwell.
+	TestEqual(TEXT("5.5 s dwell waits"), State.TickResultsDwell(5.5f, Cfg->AttractResultsDwellSeconds), FRaceAttractState::EAction::None);
+	TestEqual(TEXT("6.0+ s dwell cycles to next Quick Start"), State.TickResultsDwell(0.6f, Cfg->AttractResultsDwellSeconds), FRaceAttractState::EAction::NextQuickStart);
+	TestEqual(TEXT("dwell reset after cycle"), State.ResultsDwell, 0.f);
+
+	// Any input exits attract mode and clears timers.
+	TestEqual(TEXT("input returns to menu"), State.OnUserInput(), FRaceAttractState::EAction::ReturnToMenu);
+	TestFalse(TEXT("attract mode inactive after input"), State.bActive);
+	TestEqual(TEXT("idle reset after input"), State.Idle, 0.f);
+	TestEqual(TEXT("dwell reset after input"), State.ResultsDwell, 0.f);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

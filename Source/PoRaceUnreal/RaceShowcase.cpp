@@ -240,7 +240,7 @@ void URaceShowcaseSubsystem::AddWidgets()
 			SNew(SBorder).BorderImage(White).BorderBackgroundColor(RaceShowcaseUi::Surface()).Padding(FMargin(14.f, 8.f))
 			[
 				SNew(STextBlock).Font(Body).ColorAndOpacity(RaceShowcaseUi::Text())
-				.Text(NSLOCTEXT("RaceShowcase", "DemoHint", "Demo  -  press any key or touch to play"))
+				.Text(NSLOCTEXT("RaceShowcase", "DemoHint", "Attract Mode  -  press any key or tap to return to menu"))
 			]
 		];
 	VC->AddViewportWidgetContent(DemoHintWidget.ToSharedRef(), 1000);

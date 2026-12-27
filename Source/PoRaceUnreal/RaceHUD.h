@@ -75,6 +75,7 @@ private:
 	void SelectTrack(int32 i);
 	void Start();
 	void QuickStart();
+	void StartAttractRace(bool bAdvanceTrack = false);
 	void MenuChecks();
 
 	// --- the race ---
@@ -95,6 +96,7 @@ private:
 
 	// --- idle demo mode + diagnostics overlay (RaceShowcase) ---
 	bool bDemo = false;
+	bool bAttract = false;
 	int32 PreDemoAppMode = 0;
 	EVisibility PreDemoUiVisibility = EVisibility::Visible;
 	void HandleDemoMode(bool bActive);

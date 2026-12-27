@@ -31,9 +31,9 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 - [x] U3.4 Update `-RaceUiTest` checks for 8-slot picker, duplicates, Quick Start, 0-racer gate, landscape (`1280×720`) and portrait (`540×1170`) layout (visual run pending UE 5.8 workstation in Slice U7)
 
 ## Slice U4 — 30-Second Attract Mode (Unreal)
-- [ ] U4.1 Trigger **Quick Start** 8-player race (`?Attract=1`) after 30 s idle on Main Menu in `URaceShowcaseSubsystem` / `ARaceHUD`
-- [ ] U4.2 Auto-cycle next Quick Start race after 6 s on results card when `Attract=1`; exit to Main Menu on any input
-- [ ] U4.3 Add automation test verifying idle trigger and input cancellation
+- [x] U4.1 Trigger **Quick Start** 8-player race (`?Attract=1`) after 30 s idle on Main Menu in `URaceShowcaseSubsystem` / `ARaceHUD` (UE 5.8 compile pending)
+- [x] U4.2 Auto-cycle next Quick Start race after 6 s on results card when `Attract=1`; exit to Main Menu on any input
+- [x] U4.3 Add automation test `PoRace.Showcase.AttractMode` verifying idle trigger, 6 s dwell cycle, and input cancellation (run on UE 5.8 workstation in Slice U7)
 
 ## Slice U5 — Landscape Web App Parity (MuJoCo WASM + ONNX Runtime Web)
 - [ ] U5.1 Emit `web/contract.gen.js`, `web/roster.gen.json`, and deployed UNITE model XML/meshes from `web/build.py`

@@ -35,6 +35,63 @@ struct FRaceIdleClock
 	}
 };
 
+/** Pure state machine for Slice U4 Attract Mode:
+ *  - 30 s idle on Main Menu (ignoring hitches > MaxFrame) launches a Quick Start 8-player race (?Attract=1).
+ *  - 6 s dwell on results card cycles to the next Quick Start race.
+ *  - Any input exits Attract Mode and returns control to the Main Menu.
+ *  Tested by PoRace.Showcase.AttractMode (RaceShowcaseTests.cpp). */
+struct FRaceAttractState
+{
+	enum class EAction : uint8
+	{
+		None,
+		LaunchQuickStart,
+		NextQuickStart,
+		ReturnToMenu
+	};
+
+	bool bActive = false;
+	float Idle = 0.f;
+	float ResultsDwell = 0.f;
+
+	EAction TickMenuIdle(float Dt, float MaxFrame, float IdleThreshold)
+	{
+		if (!bActive && FRaceIdleClock::Advance(Idle, Dt, MaxFrame, IdleThreshold))
+		{
+			bActive = true;
+			ResultsDwell = 0.f;
+			return EAction::LaunchQuickStart;
+		}
+		return EAction::None;
+	}
+
+	EAction TickResultsDwell(float Dt, float DwellSeconds)
+	{
+		if (bActive && Dt > 0.f)
+		{
+			ResultsDwell += Dt;
+			if (ResultsDwell >= DwellSeconds)
+			{
+				ResultsDwell = 0.f;
+				return EAction::NextQuickStart;
+			}
+		}
+		return EAction::None;
+	}
+
+	EAction OnUserInput()
+	{
+		Idle = 0.f;
+		ResultsDwell = 0.f;
+		if (bActive)
+		{
+			bActive = false;
+			return EAction::ReturnToMenu;
+		}
+		return EAction::None;
+	}
+};
+
 /** Idle demo + diagnostics overlay tunables. Create one in the editor (Miscellaneous > Data Asset) to override. */
 UCLASS(BlueprintType)
 class PORACEUNREAL_API URaceShowcaseConfig : public UPrimaryDataAsset
@@ -55,6 +112,10 @@ public:
 	/** Seconds each showcase camera is held while demo mode runs. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Demo", meta = (ClampMin = "2.0"))
 	float CameraDwellSeconds = 7.f;
+
+	/** Seconds the results card is held in attract mode before launching the next Quick Start race. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Demo", meta = (ClampMin = "1.0"))
+	float AttractResultsDwellSeconds = 6.f;
 
 	/** Showcase cameras, in order. The names are the game's camera modes (see the game's OnDemoCamera handler). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Demo")

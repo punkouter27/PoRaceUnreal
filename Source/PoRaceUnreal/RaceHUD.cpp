@@ -82,9 +82,11 @@ void ARaceHUD::BeginPlay()
 		Showcase->OnDemoModeChanged.AddUObject(this, &ARaceHUD::HandleDemoMode);
 		Showcase->OnDemoCamera.AddUObject(this, &ARaceHUD::HandleDemoCamera);
 		Showcase->SetRewardNote(TEXT("proxy: leader's distance, m"));
-		// a race that demo mode started keeps showing it (any input ends it)
+		// a race that demo / attract mode started keeps showing it (any input ends it)
 		const URaceGameInstance* GI = GetGameInstance<URaceGameInstance>();
-		if (!bMenu && GI && GI->bDemo) Showcase->StartDemo();
+		const bool bUrlAttract = GetWorld() && GetWorld()->URL.HasOption(TEXT("Attract"));
+		bAttract = bUrlAttract || (GI && GI->bAttract);
+		if (!bMenu && (bAttract || (GI && GI->bDemo))) Showcase->StartDemo();
 	}
 	UE_LOG(LogRace, Log, TEXT("hud: %s, %d tracks (%d built), %d racers (%d ready)"), bMenu ? TEXT("menu") : TEXT("race"),
 		Tracks.Num(), Tracks.FilterByPredicate([](const FRaceTrackInfo& T) { return T.bBuilt; }).Num(),
@@ -158,12 +160,18 @@ void ARaceHUD::DrawHUD()
 	if (!Controller.IsValid()) Controller = URacerController::Find(GetWorld());
 	if (Controller.IsValid()) Controller->GetHud(Race);
 	ReportShowcase();
-	if (bDemo)	// demo mode: no HUD; the racers run on their brains, the cameras cycle, races follow each other
+	if (bDemo)	// attract / demo mode: no HUD; the racers run on their brains, cameras cycle, next Quick Start follows results
 	{
 		if (Race.Phase == ERacePhase::Finished)
 		{
 			if (ResultsAt < 0.0) ResultsAt = Now;
-			if (Now - ResultsAt > 4.0) { ResultsAt = -1.0; Rematch(); }
+			const double Dwell = URaceShowcaseSettings::GetShowcaseConfig()->AttractResultsDwellSeconds;
+			if (Now - ResultsAt >= Dwell)
+			{
+				ResultsAt = -1.0;
+				if (bAttract) StartAttractRace(/*bAdvanceTrack=*/true);
+				else Rematch();
+			}
 		}
 		return;
 	}
@@ -477,11 +485,24 @@ void ARaceHUD::HandleDemoMode(bool bActive)
 		PreDemoAppMode = AppModeIndex;
 		AppModeIndex = 0;	// Watch: every racer on its trained brain
 		if (bPaused) TogglePause();
-		if (bMenu) { Start(); return; }	// the menu starts a race with the current choices
+		if (bMenu)
+		{
+			bAttract = true;
+			if (GI) GI->bAttract = true;
+			StartAttractRace(/*bAdvanceTrack=*/false);
+			return;
+		}
 	}
 	else
 	{
 		AppModeIndex = PreDemoAppMode;
+		if (!bMenu && bAttract)
+		{
+			bAttract = false;
+			if (GI) { GI->bAttract = false; GI->bDemo = false; }
+			BackToMenu();
+			return;
+		}
 	}
 	if (Ui.IsValid())
 	{
@@ -502,7 +523,12 @@ void ARaceHUD::HandleDemoCamera(FName CameraName, int32 Index)
 void ARaceHUD::BackToMenu()
 {
 	if (AAMjManager* Mgr = AAMjManager::Instance; Mgr && Mgr->PhysicsEngine) Mgr->PhysicsEngine->bIsPaused = false;
-	if (URaceGameInstance* GI = GetGameInstance<URaceGameInstance>()) GI->OpenMenu(this);
+	if (URaceGameInstance* GI = GetGameInstance<URaceGameInstance>())
+	{
+		GI->bDemo = false;
+		GI->bAttract = false;
+		GI->OpenMenu(this);
+	}
 }
 
 void ARaceHUD::Rematch()
