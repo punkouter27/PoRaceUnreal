@@ -310,25 +310,26 @@ class Race:
         m = self.entries[0].racer.m
         m.opt.impratio = min(e.impratio for e in self.entries)
         rng = SplitMix64(self.seed)
-        lanes = self.track.lane_offsets(len(self.entries))
+        poses = self.track.grid_poses(len(self.entries))
         if self.randomize_grid:
-            lanes = rng.shuffle(lanes)
+            poses = rng.shuffle(poses)
         fastest = 0.0
-        for e, lane in zip(self.entries, lanes, strict=False):
+        for e, (_s_off, lane) in zip(self.entries, poses, strict=False):
             e.lane = lane
             e.speed = e.cruise * (1.0 - SPEED_SPREAD * rng.uniform())
             fastest = max(fastest, e.speed * e.pace)
-        for e in self.entries:
+        for e, (s_off, _lane) in zip(self.entries, poses, strict=False):
             e.aggression = rng.uniform()
             # a head start that makes every expected finish time equal (Unity's, with the speed it actually holds); at most
             # half the race
             e.head_start = (
                 min(0.5 * self.total, self.total * (1.0 - e.speed * e.pace / fastest)) if self.handicap else 0.0
             )
-            e.distance = e.head_start
+            e.distance = max(0.0, e.head_start)
+            e.segment = 0 if e.head_start <= 0.0 and s_off < 0.0 else self.track.segment_at(e.head_start)
             e.lap = int(e.head_start / self.track.length) if self.track.closed else 0
             e.lateral = e.lane
-            self.spawn(e, e.head_start)
+            self.spawn(e, e.head_start + s_off)
             e.racer.reset_to_spawn()
         x0 = min(p[0] for p in self.track.points) - 40.0
         y0 = min(p[1] for p in self.track.points) - 40.0
@@ -360,6 +361,10 @@ class Race:
         """After a reset: the progress walk restarts at the spawn's segment. It only walks forward, so from the segment the
         racer had reached it measured a racer put back on a curve as off the track, and reset it again every step
         (Flat Oval with the handicap, seed 3: 124075 off-track resets; the Unity rules have the same walk)."""
+        if e.spawn_s < 0.0:
+            e.segment = 0
+            e.lap = 0
+            return
         e.segment = self.track.segment_at(e.spawn_s)
         e.lap = int(e.spawn_s / self.track.length) if self.track.closed else 0
 

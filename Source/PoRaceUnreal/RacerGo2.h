@@ -13,8 +13,13 @@ class FGo2Racer : public FRacer
 public:
 	static constexpr int32 Nu = UniteContract_go2::kNAction;
 	static constexpr double GaitPeriodS = 0.8;
+	static constexpr double FallenHeightFrac = 0.55;
+	static constexpr double UprightRecoveryZ = 0.9;
+	static constexpr double UprightRecoveryHeightFrac = 0.75;
+	static constexpr int32 UprightRecoveryDecisions = 25;
 
 	FRaceBrain Loco;
+	FRaceBrain Getup;	// optional verified UNITE v4 fall-recovery brain
 	float Cmd[3] = {};
 	float LastAction[Nu] = {};
 	float Obs[UniteContract_go2::kNObs] = {};	// the last decision's UNITE v4 observation (67 floats)
@@ -28,8 +33,8 @@ public:
 	virtual void KnockOver(const mjModel* m, mjData* d) override;
 	virtual void RestartCommandRamp() override { Cmd[0] = Cmd[1] = Cmd[2] = 0.f; }
 	virtual double CmdX() const override { return (double)Cmd[0]; }
-	virtual bool Locomoting() const override { return true; }
-	virtual bool Recovering() const override { return false; }
+	virtual bool Locomoting() const override { return !bRecoveringMode; }
+	virtual bool Recovering() const override { return bRecoveringMode || State == ERacerState::Fallen; }
 
 	double UpZ(const mjData* d) const
 	{
@@ -42,6 +47,8 @@ private:
 	int32 Act[Nu] = {}, Qadr[Nu] = {}, Vadr[Nu] = {};
 	int64 Phase = 0;			// physics steps since the last reset
 	double GaitPhase = 0.0;
+	bool bRecoveringMode = false;
+	int32 UprightDecisions = 0;
 
 	void Clear();
 	void Decide(const mjModel* m, mjData* d);

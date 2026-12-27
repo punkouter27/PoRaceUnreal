@@ -40,6 +40,8 @@ void FGo2Racer::Clear()
 	for (float& O : Obs) O = 0.f;
 	Phase = 0;
 	GaitPhase = 0.0;
+	bRecoveringMode = false;
+	UprightDecisions = 0;
 	FallenFor = StalledFor = 0;
 	bDecided = false;
 }
@@ -47,8 +49,42 @@ void FGo2Racer::Clear()
 bool FGo2Racer::UpdateState(const mjModel* m, mjData* d)
 {
 	const double Up = UpZ(d);
-	State = Up <= 0.0 ? ERacerState::Fallen : Up < StumbleZ ? ERacerState::Stumble : ERacerState::Racing;
-	return AutoReset(m, d, State == ERacerState::Fallen);
+	const double Z = d->qpos[RootQ + 2];
+	const bool bIsFallen = Up <= 0.0 || Z < FallenHeightFrac * HomeHeight;
+	if (bIsFallen)
+	{
+		State = ERacerState::Fallen;
+		if (Getup.IsValid() && !bRecoveringMode)
+		{
+			bRecoveringMode = true;
+			UprightDecisions = 0;
+			Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
+		}
+	}
+	else if (Up < StumbleZ)
+	{
+		State = ERacerState::Stumble;
+	}
+	else
+	{
+		State = ERacerState::Racing;
+	}
+	if (bRecoveringMode)
+	{
+		++FallenFor;
+		const bool bWants = Target[0] * Target[0] + Target[1] * Target[1] + Target[2] * Target[2] > 0.01;
+		StalledFor = 0;
+		(void)bWants;
+		const bool bNaN = std::isnan(Z) || std::isnan(d->qvel[RootV]);
+		if (bNaN || FallenFor > FallenSteps)
+		{
+			ResetToSpawn(m, d);
+			++Resets;
+			return true;
+		}
+		return false;
+	}
+	return AutoReset(m, d, bIsFallen);
 }
 
 void FGo2Racer::Control(const mjModel* m, mjData* d)
@@ -60,10 +96,17 @@ void FGo2Racer::Control(const mjModel* m, mjData* d)
 
 void FGo2Racer::Decide(const mjModel* m, mjData* d)
 {
-	for (int32 k = 0; k < 3; ++k)
+	if (bRecoveringMode && Getup.IsValid())
 	{
-		const float Tgt = (float)Target[k];
-		Cmd[k] = Cmd[k] + FMath::Clamp(Tgt - Cmd[k], -Go2::CmdSlewStep, Go2::CmdSlewStep);
+		Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
+	}
+	else
+	{
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const float Tgt = (float)Target[k];
+			Cmd[k] = Cmd[k] + FMath::Clamp(Tgt - Cmd[k], -Go2::CmdSlewStep, Go2::CmdSlewStep);
+		}
 	}
 
 	float RolePos[UniteContract_go2::kNRoles] = {};
@@ -86,10 +129,11 @@ void FGo2Racer::Decide(const mjModel* m, mjData* d)
 	};
 	UniteContract_go2::BuildObs(RolePos, RoleVel, Quat, AngVel, LastAction, Cmd, (float)GaitPhase, Obs);
 
+	const FRaceBrain& Active = (bRecoveringMode && Getup.IsValid()) ? Getup : Loco;
 	float Action[Nu] = {};
-	if (Loco.IsValid() && !Loco.Run(Obs, Action, Nu))
+	if (Active.IsValid() && !Active.Run(Obs, Action, Nu))
 	{
-		UE_LOG(LogRace, Error, TEXT("%sbrain %s failed"), *Prefix, *Loco.Label);
+		UE_LOG(LogRace, Error, TEXT("%sbrain %s failed"), *Prefix, *Active.Label);
 		for (float& A : Action) A = 0.f;
 	}
 	for (int32 j = 0; j < Nu; ++j)
@@ -104,6 +148,25 @@ void FGo2Racer::Decide(const mjModel* m, mjData* d)
 		d->ctrl[Act[j]] = (double)Targets[j];
 	}
 	GaitPhase = std::fmod(GaitPhase + (double)UniteContract_go2::kControlDt / GaitPeriodS, 1.0);
+
+	if (bRecoveringMode && Getup.IsValid())
+	{
+		if (UpZ(d) > UprightRecoveryZ && d->qpos[RootQ + 2] >= UprightRecoveryHeightFrac * HomeHeight)
+		{
+			++UprightDecisions;
+			if (UprightDecisions >= UprightRecoveryDecisions)
+			{
+				bRecoveringMode = false;
+				UprightDecisions = 0;
+				Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
+				FallenFor = 0;
+			}
+		}
+		else
+		{
+			UprightDecisions = 0;
+		}
+	}
 }
 
 void FGo2Racer::ResetToSpawn(const mjModel* m, mjData* d)

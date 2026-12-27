@@ -247,8 +247,35 @@ namespace RaceContract
 """
 
 
+def unitree_r1_a5_fingerprint():
+    r1_dir = ROOT / "unite" / "models" / "unitree_r1_a5"
+    c = json.loads((r1_dir / "contract.json").read_text(encoding="utf-8"))
+    m = mujoco.MjModel.from_xml_path(str(r1_dir / "scene.xml"))
+    joints = [j["name"] for j in c["morphology"]["joints"]]
+    actuators = [j["actuator"] for j in c["morphology"]["joints"]]
+    default_pose = [float(j.get("default") or 0.0) for j in c["morphology"]["joints"]]
+    root_body = c["morphology"]["root_body"]
+    return {
+        "creature": "unitree_r1_a5",
+        "mujoco": MUJOCO_VERSION,
+        "source": "unite/models/unitree_r1_a5/scene.xml",
+        "option": option(m),
+        "decimation": int(c["physics"]["decimation"]),
+        "root_body": root_body,
+        "joints": joints,
+        "actuators": actuators,
+        "default_pose": default_pose,
+        "qpos_names": qpos_names(m),
+        "qpos_home": [float(x) for x in (m.key_qpos[0] if m.nkey else m.qpos0)],
+        "model": model_numbers(m, root_body=root_body),
+    }
+
+
 TARGETS = {
     ROOT / "data" / "models" / "go2_fingerprint.json": lambda: json.dumps(go2_fingerprint(), indent=1) + "\n",
+    ROOT / "data" / "models" / "unitree_r1_a5_fingerprint.json": lambda: (
+        json.dumps(unitree_r1_a5_fingerprint(), indent=1) + "\n"
+    ),
     ROOT / "Source" / "PoRaceUnreal" / "RaceContract.gen.h": header,
 }
 

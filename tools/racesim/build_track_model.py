@@ -25,12 +25,13 @@ import mujoco
 sys.path.insert(0, str(Path(__file__).parent))
 from contract import OPT_SCALARS, OPT_VECTORS, floats, option  # noqa: E402
 from go2 import constants as G  # noqa: E402
+from racelib.roster import SLOT_COLORS, discover_roster, quick_start_lineup  # noqa: E402
 from racelib.track import Track, left  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "data" / "assets" / "tracks"
 MODELS = ROOT / "data" / "models" / "tracks"
-RAIL_HALF_HEIGHT, RAIL_HALF_THICK, RAIL_OVERLAP, OPEN_END = 0.15, 0.05, 0.06, 6.0
+RAIL_HALF_HEIGHT, RAIL_HALF_THICK, RAIL_OVERLAP, OPEN_END = 0.15, 0.05, 0.06, 8.0
 
 
 def card(name):
@@ -82,21 +83,103 @@ def rails(track: Track):
     return out
 
 
-def build(track_id, racer_cards):
+def _rewrite_child_meshes(child: mujoco.MjSpec, child_xml: Path) -> None:
+    """Resolve child mesh paths relative to ASSETS so mixed creatures never collide on meshdir."""
+    mesh_base = (child_xml.parent / (child.meshdir or "")).resolve()
+    child.meshdir = ""
+    for mesh in child.meshes:
+        if mesh.file:
+            mesh_abs = (mesh_base / mesh.file).resolve()
+            mesh.file = os.path.relpath(mesh_abs, ASSETS).replace("\\", "/")
+
+
+def _resolve_slots(racer_cards: list[str] | None, slot_specs: list[str] | None, num_slots: int = 8) -> list[dict]:
+    """Return normalized slot dicts from explicit --slots, --racers, or default Quick Start lineup."""
+    if racer_cards:
+        out = []
+        for i, cname in enumerate(racer_cards):
+            c = card(cname)
+            out.append(
+                {
+                    "slot": i,
+                    "label": f"{c['displayName']} #{i + 1}",
+                    "color": list(SLOT_COLORS[i % len(SLOT_COLORS)]),
+                    "card": cname,
+                    "creature": c["id"],
+                    "brain": None,
+                    "getupBrain": "",
+                }
+            )
+        return out
+
+    if slot_specs:
+        roster = discover_roster(ROOT)
+        by_brain = {p.name: p for p in roster}
+        out = []
+        for i, token in enumerate(slot_specs):
+            if token in by_brain:
+                pkg = by_brain[token]
+                cname = pkg.creature
+                c = card(cname)
+                brain_name = pkg.name
+                getup_name = pkg.getup_brain or ""
+            else:
+                cname = token
+                c = card(cname)
+                brain_name = None
+                getup_name = ""
+            out.append(
+                {
+                    "slot": i,
+                    "label": f"{c['displayName']} #{i + 1}",
+                    "color": list(SLOT_COLORS[i % len(SLOT_COLORS)]),
+                    "card": cname,
+                    "creature": c["id"],
+                    "brain": brain_name,
+                    "getupBrain": getup_name,
+                }
+            )
+        return out
+
+    lineup = quick_start_lineup(discover_roster(ROOT), num_slots=num_slots)
+    return [
+        {
+            "slot": s.slot,
+            "label": s.label,
+            "color": list(s.color),
+            "card": s.creature,
+            "creature": s.creature,
+            "brain": s.brain,
+            "getupBrain": s.getup_brain or "",
+        }
+        for s in lineup
+    ]
+
+
+def build(track_id, racer_cards=None, slot_specs=None, num_slots=8):
     track = Track.load(track_id)
     if track.terrain != "flat":
         raise SystemExit(f"{track_id}: {track.terrain} terrain is built in Slice 6 (banked surface, obstacles)")
-    scene = mujoco.MjModel.from_xml_path(str(G.SCENE_XML))  # the Go2 training scene: options and floor come from here
+    slots = _resolve_slots(racer_cards, slot_specs, num_slots=num_slots)
+    scene = mujoco.MjModel.from_xml_path(str(G.SCENE_XML))  # base options and floor
 
     spec = mujoco.MjSpec()
     spec.modelname = f"porace_{track_id}"
     spec.compiler.degree = False
-    spec.meshdir = os.path.relpath(G.ASSET_PATH, ASSETS).replace("\\", "/")
+    spec.meshdir = ""
     o = spec.option
     for k in OPT_SCALARS:
         setattr(o, k, getattr(scene.opt, k))
     for k in OPT_VECTORS:
         getattr(o, k)[:] = getattr(scene.opt, k)
+    if any(s["creature"] == "unitree_r1_a5" for s in slots):
+        # Shared implicitfast solver verified stable for BOTH go2 and unitree_r1_a5 at 4 ms / 50 Hz.
+        o.timestep = 0.004
+        o.integrator = 3  # mjINT_IMPLICITFAST
+        o.solver = 2  # mjSOL_NEWTON
+        o.iterations = 10
+        o.ls_iterations = 20
+        o.impratio = 1.0
 
     wb = spec.worldbody
     fi = mujoco.mj_name2id(scene, mujoco.mjtObj.mjOBJ_GEOM, "floor")
@@ -118,34 +201,39 @@ def build(track_id, racer_cards):
         g.rgba = [0.85, 0.25, 0.15, 1]
 
     roster = []
-    for i, cname in enumerate(racer_cards):
+    for i, slot in enumerate(slots):
+        cname = slot["card"]
         c = card(cname)
         if track.terrain not in c["terrains"]:
-            print(f"{c['racerName']} sits out {track.name} ({track.terrain})")
+            print(f"{slot['label']} sits out {track.name} ({track.terrain})")
             continue
-        prefix = c["racerName"].lower() + "_"
-        child = mujoco.MjSpec.from_file(str(ROOT / c["model"]))
+        prefix = f"slot{i}_"
+        child_xml = ROOT / c["model"]
+        child = mujoco.MjSpec.from_file(str(child_xml))
+        _rewrite_child_meshes(child, child_xml)
         frame = wb.add_frame(
             pos=[-40.0, -40.0 + 3.0 * i, c["homeHeight"] + 5.0]
         )  # placeholder (parking) pose: the race places every racer itself
         frame.attach_body(child.body(c["rootBody"]), prefix, "")
+        brain_name = slot["brain"] or c["brains"][track.terrain]
         roster.append(
             {
-                "name": c["racerName"],
+                "slot": i,
+                "name": slot["label"],
                 "card": cname,
                 "prefix": prefix,
                 "creature": c["id"],
                 "fingerprint": c["fingerprint"],
-                "color": c["racerColor"],
+                "color": slot["color"],
                 "cruise": c["cruise"],
                 "maxYawRate": c["maxYawRate"],
                 "homeHeight": c["homeHeight"],
                 "usesUnstick": c["usesUnstick"],
                 "holdsHeadingAtRest": c.get("holdsHeadingAtRest", False),
-                "impratio": c.get("impratio", 100.0),
+                "impratio": 1.0 if any(s["creature"] == "unitree_r1_a5" for s in slots) else c.get("impratio", 100.0),
                 "kind": c["kind"],
-                "brain": c["brains"][track.terrain],
-                "getupBrain": c["brains"].get("getup", ""),
+                "brain": brain_name,
+                "getupBrain": slot["getupBrain"] or c["brains"].get("getup", ""),
             }
         )
 
@@ -195,6 +283,8 @@ def build(track_id, racer_cards):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("track")
-    ap.add_argument("--racers", nargs="+", default=["go2"], help="character cards to put on the grid")
+    ap.add_argument("--racers", nargs="+", default=None, help="explicit character cards to put on the grid")
+    ap.add_argument("--slots", nargs="+", default=None, help="explicit UNITE brain or creature ids per slot")
+    ap.add_argument("--num-slots", type=int, default=8, help="slot count for default Quick Start lineup")
     a = ap.parse_args()
-    build(a.track, a.racers)
+    build(a.track, racer_cards=a.racers, slot_specs=a.slots, num_slots=a.num_slots)

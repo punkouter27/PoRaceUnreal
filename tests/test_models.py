@@ -122,7 +122,11 @@ def test_only_unite_trained_models_present():
             assert racer["brain"] in brains_by_creature.get(cid, set()), (
                 f"{fp_path.name}: brain {racer['brain']!r} not UNITE"
             )
-            assert not racer.get("getupBrain"), f"{fp_path.name}: legacy getupBrain present"
+            getup_brain = racer.get("getupBrain")
+            if getup_brain:
+                assert getup_brain in brains_by_creature.get(cid, set()), (
+                    f"{fp_path.name}: getupBrain {getup_brain!r} not UNITE for {cid!r}"
+                )
 
 
 @pytest.mark.parametrize("onnx_path", BRAINS, ids=lambda p: p.parent.name)

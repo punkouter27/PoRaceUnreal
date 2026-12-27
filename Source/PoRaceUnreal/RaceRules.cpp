@@ -128,25 +128,28 @@ void FRaceRules::Setup(const mjModel* m, mjData* d, int32 RequestedLaps)
 	if (bAudit) Audit.Bind(m, Entries);
 
 	FRaceRng Rng(Seed);
-	TArray<double> Lanes = Track.LaneOffsets(Entries.Num());
-	if (bRandomizeGrid) Rng.Shuffle(Lanes);
+	TArray<TPair<double, double>> Poses = Track.GridPoses(Entries.Num());
+	if (bRandomizeGrid) Rng.Shuffle(Poses);
 	double Fastest = 0.0;
 	for (int32 i = 0; i < Entries.Num(); ++i)
 	{
-		Entries[i].Lane = Lanes[i];
+		Entries[i].Lane = Poses[i].Value;
 		Entries[i].Speed = Entries[i].Cruise * (1.0 - SpeedSpread * Rng.Uniform());
 		Fastest = std::max(Fastest, Entries[i].Speed * Entries[i].Pace);
 	}
-	for (FRaceEntry& E : Entries)
+	for (int32 i = 0; i < Entries.Num(); ++i)
 	{
+		FRaceEntry& E = Entries[i];
+		const double SOff = Poses[i].Key;
 		E.Aggression = Rng.Uniform();
 		// a head start that makes every expected finish time equal (Unity's, with the speed it actually holds); at most
 		// half the race
 		E.HeadStart = bHandicap ? std::min(0.5 * Total, Total * (1.0 - E.Speed * E.Pace / Fastest)) : 0.0;
-		E.Distance = E.HeadStart;
+		E.Distance = std::max(0.0, E.HeadStart);
+		E.Segment = (E.HeadStart <= 0.0 && SOff < 0.0) ? 0 : Track.SegmentAt(E.HeadStart);
 		E.Lap = Track.bClosed ? (int32)(E.HeadStart / Track.Length) : 0;
 		E.Lateral = E.Lane;
-		Spawn(E, E.HeadStart);
+		Spawn(E, E.HeadStart + SOff);
 		E.Racer->ResetToSpawn(m, d);
 	}
 	double X0 = Track.Points[0].X, Y0 = Track.Points[0].Y;
@@ -187,6 +190,12 @@ void FRaceRules::Resync(FRaceEntry& E) const
 {
 	// after a reset the progress walk restarts at the spawn's segment: it only walks forward, so from the segment the
 	// racer had reached it measured a racer put back on a curve as off the track, and reset it every step (race.py)
+	if (E.SpawnS < 0.0)
+	{
+		E.Segment = 0;
+		E.Lap = 0;
+		return;
+	}
 	E.Segment = Track.SegmentAt(E.SpawnS);
 	E.Lap = Track.bClosed ? (int32)(E.SpawnS / Track.Length) : 0;
 }

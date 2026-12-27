@@ -1,0 +1,46 @@
+{
+ "id": "unitree_r1_a5",
+ "displayName": "Unitree R1",
+ "racerName": "R1",
+ "racerColor": [
+  0.9,
+  0.62,
+  0.0
+ ],
+ "fingerprint": "data/models/unitree_r1_a5_fingerprint.json",
+ "model": "unite/models/unitree_r1_a5/creature.xml",
+ "rootBody": "pelvis",
+ "homeHeight": 0.7332,
+ "cruise": 0.75,
+ "maxYawRate": 0.6,
+ "usesUnstick": false,
+ "holdsHeadingAtRest": false,
+ "impratio": 1.0,
+ "pace": 1.0,
+ "width": 0.55,
+ "kind": "humanoid",
+ "terrains": [
+  "flat"
+ ],
+ "brains": {
+  "flat": "r1_walk_v12_portable"
+ },
+ "_brains_note": "Unitree R1 A5 uses its verified UNITE v4 portable release brain at unite/brains/r1_walk_v12_portable/policy.onnx.",
+ "footGeoms": [
+  "left_foot1_collision",
+  "left_foot2_collision",
+  "left_foot3_collision",
+  "left_foot4_collision",
+  "left_foot5_collision",
+  "left_foot6_collision",
+  "left_foot7_collision",
+  "right_foot1_collision",
+  "right_foot2_collision",
+  "right_foot3_collision",
+  "right_foot4_collision",
+  "right_foot5_collision",
+  "right_foot6_collision",
+  "right_foot7_collision"
+ ],
+ "_footGeoms_note": "Foot capsule geoms (without the racer prefix) for the contact audit."
+}

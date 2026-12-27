@@ -12,9 +12,11 @@
 #include "RaceHUD.h"
 #include "RaceModel.h"
 #include "RacerGo2.h"
+#include "RacerHumanoid.h"
 #include "RaceNames.h"
 #include "RaceSha256.h"
 #include "Unite/go2.gen.h"
+#include "Unite/unitree_r1_a5.gen.h"
 
 DEFINE_LOG_CATEGORY(LogRace);
 
@@ -53,9 +55,10 @@ namespace
 		return O.TryGetStringField(Key, V) ? V : FString();
 	}
 
-	bool VerifyUniteGo2Sidecar(const FString& OnnxFullPath, FString& OutError)
+	template <typename TContract>
+	bool VerifyUniteSidecarT(const FString& CreatureId, const FString& OnnxFullPath, FString& OutError)
 	{
-		// 1. Verify contracts.lock.json matches UniteContract_go2 (R14, R26, R46).
+		// 1. Verify contracts.lock.json matches generated header (R14, R26, R46).
 		const TSharedPtr<FJsonObject> LockJson = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("contracts.lock.json")));
 		const TArray<TSharedPtr<FJsonValue>>* Creatures = nullptr;
 		if (!LockJson || !LockJson->TryGetArrayField(TEXT("creatures"), Creatures))
@@ -67,7 +70,7 @@ namespace
 		for (const TSharedPtr<FJsonValue>& V : *Creatures)
 		{
 			const TSharedPtr<FJsonObject> E = V->AsObject();
-			if (!E.IsValid() || JsonStr(*E, TEXT("id")) != UTF8_TO_TCHAR(UniteContract_go2::kCreature)) continue;
+			if (!E.IsValid() || JsonStr(*E, TEXT("id")) != CreatureId) continue;
 			int32 Version = 0;
 			E->TryGetNumberField(TEXT("contract_version"), Version);
 			const TSharedPtr<FJsonObject>* H = nullptr;
@@ -76,16 +79,16 @@ namespace
 			const FString LM = JsonStr(**H, TEXT("morphology_sha256"));
 			const FString LP = JsonStr(**H, TEXT("physics_sha256"));
 			const FString LMj = JsonStr(*E, TEXT("mujoco"));
-			if (Version == UniteContract_go2::kContractVersion
-				&& LMj == UTF8_TO_TCHAR(UniteContract_go2::kMujocoVersion)
-				&& UniteContract_go2::VerifySidecarHashes(TCHAR_TO_UTF8(*LI), TCHAR_TO_UTF8(*LM), TCHAR_TO_UTF8(*LP)))
+			if (Version == TContract::kContractVersion
+				&& LMj == UTF8_TO_TCHAR(TContract::kMujocoVersion)
+				&& TContract::VerifySidecarHashes(TCHAR_TO_UTF8(*LI), TCHAR_TO_UTF8(*LM), TCHAR_TO_UTF8(*LP)))
 			{
 				bLocked = true;
 			}
 		}
 		if (!bLocked)
 		{
-			OutError = TEXT("contracts.lock.json go2 entry does not match Unite/go2.gen.h");
+			OutError = FString::Printf(TEXT("contracts.lock.json %s entry does not match generated header"), *CreatureId);
 			return false;
 		}
 
@@ -105,27 +108,27 @@ namespace
 		const FString SI = JsonStr(*Sc, TEXT("interface_sha256"));
 		const FString SM = JsonStr(*Sc, TEXT("morphology_sha256"));
 		const FString SP = JsonStr(*Sc, TEXT("physics_sha256"));
-		if (JsonStr(*Sc, TEXT("creature")) != UTF8_TO_TCHAR(UniteContract_go2::kCreature)
-			|| !UniteContract_go2::VerifySidecarHashes(TCHAR_TO_UTF8(*SI), TCHAR_TO_UTF8(*SM), TCHAR_TO_UTF8(*SP)))
+		if (JsonStr(*Sc, TEXT("creature")) != CreatureId
+			|| !TContract::VerifySidecarHashes(TCHAR_TO_UTF8(*SI), TCHAR_TO_UTF8(*SM), TCHAR_TO_UTF8(*SP)))
 		{
-			OutError = TEXT("sidecar creature or hashes do not match go2 contract");
+			OutError = FString::Printf(TEXT("sidecar creature or hashes do not match %s contract"), *CreatureId);
 			return false;
 		}
 		int32 ContractVer = 0, NObs = -1, NAct = -1;
 		Sc->TryGetNumberField(TEXT("contract_version"), ContractVer);
 		Sc->TryGetNumberField(TEXT("n_obs"), NObs);
 		Sc->TryGetNumberField(TEXT("n_action"), NAct);
-		if (ContractVer != UniteContract_go2::kContractVersion)
+		if (ContractVer != TContract::kContractVersion)
 		{
-			OutError = FString::Printf(TEXT("contract_version %d != %d"), ContractVer, UniteContract_go2::kContractVersion);
+			OutError = FString::Printf(TEXT("contract_version %d != %d"), ContractVer, TContract::kContractVersion);
 			return false;
 		}
-		if (NObs != UniteContract_go2::kNObs || NAct != UniteContract_go2::kNAction)
+		if (NObs != TContract::kNObs || NAct != TContract::kNAction)
 		{
-			OutError = FString::Printf(TEXT("shape %d->%d != 67->12"), NObs, NAct);
+			OutError = FString::Printf(TEXT("shape %d->%d != %d->%d"), NObs, NAct, TContract::kNObs, TContract::kNAction);
 			return false;
 		}
-		if (JsonStr(*Sc, TEXT("mujoco")) != UTF8_TO_TCHAR(UniteContract_go2::kMujocoVersion))
+		if (JsonStr(*Sc, TEXT("mujoco")) != UTF8_TO_TCHAR(TContract::kMujocoVersion))
 		{
 			OutError = TEXT("sidecar mujoco version mismatch");
 			return false;
@@ -134,7 +137,7 @@ namespace
 		Sc->TryGetBoolField(TEXT("portable"), bPortable);
 		if (!bPortable)
 		{
-			OutError = TEXT("go2 brain is not portable (R41)");
+			OutError = FString::Printf(TEXT("%s brain is not portable (R41)"), *CreatureId);
 			return false;
 		}
 		if (JsonStr(*Sc, TEXT("policy_sha256")) != RaceSha256::HexFile(OnnxFullPath))
@@ -143,6 +146,25 @@ namespace
 			return false;
 		}
 		return true;
+	}
+
+	bool VerifyUniteSidecar(const FString& CreatureId, const FString& OnnxFullPath, FString& OutError)
+	{
+		if (CreatureId == UTF8_TO_TCHAR(UniteContract_go2::kCreature))
+		{
+			return VerifyUniteSidecarT<UniteContract_go2>(CreatureId, OnnxFullPath, OutError);
+		}
+		if (CreatureId == UTF8_TO_TCHAR(UniteContract_unitree_r1_a5::kCreature))
+		{
+			return VerifyUniteSidecarT<UniteContract_unitree_r1_a5>(CreatureId, OnnxFullPath, OutError);
+		}
+		OutError = FString::Printf(TEXT("unsupported UNITE creature %s"), *CreatureId);
+		return false;
+	}
+
+	bool VerifyUniteGo2Sidecar(const FString& OnnxFullPath, FString& OutError)
+	{
+		return VerifyUniteSidecar(UTF8_TO_TCHAR(UniteContract_go2::kCreature), OnnxFullPath, OutError);
 	}
 
 	FLinearColor Color(const FJsonObject& O, const TCHAR* Key)
@@ -257,32 +279,48 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		const FString CardName = R.GetStringField(TEXT("card"));
 		const TSharedPtr<FJsonObject> Card = Race::LoadJson(FString::Printf(TEXT("data/characters/%s.json"), *CardName));
 		if (!Card) { bOk = false; continue; }
+		const FString Creature = R.GetStringField(TEXT("creature"));
 		const FString LocoName = R.GetStringField(TEXT("brain"));
+		const FString GetupName = JsonStr(R, TEXT("getupBrain"));
 		auto BrainFile = [&](const FString& Name) -> UNNEModelData*
 		{
 			const FString Rel = FString::Printf(TEXT("unite/brains/%s/policy.onnx"), *Name);
 			const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Rel));
 			FString PolicyErr;
-			if (!VerifyUniteGo2Sidecar(Full, PolicyErr))
+			if (!VerifyUniteSidecar(Creature, Full, PolicyErr))
 			{
-				UE_LOG(LogRace, Error, TEXT("UNITE go2 brain %s refused: %s"), *Name, *PolicyErr);
+				UE_LOG(LogRace, Error, TEXT("UNITE %s brain %s refused: %s"), *Creature, *Name, *PolicyErr);
 				return nullptr;
 			}
 			return LoadBrainFile(Rel);
 		};
 		const FString Kind = Card->GetStringField(TEXT("kind"));
-		if (Kind != TEXT("go2"))
+		TUniquePtr<FRacer> Racer;
+		if (Creature == TEXT("go2"))
 		{
-			UE_LOG(LogRace, Error, TEXT("racer %s: unsupported non-UNITE kind \"%s\""), *CardName, *Kind);
+			TUniquePtr<FGo2Racer> G = MakeUnique<FGo2Racer>();
+			bOk &= G->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
+			bOk &= G->Loco.Load(BrainFile(LocoName));
+			if (!GetupName.IsEmpty()) G->Getup.Load(BrainFile(GetupName));
+			Racer = MoveTemp(G);
+		}
+		else if (Creature == TEXT("unitree_r1_a5"))
+		{
+			TUniquePtr<FHumanoidRacer> H = MakeUnique<FHumanoidRacer>();
+			bOk &= H->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
+			bOk &= H->Loco.Load(BrainFile(LocoName));
+			if (!GetupName.IsEmpty()) H->Getup.Load(BrainFile(GetupName));
+			Racer = MoveTemp(H);
+		}
+		else
+		{
+			UE_LOG(LogRace, Error, TEXT("racer %s: unsupported non-UNITE creature \"%s\" (kind \"%s\")"), *CardName, *Creature, *Kind);
 			bOk = false;
 			continue;
 		}
-		TUniquePtr<FGo2Racer> G = MakeUnique<FGo2Racer>();
-		bOk &= G->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
-		bOk &= G->Loco.Load(BrainFile(LocoName));
-		TUniquePtr<FRacer> Racer = MoveTemp(G);
 		const FString Name = R.GetStringField(TEXT("name"));
-		if (Want.Num() && !Want.Contains(Name.ToLower()))
+		const FString PrefixNoTrail = Prefix.EndsWith(TEXT("_")) ? Prefix.LeftChop(1) : Prefix;
+		if (Want.Num() && !Want.Contains(Name.ToLower()) && !Want.Contains(Prefix.ToLower()) && !Want.Contains(PrefixNoTrail.ToLower()))
 		{
 			UE_LOG(LogRace, Log, TEXT("racer %s (%s): parked (not on the grid)"), *Name, *Prefix);
 			Rules.Parked.Add(Racer.Get());

@@ -84,6 +84,12 @@ class Track:
         """Point and unit tangent at arc length s. Closed tracks wrap; open tracks extrapolate past the ends."""
         if self.closed:
             s = self.wrap(s)
+        elif s < 0.0:
+            a, b = self.P(0), self.P(1)
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            ln = math.sqrt(dx * dx + dy * dy)
+            t = (dx / ln, dy / ln)
+            return (a[0] + t[0] * s, a[1] + t[1] * s), t
         i = 0
         if s >= self.length:
             i = self.n - 1
@@ -139,3 +145,19 @@ class Track:
             else self.lane_spacing
         )
         return [((n - 1) * 0.5 - i) * spacing for i in range(n)]
+
+    def grid_poses(self, n):
+        """Starting grid (s_offset, lateral) per slot.
+
+        Single row when n <= grid_slots; staggered 2-column rows spaced 1.5 m back when n > grid_slots
+        so 8 racers fit cleanly inside planar_sprint and flat_oval rails with >= 1.3 m centre spacing.
+        """
+        if n <= self.grid_slots:
+            return [(0.0, lat) for lat in self.lane_offsets(n)]
+        lat_mag = min(0.65, max(0.35, self.half_width - 0.55))
+        out = []
+        for i in range(n):
+            row = i // 2
+            col = i % 2
+            out.append((-row * 1.5, lat_mag if col == 0 else -lat_mag))
+        return out

@@ -37,6 +37,7 @@ struct FRaceTrack
 	double BankHalfWidth() const { return HalfWidth + 0.15; }
 	double SurfaceHeight(double S, double Lateral) const;
 	TArray<double> LaneOffsets(int32 Num) const;
+	TArray<TPair<double, double>> GridPoses(int32 Num) const;	// (s_offset, lateral) per slot
 
 	static FVector2D Left(const FVector2D& T) { return FVector2D(-T.Y, T.X); }
 	/** A Unity AnimationCurve: cubic Hermite between keys, clamped outside them. */

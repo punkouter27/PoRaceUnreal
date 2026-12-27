@@ -217,7 +217,7 @@ void ARaceHUD::BuildRace()
 
 	// the results card: the classified order, then where to go next
 	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
-	for (int32 k = 0; k < 6; ++k)	// rows bound to the live standings (empty when there are fewer racers)
+	for (int32 k = 0; k < 8; ++k)	// rows bound to the live standings (empty when there are fewer racers)
 	{
 		Rows->AddSlot().AutoHeight().Padding(0.f, 3.f)
 			[SNew(SHorizontalBox)

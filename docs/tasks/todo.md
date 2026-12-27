@@ -18,11 +18,11 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 - [x] U1.4 Add `tests/test_roster.py` and verify `ruff` + `pytest`
 
 ## Slice U2 — 8-Player Staggered Grid, Duplicate Slots & Fall-Recovery (`getup`) Hook
-- [ ] U2.1 Update `build_track_model.py` and `racelib/track.py` / `RaceTrack.cpp` for staggered 8-slot grid (`slot0_`..`slot7_`) fitting `planar_sprint` and `flat_oval`
-- [ ] U2.2 Support duplicate creature instances (`slot0_`..`slot7_`) in `race.py`, `RacerController.cpp`, and track XML/fingerprints
-- [ ] U2.3 Add optional verified UNITE v4 `getup` brain slot and `Running <-> Recovering` state machine hook in `Go2Racer` / `FGo2Racer` (5 s checkpoint reset fallback when absent)
-- [ ] U2.4 Expand live standings & results data structures from 6 rows to 8 rows
-- [ ] U2.5 Run 8-Go2 `planar_sprint` and `flat_oval` tests + forced-flip fallback test
+- [x] U2.1 Update `build_track_model.py` and `racelib/track.py` / `RaceTrack.cpp` for staggered 8-slot grid (`slot0_`..`slot7_`) fitting `planar_sprint` and `flat_oval`
+- [x] U2.2 Support duplicate creature instances (`slot0_`..`slot7_`) and mixed `go2` + `unitree_r1_a5` fields in `race.py`, `RacerController.cpp`, and track XML/fingerprints (`RacerHumanoid.{h,cpp}` added; UE C++ compile pending UE 5.8 workstation)
+- [x] U2.3 Add optional verified UNITE v4 `getup` brain slot and `Running <-> Recovering` state machine hook in `UniteRacer` / `Go2Racer` / `FGo2Racer` / `FHumanoidRacer` (5 s checkpoint reset fallback when absent)
+- [x] U2.4 Expand live standings & results data structures/UI from 6 rows to 8 rows (`RaceHUDUi.cpp`)
+- [x] U2.5 Run 8-slot mixed `planar_sprint` and `flat_oval` tests + forced-flip fallback & `getup` transition tests
 
 ## Slice U3 — Easy 8-Slot Main Menu, Quick Start & 8-Place Results (Unreal)
 - [ ] U3.1 Redesign `RaceHUDUi.cpp` Main Menu with 8 selectable racer slots (duplicates allowed), map picker, lap stepper, **START**, and one-tap **Quick Start**

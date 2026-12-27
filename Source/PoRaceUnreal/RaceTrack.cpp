@@ -70,6 +70,13 @@ double FRaceTrack::U(double S) const
 FVector2D FRaceTrack::PointAt(double S, FVector2D& OutTangent) const
 {
 	if (bClosed) S = Wrap(S);
+	else if (S < 0.0)
+	{
+		const FVector2D A = P(0), B = P(1);
+		const double Dx = B.X - A.X, Dy = B.Y - A.Y, Ln = std::sqrt(Dx * Dx + Dy * Dy);
+		OutTangent = FVector2D(Dx / Ln, Dy / Ln);
+		return FVector2D(A.X + OutTangent.X * S, A.Y + OutTangent.Y * S);
+	}
 	int32 i = 0;
 	if (S >= Length) i = N - 1;
 	else if (S > 0.0) { while (i < N - 1 && Cum[i + 1] <= S) ++i; }
@@ -128,5 +135,23 @@ TArray<double> FRaceTrack::LaneOffsets(int32 Num) const
 	const double Spacing = Num > GridSlots ? std::min(LaneSpacing, 2.0 * (HalfWidth - 0.35) / (Num - 1)) : LaneSpacing;
 	TArray<double> Out;
 	for (int32 i = 0; i < Num; ++i) Out.Add(((Num - 1) * 0.5 - i) * Spacing);
+	return Out;
+}
+
+TArray<TPair<double, double>> FRaceTrack::GridPoses(int32 Num) const
+{
+	TArray<TPair<double, double>> Out;
+	if (Num <= GridSlots)
+	{
+		for (const double Lat : LaneOffsets(Num)) Out.Emplace(0.0, Lat);
+		return Out;
+	}
+	const double LatMag = std::min(0.65, std::max(0.35, HalfWidth - 0.55));
+	for (int32 i = 0; i < Num; ++i)
+	{
+		const int32 Row = i / 2;
+		const int32 Col = i % 2;
+		Out.Emplace(-(double)Row * 1.5, Col == 0 ? LatMag : -LatMag);
+	}
 	return Out;
 }
