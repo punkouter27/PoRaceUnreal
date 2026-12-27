@@ -62,7 +62,11 @@ Per owner rule (2026-12-03) and UNITE `RULES.md` C4/R25–R27/R52, **no training
 Once `go2_getup` and `r1_getup` are trained in `PoPunkouterSoftware/unite` (using the committed `getup` skill & fallen-pose reset curriculum in `65c4365f`):
 
 ```powershell
-# 0. Train portable getup brains in PoPunkouterSoftware (GPU warp or CPU --backend cpu)
+# 0a. Optional fast CPU/GPU dry-run before launching full training
+uv run --project unite/tools python unite/tools/unite_train.py --creature go2 --skill getup --smoke --out runs/go2_getup_smoke
+uv run --project unite/tools python unite/tools/unite_train.py --creature unitree_r1_a5 --skill getup --smoke --out runs/r1_getup_smoke
+
+# 0b. Train portable getup brains in PoPunkouterSoftware (GPU warp or CPU --backend cpu)
 uv run --project unite/tools python unite/tools/unite_train.py --creature go2 --skill getup --backend warp --out runs/go2_getup_v1
 uv run --project unite/tools python unite/tools/unite_train.py --creature unitree_r1_a5 --skill getup --backend warp --out runs/r1_getup_v1
 

@@ -31,7 +31,8 @@ param(
 $ErrorActionPreference = "Stop"
 $SeedList = @($Seeds -split "[,\s]+" | Where-Object { $_ } | ForEach-Object { [int]$_ })   # a new name: $Seeds stays [string]
 $Root = Split-Path -Parent $PSScriptRoot
-$UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { "C:\Program Files\Epic Games\UE_5.8" }
+$DefaultUeRoot = if (Test-Path "C:\Users\punko\Epic Games\UE_5.9") { "C:\Users\punko\Epic Games\UE_5.9" } else { "C:\Program Files\Epic Games\UE_5.9" }
+$UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { $DefaultUeRoot }
 $Editor = Join-Path $UeRoot "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 $Project = Join-Path $Root "PoRaceUnreal.uproject"
 $Pascal = (($Track -split "_") | ForEach-Object { $_.Substring(0, 1).ToUpper() + $_.Substring(1) }) -join ""
