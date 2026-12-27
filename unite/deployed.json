@@ -26,6 +26,20 @@
       "deployed_at": "2026-12-27T18:41:49Z",
       "source_commit": "eedaf3b65e22704289cff42c998895d52cb88c0e",
       "source_dirty": false
+    },
+    "unitree_r1_a5": {
+      "model_sha256": "1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb",
+      "interface_sha256_16": "bc754c0dd849d42e",
+      "morphology_sha256_16": "e3390c0543a0f42b",
+      "physics_sha256_16": "04910ad7bdb703e5",
+      "files": 40,
+      "brains": [
+        "r1_stand_v5_portable",
+        "r1_walk_v12_portable"
+      ],
+      "deployed_at": "2026-12-27T21:29:31Z",
+      "source_commit": "44606928d5d98237d4c76fbeeace5f7cde5b1d54",
+      "source_dirty": false
     }
   },
   "data": {

@@ -5,15 +5,34 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "RaceNames.h"
+#include "RaceSha256.h"
 
 namespace
 {
+	constexpr int32 kContractMajor = 4;
+
 	TArray<FString> JsonFiles(const FString& RelDir)
 	{
 		TArray<FString> Names;
 		IFileManager::Get().FindFiles(Names, *FPaths::Combine(FPaths::ProjectDir(), RelDir, TEXT("*.json")), true, false);
 		Names.Sort();
 		return Names;
+	}
+
+	FString JsonStr(const FJsonObject& O, const TCHAR* Key)
+	{
+		FString V;
+		return O.TryGetStringField(Key, V) ? V : FString();
+	}
+
+	FString CreatureDisplayName(const FString& Creature)
+	{
+		if (Creature == TEXT("go2")) return TEXT("Go2");
+		if (Creature == TEXT("unitree_r1_a5")) return TEXT("Unitree R1");
+		if (Creature == TEXT("audience_worm3")) return TEXT("Audience Worm3");
+		FString Out = Creature;
+		Out.ReplaceInline(TEXT("_"), TEXT(" "));
+		return Out;
 	}
 
 	/** A creature fingerprint's mass: its own bodies (not the "optional" scene around it). */
@@ -35,6 +54,72 @@ namespace
 		}
 		return Mass;
 	}
+}
+
+ERacePackageRole RaceRegistry::ClassifySkill(const FString& Skill, const FString& Creature)
+{
+	const FString Sk = Skill.TrimStartAndEnd().ToLower();
+	const FString Cid = Creature.TrimStartAndEnd().ToLower();
+	if (Cid.StartsWith(TEXT("audience_")) || Sk == TEXT("crawl_patrol"))
+	{
+		return ERacePackageRole::Spectator;
+	}
+	if (Sk == TEXT("getup") || Sk == TEXT("stand_up") || Sk == TEXT("recover"))
+	{
+		return ERacePackageRole::Getup;
+	}
+	if (Sk == TEXT("walk") || Sk == TEXT("run") || Sk == TEXT("sprint") || Sk == TEXT("walk_slow")
+		|| Sk == TEXT("loco") || Sk == TEXT("jog") || Sk == TEXT("trot"))
+	{
+		return ERacePackageRole::Racer;
+	}
+	return ERacePackageRole::Other;
+}
+
+FLinearColor RaceRegistry::SlotColor(int32 SlotIndex)
+{
+	static const FLinearColor Palette[8] = {
+		FLinearColor(0.00f, 0.45f, 0.70f, 1.f),	// blue
+		FLinearColor(0.90f, 0.62f, 0.00f, 1.f),	// orange
+		FLinearColor(0.00f, 0.62f, 0.45f, 1.f),	// bluish green
+		FLinearColor(0.84f, 0.37f, 0.00f, 1.f),	// vermillion
+		FLinearColor(0.80f, 0.47f, 0.65f, 1.f),	// reddish purple
+		FLinearColor(0.34f, 0.71f, 0.91f, 1.f),	// sky blue
+		FLinearColor(0.94f, 0.89f, 0.26f, 1.f),	// yellow
+		FLinearColor(0.95f, 0.95f, 0.95f, 1.f),	// bright neutral
+	};
+	const int32 Idx = ((SlotIndex % 8) + 8) % 8;
+	return Palette[Idx];
+}
+
+bool RaceRegistry::QuickStartLineup(const TArray<FRaceRacerInfo>& All, int32 NumSlots, TArray<FRaceQuickStartSlot>& OutSlots, FString* Why)
+{
+	OutSlots.Reset();
+	TArray<const FRaceRacerInfo*> Eligible;
+	for (const FRaceRacerInfo& R : All)
+	{
+		if (R.bReady && R.Role == ERacePackageRole::Racer) Eligible.Add(&R);
+	}
+	if (Eligible.Num() == 0)
+	{
+		if (Why) *Why = TEXT("no eligible UNITE locomotion agents deployed");
+		return false;
+	}
+	for (int32 i = 0; i < NumSlots; ++i)
+	{
+		const FRaceRacerInfo& R = *Eligible[i % Eligible.Num()];
+		FRaceQuickStartSlot& S = OutSlots.AddDefaulted_GetRef();
+		S.Slot = i;
+		const FString Base = R.Name.IsEmpty() ? CreatureDisplayName(R.Creature) : R.Name;
+		S.Label = FString::Printf(TEXT("%s #%d"), *Base, i + 1);
+		S.Color = SlotColor(i);
+		S.Brain = R.Brain;
+		S.Creature = R.Creature;
+		S.Skill = R.Skill;
+		S.GetupBrain = R.GetupBrain;
+	}
+	if (Why) Why->Reset();
+	return true;
 }
 
 FString RaceRegistry::LevelOf(const FString& TrackId)
@@ -78,44 +163,176 @@ TArray<FRaceTrackInfo> RaceRegistry::Tracks()
 TArray<FRaceRacerInfo> RaceRegistry::Racers()
 {
 	TArray<FRaceRacerInfo> Out;
-	for (const FString& File : JsonFiles(TEXT("data/characters")))
+	const FString ProjDir = FPaths::ProjectDir();
+	TMap<FString, TSharedPtr<FJsonObject>> LockedHashes;
+	if (const TSharedPtr<FJsonObject> Lock = Race::ReadJson(FPaths::Combine(ProjDir, TEXT("contracts.lock.json"))))
 	{
-		const TSharedPtr<FJsonObject> J = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("data/characters"), File));
-		if (!J) continue;
-		FRaceRacerInfo& R = Out.AddDefaulted_GetRef();
-		R.Card = FPaths::GetBaseFilename(File);
-		if (!J->TryGetStringField(TEXT("racerName"), R.Name)) R.Name = J->GetStringField(TEXT("displayName"));
-		J->TryGetStringField(TEXT("kind"), R.Kind);
-		J->TryGetNumberField(TEXT("height"), R.Height);
-		double Raceable = 0.0;
-		J->TryGetNumberField(TEXT("raceable"), Raceable);
-		R.bReady = Raceable != 0.0;
-		J->TryGetStringField(TEXT("blockedBy"), R.Blocked);
-		const TArray<TSharedPtr<FJsonValue>>* A;
-		if (J->TryGetArrayField(TEXT("racerColor"), A) && A->Num() >= 3)
-			R.Color = FLinearColor((float)(*A)[0]->AsNumber(), (float)(*A)[1]->AsNumber(), (float)(*A)[2]->AsNumber());
-		if (J->TryGetArrayField(TEXT("terrains"), A)) for (const TSharedPtr<FJsonValue>& V : *A) R.Terrains.Add(V->AsString());
-		const TSharedPtr<FJsonObject>* Brains;
-		if (J->TryGetObjectField(TEXT("brains"), Brains)) (*Brains)->TryGetStringField(TEXT("flat"), R.Brain);
-		FString Fp;
-		J->TryGetStringField(TEXT("fingerprint"), Fp);
-		R.Mass = FingerprintMass(Fp);
+		const TArray<TSharedPtr<FJsonValue>>* Creatures = nullptr;
+		if (Lock->TryGetArrayField(TEXT("creatures"), Creatures))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Creatures)
+			{
+				const TSharedPtr<FJsonObject> E = V->AsObject();
+				const TSharedPtr<FJsonObject>* H = nullptr;
+				if (E.IsValid() && E->TryGetObjectField(TEXT("hashes"), H) && H && (*H).IsValid())
+				{
+					LockedHashes.Add(JsonStr(*E, TEXT("id")), *H);
+				}
+			}
+		}
 	}
-	Out.StableSort([](const FRaceRacerInfo& A, const FRaceRacerInfo& B) { return A.bReady != B.bReady ? A.bReady : A.Name < B.Name; });
+
+	const FString BrainsDir = FPaths::Combine(ProjDir, TEXT("unite/brains"));
+	TArray<FString> PkgDirs;
+	IFileManager::Get().FindFiles(PkgDirs, *FPaths::Combine(BrainsDir, TEXT("*")), false, true);
+	PkgDirs.Sort();
+
+	TMap<FString, FString> GetupByCreature;
+	for (const FString& BrainName : PkgDirs)
+	{
+		const FString PkgDir = FPaths::Combine(BrainsDir, BrainName);
+		const FString OnnxPath = FPaths::Combine(PkgDir, TEXT("policy.onnx"));
+		const FString SidecarPath = FPaths::Combine(PkgDir, TEXT("policy.json"));
+		if (!FPaths::FileExists(OnnxPath) && !FPaths::FileExists(SidecarPath)) continue;
+
+		FRaceRacerInfo& R = Out.AddDefaulted_GetRef();
+		R.Brain = BrainName;
+
+		TArray<FString> Problems;
+		for (const TCHAR* Req : { TEXT("policy.onnx"), TEXT("policy.json"), TEXT("policy.training.json"), TEXT("train_log.csv") })
+		{
+			if (!FPaths::FileExists(FPaths::Combine(PkgDir, Req))) Problems.Add(FString::Printf(TEXT("missing %s"), Req));
+		}
+
+		const TSharedPtr<FJsonObject> Sc = Race::ReadJson(SidecarPath);
+		if (!Sc) Problems.Add(TEXT("invalid policy.json"));
+		if (Sc)
+		{
+			R.Creature = JsonStr(*Sc, TEXT("creature")).TrimStartAndEnd();
+			R.Skill = JsonStr(*Sc, TEXT("skill")).TrimStartAndEnd();
+			R.Role = ClassifySkill(R.Skill, R.Creature);
+			R.Card = R.Creature;
+			R.Name = CreatureDisplayName(R.Creature);
+			R.Kind = R.Creature;
+
+			if (Problems.Num() == 0)
+			{
+				int32 Version = -1;
+				Sc->TryGetNumberField(TEXT("contract_version"), Version);
+				if (Version != kContractMajor) Problems.Add(FString::Printf(TEXT("contract_version %d != %d"), Version, kContractMajor));
+				if (JsonStr(*Sc, TEXT("scope")) != TEXT("portable")) Problems.Add(TEXT("scope is not portable"));
+				bool bReady = false, bPortable = false;
+				Sc->TryGetBoolField(TEXT("ready"), bReady);
+				Sc->TryGetBoolField(TEXT("portable"), bPortable);
+				if (!bReady || !bPortable) Problems.Add(TEXT("brain is not ready/portable"));
+				const FString DeclaredSha = JsonStr(*Sc, TEXT("policy_sha256"));
+				if (DeclaredSha.IsEmpty() || DeclaredSha != RaceSha256::HexFile(OnnxPath)) Problems.Add(TEXT("policy_sha256 mismatch"));
+				const TSharedPtr<FJsonObject>* LockH = LockedHashes.Find(R.Creature);
+				if (!LockH || !(*LockH).IsValid())
+				{
+					Problems.Add(FString::Printf(TEXT("creature %s not in contracts.lock.json"), *R.Creature));
+				}
+				else
+				{
+					for (const TCHAR* Key : { TEXT("interface_sha256"), TEXT("morphology_sha256"), TEXT("physics_sha256") })
+					{
+						if (JsonStr(*Sc, Key) != JsonStr(**LockH, Key)) Problems.Add(FString::Printf(TEXT("%s mismatch"), Key));
+					}
+				}
+			}
+
+			// Optional presentation overrides from data/characters/<creature>.json (fallback to contract defaults).
+			const FString ModelXml = FPaths::Combine(ProjDir, TEXT("unite/models"), R.Creature, TEXT("creature.xml"));
+			const FString ModelContract = FPaths::Combine(ProjDir, TEXT("unite/models"), R.Creature, TEXT("contract.json"));
+			const bool bHasModel = FPaths::FileExists(ModelXml) && FPaths::FileExists(ModelContract);
+			if (bHasModel) R.ModelPath = FString::Printf(TEXT("unite/models/%s/creature.xml"), *R.Creature);
+			else if (Problems.Num() == 0) Problems.Add(FString::Printf(TEXT("missing deployed model unite/models/%s/"), *R.Creature));
+
+			R.Terrains.Add(TEXT("flat"));
+			R.Color = SlotColor(Out.Num() - 1);
+			if (const TSharedPtr<FJsonObject> Card = Race::ReadJson(FPaths::Combine(ProjDir, TEXT("data/characters"), R.Creature + TEXT(".json"))))
+			{
+				FString OverrideName;
+				if (Card->TryGetStringField(TEXT("racerName"), OverrideName) && !OverrideName.IsEmpty()) R.Name = OverrideName;
+				Card->TryGetStringField(TEXT("kind"), R.Kind);
+				Card->TryGetNumberField(TEXT("height"), R.Height);
+				const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+				if (Card->TryGetArrayField(TEXT("racerColor"), Arr) && Arr->Num() >= 3)
+					R.Color = FLinearColor((float)(*Arr)[0]->AsNumber(), (float)(*Arr)[1]->AsNumber(), (float)(*Arr)[2]->AsNumber());
+				if (Card->TryGetArrayField(TEXT("terrains"), Arr))
+				{
+					R.Terrains.Reset();
+					for (const TSharedPtr<FJsonValue>& V : *Arr) R.Terrains.Add(V->AsString());
+				}
+				FString Fp;
+				Card->TryGetStringField(TEXT("fingerprint"), Fp);
+				R.Mass = FingerprintMass(Fp);
+			}
+		}
+
+		if (Problems.Num() > 0)
+		{
+			R.bReady = false;
+			R.Blocked = FString::Join(Problems, TEXT("; "));
+		}
+		else if (R.Role == ERacePackageRole::Racer)
+		{
+			R.bReady = true;
+			R.Blocked.Reset();
+		}
+		else if (R.Role == ERacePackageRole::Getup)
+		{
+			R.bReady = false;
+			R.Blocked = TEXT("fall-recovery brain (paired automatically)");
+			if (!GetupByCreature.Contains(R.Creature)) GetupByCreature.Add(R.Creature, R.Brain);
+		}
+		else if (R.Role == ERacePackageRole::Spectator)
+		{
+			R.bReady = false;
+			R.Blocked = TEXT("sideline spectator only");
+		}
+		else
+		{
+			R.bReady = false;
+			R.Blocked = FString::Printf(TEXT("non-racing skill '%s'"), *R.Skill);
+		}
+	}
+
+	for (FRaceRacerInfo& R : Out)
+	{
+		if (R.Role == ERacePackageRole::Racer)
+		{
+			if (const FString* G = GetupByCreature.Find(R.Creature)) R.GetupBrain = *G;
+		}
+	}
+
+	Out.StableSort([](const FRaceRacerInfo& A, const FRaceRacerInfo& B)
+	{
+		if (A.bReady != B.bReady) return A.bReady;
+		if (A.Role != B.Role) return (int32)A.Role < (int32)B.Role;
+		if (A.Creature != B.Creature) return A.Creature < B.Creature;
+		return A.Brain < B.Brain;
+	});
 	return Out;
 }
 
 bool RaceRegistry::CanRace(const FRaceRacerInfo& R, const FRaceTrackInfo& T, FString* Why)
 {
 	auto No = [Why](const FString& S) { if (Why) *Why = S; return false; };
-	if (!R.bReady) return No(TEXT("not ready yet"));
+	if (!R.bReady || R.Role != ERacePackageRole::Racer) return No(R.Blocked.IsEmpty() ? TEXT("not ready yet") : R.Blocked);
 	if (!R.Terrains.Contains(T.Terrain)) return No(R.Terrains.Num() == 1 ? R.Terrains[0] + TEXT(" tracks only") : TEXT("not trained for ") + T.Terrain);
-	if (!T.Racers.Contains(R.Name.ToLower())) return No(TEXT("not in this track's build"));
+	if (T.Racers.Num() > 0 && !T.Racers.Contains(R.Name.ToLower()) && !T.Racers.Contains(R.Creature.ToLower()))
+		return No(TEXT("not in this track's build"));
 	if (Why) Why->Reset();
 	return true;
 }
 
 const FRaceRacerInfo* RaceRegistry::FindRacer(const TArray<FRaceRacerInfo>& All, const FString& Name)
 {
-	return All.FindByPredicate([&](const FRaceRacerInfo& R) { return R.Name.Equals(Name, ESearchCase::IgnoreCase); });
+	return All.FindByPredicate([&](const FRaceRacerInfo& R)
+	{
+		return R.Name.Equals(Name, ESearchCase::IgnoreCase)
+			|| R.Creature.Equals(Name, ESearchCase::IgnoreCase)
+			|| R.Brain.Equals(Name, ESearchCase::IgnoreCase);
+	});
 }

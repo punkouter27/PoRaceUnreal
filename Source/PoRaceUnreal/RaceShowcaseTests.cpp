@@ -2,6 +2,7 @@
 //   UnrealEditor.exe PoRaceUnreal.uproject -ExecCmds="Automation RunTests PoRace.Showcase;Quit" -unattended -nosplash
 //       -nosound -windowed -ResX=1280 -ResY=720 -TestExit="Automation Test Queue Empty"
 #include "Misc/AutomationTest.h"
+#include "RaceRegistry.h"
 #include "RaceSha256.h"
 #include "RaceShowcase.h"
 #include "Unite/audience_worm3.gen.h"
@@ -70,6 +71,41 @@ bool FRaceAudienceWormContractTest::RunTest(const FString& Parameters)
 			"0000000000000000000000000000000000000000000000000000000000000000",
 			UniteContract_go2::kMorphologySha256,
 			UniteContract_go2::kPhysicsSha256));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRaceUniteRosterTest, "PoRace.Roster.QuickStart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FRaceUniteRosterTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("walk is racer"), RaceRegistry::ClassifySkill(TEXT("walk"), TEXT("go2")), ERacePackageRole::Racer);
+	TestEqual(TEXT("walk_slow is racer"), RaceRegistry::ClassifySkill(TEXT("walk_slow"), TEXT("unitree_r1_a5")), ERacePackageRole::Racer);
+	TestEqual(TEXT("getup is getup"), RaceRegistry::ClassifySkill(TEXT("getup"), TEXT("go2")), ERacePackageRole::Getup);
+	TestEqual(TEXT("crawl_patrol is spectator"), RaceRegistry::ClassifySkill(TEXT("crawl_patrol"), TEXT("audience_worm3")), ERacePackageRole::Spectator);
+	TestEqual(TEXT("stand is other"), RaceRegistry::ClassifySkill(TEXT("stand"), TEXT("unitree_r1_a5")), ERacePackageRole::Other);
+
+	TArray<FRaceRacerInfo> Empty;
+	TArray<FRaceQuickStartSlot> Slots;
+	FString Why;
+	TestFalse(TEXT("0 eligible racers refuses Quick Start"), RaceRegistry::QuickStartLineup(Empty, 8, Slots, &Why));
+	TestFalse(TEXT("refusal includes reason"), Why.IsEmpty());
+
+	TArray<FRaceRacerInfo> Two;
+	{
+		FRaceRacerInfo& A = Two.AddDefaulted_GetRef();
+		A.Name = TEXT("Go2"); A.Creature = TEXT("go2"); A.Brain = TEXT("go2_walk_v1"); A.Skill = TEXT("walk");
+		A.Role = ERacePackageRole::Racer; A.bReady = true;
+		FRaceRacerInfo& B = Two.AddDefaulted_GetRef();
+		B.Name = TEXT("Unitree R1"); B.Creature = TEXT("unitree_r1_a5"); B.Brain = TEXT("r1_walk_v12_portable"); B.Skill = TEXT("walk");
+		B.Role = ERacePackageRole::Racer; B.bReady = true;
+	}
+	TestTrue(TEXT("2 racers fill 8 Quick Start slots"), RaceRegistry::QuickStartLineup(Two, 8, Slots, &Why));
+	TestEqual(TEXT("8 slots created"), Slots.Num(), 8);
+	TestEqual(TEXT("slot 0 is go2"), Slots[0].Brain, FString(TEXT("go2_walk_v1")));
+	TestEqual(TEXT("slot 1 is r1"), Slots[1].Brain, FString(TEXT("r1_walk_v12_portable")));
+	TestTrue(TEXT("slot labels differ"), Slots[0].Label != Slots[2].Label);
+	TestTrue(TEXT("slot colors differ"), !Slots[0].Color.Equals(Slots[1].Color));
 	return true;
 }
 

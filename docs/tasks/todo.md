@@ -12,10 +12,10 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 - [x] B.5 Draft & approve 8-player PRD (`docs/PRD.md`), updated spec (`docs/spec.md`), plan (`docs/tasks/plan.md`), and roadmap (`docs/ROADMAP.md`)
 
 ## Slice U1 — Dynamic UNITE Roster Discovery & Multi-Creature Runtime
-- [ ] U1.1 Add `tools/racesim/racelib/roster.py` (scan `unite/brains/`, `agents/registry.json`, `contracts.lock.json`, `unite/models/`; classify `racer` / `getup` / `spectator` / `other`; refuse tampered/non-ready packages)
-- [ ] U1.2 Add distinct-first 8-slot **Quick Start** lineup builder (0 racers -> refuse; 1..7 -> duplicate round-robin with `#1`..`#8` labels & color-blind-safe palette)
-- [ ] U1.3 Update `Source/PoRaceUnreal/RaceRegistry.{h,cpp}` to perform the same dynamic UNITE package discovery
-- [ ] U1.4 Add `tests/test_roster.py` and verify `ruff` + `pytest`
+- [x] U1.1 Add `tools/racesim/racelib/roster.py` (scan `unite/brains/`, `agents/registry.json`, `contracts.lock.json`, `unite/models/`; classify `racer` / `getup` / `spectator` / `other`; refuse tampered/non-ready packages)
+- [x] U1.2 Add distinct-first 8-slot **Quick Start** lineup builder (0 racers -> refuse; 1..7 -> duplicate round-robin with `#1`..`#8` labels & color-blind-safe palette)
+- [x] U1.3 Update `Source/PoRaceUnreal/RaceRegistry.{h,cpp}` to perform the same dynamic UNITE package discovery
+- [x] U1.4 Add `tests/test_roster.py` and verify `ruff` + `pytest`
 
 ## Slice U2 — 8-Player Staggered Grid, Duplicate Slots & Fall-Recovery (`getup`) Hook
 - [ ] U2.1 Update `build_track_model.py` and `racelib/track.py` / `RaceTrack.cpp` for staggered 8-slot grid (`slot0_`..`slot7_`) fitting `planar_sprint` and `flat_oval`
@@ -44,7 +44,7 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 
 ## Slice U6 — UNITE Stand-Up (`getup`) Brains & R1 Model Deployment Integration
 - [ ] U6.1 *(External in `PoPunkouterSoftware/unite`)* Train, evaluate, verify (`verify_policy.py --check --write --require-card`), and publish `go2_getup` and `r1_getup`
-- [ ] U6.2 *(External in `PoPunkouterSoftware/unite`)* Deploy `unite/models/unitree_r1_a5/` and new `getup` brains into `PoRaceUnreal` via Step 6
+- [~] U6.2 `unite/models/unitree_r1_a5/` deployed via `brains.py deploy-model` (40 files) and `unitree_r1_a5_walk_slow_v1` fetched; pending `getup` brains from `PoPunkouterSoftware/unite`
 - [ ] U6.3 Add `Source/PoRaceUnreal/RacerHumanoid.{h,cpp}` (`unitree_r1_a5`, 131→28, R29–R34 proxy/retargeter, zero Chaos)
 - [ ] U6.4 Run forced-flip recovery tests (`>= 9/10`) for `go2` and `unitree_r1_a5`
 

@@ -40,7 +40,7 @@ from racelib import role_obs
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 TRACK = ROOT / "data" / "assets" / "tracks" / "flat_oval.xml"
 CREATURE = "unitree_r1_a5"
-CREATURE_DIR = role_obs.CREATURES / CREATURE
+CREATURE_DIR = role_obs.creature_dir(CREATURE) or (role_obs.CREATURES / CREATURE)
 VERIFY = role_obs.UNITE / "tools" / "verify_policy.py"
 PUSHES = ((0.0, 0.5), (0.5, 0.0), (0.0, -0.5), (-0.5, 0.0))
 SPAWN_XY = (17.5, 0.0)  # middle of the flat_oval start straight, 2 m from either rail

@@ -1,10 +1,19 @@
 #pragma once
 
-// The roster and the track list for the menu, from the same JSON the races read (data/characters/*.json,
-// data/tracks/*.json, data/models/tracks/*_fingerprint.json). A new card or track file shows up here with no
-// code change: a racer as "not ready" until its card says raceable, a track as "not built" until its level exists.
+// Dynamic UNITE v4 roster discovery and track list for the menu.
+// Scans unite/brains/*/policy.json against contracts.lock.json and unite/models/<creature>/
+// so newly deployed UNITE packages appear automatically with zero hardcoded creature edits.
+// Mirrors tools/racesim/racelib/roster.py (PRD BR-2, BR-3, BR-4, BR-7).
 
 #include "CoreMinimal.h"
+
+enum class ERacePackageRole : uint8
+{
+	Racer,
+	Getup,
+	Spectator,
+	Other
+};
 
 struct FRaceTrackInfo
 {
@@ -18,18 +27,33 @@ struct FRaceTrackInfo
 struct FRaceRacerInfo
 {
 	FString Card, Name, Kind, Blocked, Brain;
+	FString Creature, Skill, GetupBrain, ModelPath;
+	ERacePackageRole Role = ERacePackageRole::Racer;
 	FLinearColor Color = FLinearColor::White;
 	double Height = 0.0, Mass = 0.0;	// m, kg
 	bool bReady = false;
 	TArray<FString> Terrains;
 };
 
+struct FRaceQuickStartSlot
+{
+	int32 Slot = 0;
+	FString Label, Brain, Creature, Skill, GetupBrain;
+	FLinearColor Color = FLinearColor::White;
+};
+
 namespace RaceRegistry
 {
 	/** Every track file, sorted by name; bBuilt when its level package exists. */
 	TArray<FRaceTrackInfo> Tracks();
-	/** Every character card, ready ones first, then by name. */
+	/** Every deployed UNITE brain package, eligible racers first, then spectators/other/rejected. */
 	TArray<FRaceRacerInfo> Racers();
+	/** Classify a UNITE skill into Racer, Getup, Spectator, or Other. */
+	ERacePackageRole ClassifySkill(const FString& Skill, const FString& Creature);
+	/** Color-blind-safe 8-slot palette (BR-3). */
+	FLinearColor SlotColor(int32 SlotIndex);
+	/** Fill NumSlots distinct-first across eligible racers, duplicating round-robin as needed (BR-2, BR-3). */
+	bool QuickStartLineup(const TArray<FRaceRacerInfo>& All, int32 NumSlots, TArray<FRaceQuickStartSlot>& OutSlots, FString* Why = nullptr);
 	/** Can this racer be on this track's grid? Why it cannot, in a few words, when not. */
 	bool CanRace(const FRaceRacerInfo& R, const FRaceTrackInfo& T, FString* Why = nullptr);
 	const FRaceRacerInfo* FindRacer(const TArray<FRaceRacerInfo>& All, const FString& Name);

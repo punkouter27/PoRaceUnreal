@@ -11,7 +11,7 @@ Every non-UNITE model, card, asset, and legacy script (`g1`, `grandma`, `matt`, 
 | Creature | Contract | Deployed Model Copy | Verified UNITE v4 Brains | Roster Role Today |
 |---|---|---|---|---|
 | `go2` | v4 (`67 -> 12`, 4 ms × 5 = 50 Hz) | `unite/models/go2/` | `go2_walk_v1` (portable, ready) | **Eligible Racer** (needs `go2_getup` for stand-up) |
-| `unitree_r1_a5` | v4 (`131 -> 28`, 5 ms × 4 = 50 Hz, hardware) | *Pending Step 6 deploy* | `r1_walk_v12_portable`, `r1_stand_v5_portable` (portable, ready) | **Pending model deploy** + `RacerHumanoid` + `r1_getup` |
+| `unitree_r1_a5` | v4 (`131 -> 28`, 5 ms × 4 = 50 Hz, hardware) | `unite/models/unitree_r1_a5/` (40 files, deployed) | `r1_walk_v12_portable`, `unitree_r1_a5_walk_slow_v1`, `r1_stand_v5_portable` (portable, ready) | **Eligible Racer** (Python/Web); C++ `RacerHumanoid` + `r1_getup` pending |
 | `audience_worm3` | v4 (`67 -> 12`, 5 ms × 4 = 50 Hz) | `unite/models/audience_worm3/` | `audience_worm3_crawl_patrol_v1` (portable, ready) | **Sideline Spectator** (excluded from racing slots) |
 
 **Verified checks passing today:**
