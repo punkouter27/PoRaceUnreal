@@ -5,6 +5,7 @@
 #include "RaceSha256.h"
 #include "RaceShowcase.h"
 #include "Unite/audience_worm3.gen.h"
+#include "Unite/go2.gen.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -59,6 +60,16 @@ bool FRaceAudienceWormContractTest::RunTest(const FString& Parameters)
 			"0000000000000000000000000000000000000000000000000000000000000000",
 			UniteContract_audience_worm3::kMorphologySha256,
 			UniteContract_audience_worm3::kPhysicsSha256));
+	TestTrue(TEXT("accepts matching go2 contract hashes"),
+		UniteContract_go2::VerifySidecarHashes(
+			UniteContract_go2::kInterfaceSha256,
+			UniteContract_go2::kMorphologySha256,
+			UniteContract_go2::kPhysicsSha256));
+	TestFalse(TEXT("refuses mismatched go2 interface hash (R14)"),
+		UniteContract_go2::VerifySidecarHashes(
+			"0000000000000000000000000000000000000000000000000000000000000000",
+			UniteContract_go2::kMorphologySha256,
+			UniteContract_go2::kPhysicsSha256));
 	return true;
 }
 

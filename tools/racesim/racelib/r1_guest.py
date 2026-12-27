@@ -6,13 +6,13 @@
 What is this app's, and what is the brain's:
 
 * **This app's:** the track (``data/assets/tracks/flat_oval.xml``: floor + rails), the role-interface builder
-  (``racelib/role_obs.py`` RoleObs / RoleActionMap / for_policy -- the same creature-generic code the Go2 / Matt /
-  Grandma / G1 goldens are checked against in ``tests/test_role_obs.py``), and the MuJoCo loop.
+  (``racelib/role_obs.py`` RoleObs / RoleActionMap / for_policy -- the same creature-generic code checked against
+  ``golden_role_obs.npz`` in ``tests/test_role_obs.py``), and the MuJoCo loop.
 * **The brain's:** the ``.onnx`` + sidecar, read in place (never copied, never re-exported), and the R1 creature +
   contract read from ``PoPunkouterSoftware/unite`` (R26/R27: read, never vendored).
 
-The track file also carries this app's racers (Go2 ``blue_*``, Matt ``matt_*``, stroller ``stroller_*``) with their
-defaults, meshes, contact excludes, actuators, sensors and keyframes, all naming bodies the R1 does not have. Those
+The track file also carries this app's Go2 racer (``blue_*``) with its
+defaults, meshes, contact excludes, actuators, sensors and keyframes, naming bodies the R1 does not have. Those
 are stripped, as is the track's ``<option>``; the floor and rails stay exactly as written. The contract's physics
 option is applied instead and asserted after compile (R15). The R1 spawns mid-way along the start straight
 (x 5..30 m, rails at y = +-2 m), clear of every rail.
@@ -180,7 +180,7 @@ def floor_block(m) -> dict:
 def scene(contract: dict) -> dict:
     m = build_model(contract)
     names = {mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in range(1, m.nbody)}
-    racers = sorted(n for n in names if n and n.split("_")[0] in ("blue", "matt", "stroller"))
+    racers = sorted(n for n in names if n and n.split("_")[0] == "blue")
     if racers:
         raise SystemExit(f"racer bodies survived the strip: {racers[:4]}")
     return {

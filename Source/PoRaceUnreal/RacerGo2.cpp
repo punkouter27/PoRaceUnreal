@@ -24,14 +24,8 @@ bool FGo2Racer::Bind(const mjModel* m, const FString& InPrefix, double InHomeHei
 	bOk &= ResolveRoot(m, TEXT("base"));
 	JointDofs.Reset();
 	for (int32 i = 0; i < Nu; ++i) JointDofs.Add(Vadr[i]);
-	Imu = Race::Find(m, mjOBJ_SITE, m->nsite, Prefix + TEXT("imu"));
-	auto Sensor = [&](const TCHAR* Name) { const int32 S = Race::Find(m, mjOBJ_SENSOR, m->nsensor, Prefix + Name); return S >= 0 ? m->sensor_adr[S] : -1; };
-	AdrLinvel = Sensor(TEXT("local_linvel"));
-	AdrGyro = Sensor(TEXT("gyro"));
-	AdrUp = Sensor(TEXT("upvector"));
-	bOk &= Imu >= 0 && AdrLinvel >= 0 && AdrGyro >= 0 && AdrUp >= 0;
-	UE_CLOG(!bOk, LogRace, Error, TEXT("Go2 \"%s\": the model is missing some of its names (base %d, imu %d, sensors %d %d %d)"),
-		*Prefix, Base, Imu, AdrLinvel, AdrGyro, AdrUp);
+	UE_CLOG(!bOk, LogRace, Error, TEXT("Go2 \"%s\": the model is missing some of its contract names (base %d)"),
+		*Prefix, Base);
 	Spawn[2] = HomeHeight;
 	Resets = 0;
 	Clear();
@@ -40,12 +34,13 @@ bool FGo2Racer::Bind(const mjModel* m, const FString& InPrefix, double InHomeHei
 
 void FGo2Racer::Clear()
 {
-	Mode = ERacerMode::Loco;
 	State = ERacerState::Racing;
 	Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
 	for (float& A : LastAction) A = 0.f;
+	for (float& O : Obs) O = 0.f;
 	Phase = 0;
-	UprightCount = FallenFor = StalledFor = 0;
+	GaitPhase = 0.0;
+	FallenFor = StalledFor = 0;
 	bDecided = false;
 }
 
@@ -58,64 +53,57 @@ bool FGo2Racer::UpdateState(const mjModel* m, mjData* d)
 
 void FGo2Racer::Control(const mjModel* m, mjData* d)
 {
-	bDecided = Phase % Go2::Decimation == 0;
+	bDecided = Phase % UniteContract_go2::kDecimation == 0;
 	if (bDecided) Decide(m, d);
 	++Phase;
 }
 
 void FGo2Racer::Decide(const mjModel* m, mjData* d)
 {
-	const double Up = UpZ(d);
-	UprightCount = Up > UprightZ ? UprightCount + 1 : 0;
-	if (Getup.IsValid())	// without a get-up brain (the parity testbed) the locomotion brain keeps the joints
+	for (int32 k = 0; k < 3; ++k)
 	{
-		if (Mode == ERacerMode::Loco && Up <= 0.0)
-		{
-			Mode = ERacerMode::Getup;
-			for (float& A : LastAction) A = 0.f;
-			Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
-		}
-		else if (Mode == ERacerMode::Getup && UprightCount >= UprightDecisions)
-		{
-			Mode = ERacerMode::Loco;
-			for (float& A : LastAction) A = 0.f;
-		}
+		const float Tgt = (float)Target[k];
+		Cmd[k] = Cmd[k] + FMath::Clamp(Tgt - Cmd[k], -Go2::CmdSlewStep, Go2::CmdSlewStep);
 	}
 
-	// state as mj_step left it (sensordata and site_xmat from the step's start: training read them the same way)
-	float* O = Obs;
-	const bool bLoco = Mode == ERacerMode::Loco;
-	if (bLoco)
+	float RolePos[UniteContract_go2::kNRoles] = {};
+	float RoleVel[UniteContract_go2::kNRoles] = {};
+	for (int32 j = 0; j < Nu; ++j)
 	{
-		for (int32 k = 0; k < 3; ++k)
-		{
-			const float Tgt = (float)Target[k];
-			Cmd[k] = Cmd[k] + FMath::Clamp(Tgt - Cmd[k], -Go2::CmdSlewStep, Go2::CmdSlewStep);
-		}
-		for (int32 k = 0; k < 3; ++k) *O++ = (float)d->sensordata[AdrLinvel + k];
+		RolePos[j] = (float)d->qpos[Qadr[j]];
+		RoleVel[j] = (float)d->qvel[Vadr[j]];
 	}
-	for (int32 k = 0; k < 3; ++k) *O++ = (float)d->sensordata[AdrGyro + k];
-	const mjtNum* R = d->site_xmat + 9 * Imu;	// world down in the imu frame: -(third row)
-	for (int32 k = 0; k < 3; ++k) *O++ = (float)(-R[6 + k]);
-	for (int32 j = 0; j < Nu; ++j) *O++ = (float)(d->qpos[Qadr[j]] - (double)Go2::DefaultPose[j]);
-	for (int32 j = 0; j < Nu; ++j) *O++ = (float)d->qvel[Vadr[j]];
-	for (int32 j = 0; j < Nu; ++j) *O++ = LastAction[j];
-	if (bLoco) for (int32 k = 0; k < 3; ++k) *O++ = Cmd[k];
+	const float Quat[4] = {
+		(float)d->qpos[RootQ + 3],
+		(float)d->qpos[RootQ + 4],
+		(float)d->qpos[RootQ + 5],
+		(float)d->qpos[RootQ + 6]
+	};
+	const float AngVel[3] = {
+		(float)d->qvel[RootV + 3],
+		(float)d->qvel[RootV + 4],
+		(float)d->qvel[RootV + 5]
+	};
+	UniteContract_go2::BuildObs(RolePos, RoleVel, Quat, AngVel, LastAction, Cmd, (float)GaitPhase, Obs);
 
-	const FRaceBrain& Brain = bLoco ? Loco : Getup;
 	float Action[Nu] = {};
-	if (Brain.IsValid() && !Brain.Run(Obs, Action, Nu))
+	if (Loco.IsValid() && !Loco.Run(Obs, Action, Nu))
 	{
-		UE_LOG(LogRace, Error, TEXT("%sbrain %s failed"), *Prefix, *Brain.Label);
+		UE_LOG(LogRace, Error, TEXT("%sbrain %s failed"), *Prefix, *Loco.Label);
 		for (float& A : Action) A = 0.f;
 	}
 	for (int32 j = 0; j < Nu; ++j)
 	{
-		const float A = FMath::Clamp(Action[j], -1.f, 1.f);
-		const float Base0 = bLoco ? Go2::DefaultPose[j] : (float)d->qpos[Qadr[j]];
-		d->ctrl[Act[j]] = (double)(Base0 + Go2::ActionScale * A);	// float32, as training computes it
-		LastAction[j] = A;
+		if (!std::isfinite(Action[j])) Action[j] = 0.f;
+		LastAction[j] = Action[j];
 	}
+	float Targets[UniteContract_go2::kNRoles] = {};
+	UniteContract_go2::MapAction(Action, Targets);
+	for (int32 j = 0; j < Nu; ++j)
+	{
+		d->ctrl[Act[j]] = (double)Targets[j];
+	}
+	GaitPhase = std::fmod(GaitPhase + (double)UniteContract_go2::kControlDt / GaitPeriodS, 1.0);
 }
 
 void FGo2Racer::ResetToSpawn(const mjModel* m, mjData* d)
@@ -131,8 +119,8 @@ void FGo2Racer::ResetToSpawn(const mjModel* m, mjData* d)
 	d->qpos[RootQ + 6] = std::sin(SpawnYaw * 0.5);
 	for (int32 j = 0; j < Nu; ++j)
 	{
-		d->qpos[Qadr[j]] = (double)Go2::DefaultPose[j];
-		d->ctrl[Act[j]] = (double)Go2::DefaultPose[j];
+		d->qpos[Qadr[j]] = (double)UniteContract_go2::kRoleDefaults[j];
+		d->ctrl[Act[j]] = (double)UniteContract_go2::kRoleDefaults[j];
 	}
 	Clear();
 	mj_forward(m, d);

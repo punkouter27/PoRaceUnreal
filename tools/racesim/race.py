@@ -21,10 +21,8 @@ import mujoco
 sys.path.insert(0, str(Path(__file__).parent))
 from go2.sim import brain  # noqa: E402
 from racelib.go2racer import Go2Racer  # noqa: E402
-from racelib.human import HumanRacer  # noqa: E402
 from racelib.model import apply_numbers, apply_option  # noqa: E402
 from racelib.race import Entry, Race  # noqa: E402
-from racelib.stroller import StrollerRacer  # noqa: E402
 from racelib.track import Track  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -79,13 +77,9 @@ def main():
     entries, parked = [], []
     for r in fp["racers"]:
         card = json.loads((ROOT / "data" / "characters" / f"{r['card']}.json").read_text())
-        if card["kind"] == "stroller":
-            racer = StrollerRacer(m, d, r["prefix"], card, brain(r["brain"]))
-        elif card["kind"] == "human":
-            creature = json.loads((ROOT / card["fingerprint"]).read_text())
-            racer = HumanRacer(m, d, r["prefix"], card, creature, brain(r["brain"]))
-        else:
-            racer = Go2Racer(m, d, r["prefix"], brain(r["brain"]), brain(r["getupBrain"]), r["homeHeight"])
+        if card["kind"] != "go2":
+            raise ValueError(f"unsupported non-UNITE racer kind {card['kind']!r} ({r['card']})")
+        racer = Go2Racer(m, d, r["prefix"], brain(r["brain"]), r["homeHeight"])
         if want is not None and r["name"].lower() not in want:
             parked.append(racer)
             continue

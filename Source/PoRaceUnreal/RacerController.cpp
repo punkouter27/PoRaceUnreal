@@ -12,9 +12,9 @@
 #include "RaceHUD.h"
 #include "RaceModel.h"
 #include "RacerGo2.h"
-#include "RacerHuman.h"
-#include "RacerStroller.h"
 #include "RaceNames.h"
+#include "RaceSha256.h"
+#include "Unite/go2.gen.h"
 
 DEFINE_LOG_CATEGORY(LogRace);
 
@@ -45,6 +45,104 @@ namespace
 		FString Out = TEXT("[");
 		for (int32 i = 0; i < N; ++i) Out += FString::Printf(TEXT("%s%.9g"), i ? TEXT(", ") : TEXT(""), X[i]);
 		return Out + TEXT("]");
+	}
+
+	FString JsonStr(const FJsonObject& O, const TCHAR* Key)
+	{
+		FString V;
+		return O.TryGetStringField(Key, V) ? V : FString();
+	}
+
+	bool VerifyUniteGo2Sidecar(const FString& OnnxFullPath, FString& OutError)
+	{
+		// 1. Verify contracts.lock.json matches UniteContract_go2 (R14, R26, R46).
+		const TSharedPtr<FJsonObject> LockJson = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("contracts.lock.json")));
+		const TArray<TSharedPtr<FJsonValue>>* Creatures = nullptr;
+		if (!LockJson || !LockJson->TryGetArrayField(TEXT("creatures"), Creatures))
+		{
+			OutError = TEXT("cannot read contracts.lock.json");
+			return false;
+		}
+		bool bLocked = false;
+		for (const TSharedPtr<FJsonValue>& V : *Creatures)
+		{
+			const TSharedPtr<FJsonObject> E = V->AsObject();
+			if (!E.IsValid() || JsonStr(*E, TEXT("id")) != UTF8_TO_TCHAR(UniteContract_go2::kCreature)) continue;
+			int32 Version = 0;
+			E->TryGetNumberField(TEXT("contract_version"), Version);
+			const TSharedPtr<FJsonObject>* H = nullptr;
+			if (!E->TryGetObjectField(TEXT("hashes"), H) || !H || !(*H).IsValid()) continue;
+			const FString LI = JsonStr(**H, TEXT("interface_sha256"));
+			const FString LM = JsonStr(**H, TEXT("morphology_sha256"));
+			const FString LP = JsonStr(**H, TEXT("physics_sha256"));
+			const FString LMj = JsonStr(*E, TEXT("mujoco"));
+			if (Version == UniteContract_go2::kContractVersion
+				&& LMj == UTF8_TO_TCHAR(UniteContract_go2::kMujocoVersion)
+				&& UniteContract_go2::VerifySidecarHashes(TCHAR_TO_UTF8(*LI), TCHAR_TO_UTF8(*LM), TCHAR_TO_UTF8(*LP)))
+			{
+				bLocked = true;
+			}
+		}
+		if (!bLocked)
+		{
+			OutError = TEXT("contracts.lock.json go2 entry does not match Unite/go2.gen.h");
+			return false;
+		}
+
+		// 2. Verify sidecar policy.json and ONNX hash (R10, R14, R41, R46).
+		if (!FPaths::FileExists(OnnxFullPath))
+		{
+			OutError = FString::Printf(TEXT("missing ONNX at %s"), *OnnxFullPath);
+			return false;
+		}
+		const FString SidecarPath = FPaths::ChangeExtension(OnnxFullPath, TEXT("json"));
+		const TSharedPtr<FJsonObject> Sc = Race::ReadJson(SidecarPath);
+		if (!Sc)
+		{
+			OutError = FString::Printf(TEXT("missing sidecar at %s"), *SidecarPath);
+			return false;
+		}
+		const FString SI = JsonStr(*Sc, TEXT("interface_sha256"));
+		const FString SM = JsonStr(*Sc, TEXT("morphology_sha256"));
+		const FString SP = JsonStr(*Sc, TEXT("physics_sha256"));
+		if (JsonStr(*Sc, TEXT("creature")) != UTF8_TO_TCHAR(UniteContract_go2::kCreature)
+			|| !UniteContract_go2::VerifySidecarHashes(TCHAR_TO_UTF8(*SI), TCHAR_TO_UTF8(*SM), TCHAR_TO_UTF8(*SP)))
+		{
+			OutError = TEXT("sidecar creature or hashes do not match go2 contract");
+			return false;
+		}
+		int32 ContractVer = 0, NObs = -1, NAct = -1;
+		Sc->TryGetNumberField(TEXT("contract_version"), ContractVer);
+		Sc->TryGetNumberField(TEXT("n_obs"), NObs);
+		Sc->TryGetNumberField(TEXT("n_action"), NAct);
+		if (ContractVer != UniteContract_go2::kContractVersion)
+		{
+			OutError = FString::Printf(TEXT("contract_version %d != %d"), ContractVer, UniteContract_go2::kContractVersion);
+			return false;
+		}
+		if (NObs != UniteContract_go2::kNObs || NAct != UniteContract_go2::kNAction)
+		{
+			OutError = FString::Printf(TEXT("shape %d->%d != 67->12"), NObs, NAct);
+			return false;
+		}
+		if (JsonStr(*Sc, TEXT("mujoco")) != UTF8_TO_TCHAR(UniteContract_go2::kMujocoVersion))
+		{
+			OutError = TEXT("sidecar mujoco version mismatch");
+			return false;
+		}
+		bool bPortable = false;
+		Sc->TryGetBoolField(TEXT("portable"), bPortable);
+		if (!bPortable)
+		{
+			OutError = TEXT("go2 brain is not portable (R41)");
+			return false;
+		}
+		if (JsonStr(*Sc, TEXT("policy_sha256")) != RaceSha256::HexFile(OnnxFullPath))
+		{
+			OutError = TEXT("policy_sha256 mismatch against ONNX bytes");
+			return false;
+		}
+		return true;
 	}
 
 	FLinearColor Color(const FJsonObject& O, const TCHAR* Key)
@@ -160,32 +258,29 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		const TSharedPtr<FJsonObject> Card = Race::LoadJson(FString::Printf(TEXT("data/characters/%s.json"), *CardName));
 		if (!Card) { bOk = false; continue; }
 		const FString LocoName = R.GetStringField(TEXT("brain"));
-		FString GetupName;
-		R.TryGetStringField(TEXT("getupBrain"), GetupName);
-		auto BrainFile = [&](const FString& Name) { return LoadBrainFile(FString::Printf(TEXT("data/models/brains/%s.onnx"), *Name)); };
-		TUniquePtr<FRacer> Racer;
-		if (Card->GetStringField(TEXT("kind")) == TEXT("stroller"))
+		auto BrainFile = [&](const FString& Name) -> UNNEModelData*
 		{
-			TUniquePtr<FStrollerRacer> W = MakeUnique<FStrollerRacer>();
-			bOk &= W->Bind(m, Prefix, *Card);
-			bOk &= W->Loco.Load(BrainFile(LocoName));
-			Racer = MoveTemp(W);
-		}
-		else if (Card->GetStringField(TEXT("kind")) == TEXT("human"))
+			const FString Rel = FString::Printf(TEXT("unite/brains/%s/policy.onnx"), *Name);
+			const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Rel));
+			FString PolicyErr;
+			if (!VerifyUniteGo2Sidecar(Full, PolicyErr))
+			{
+				UE_LOG(LogRace, Error, TEXT("UNITE go2 brain %s refused: %s"), *Name, *PolicyErr);
+				return nullptr;
+			}
+			return LoadBrainFile(Rel);
+		};
+		const FString Kind = Card->GetStringField(TEXT("kind"));
+		if (Kind != TEXT("go2"))
 		{
-			TUniquePtr<FHumanRacer> H = MakeUnique<FHumanRacer>();
-			bOk &= H->Bind(m, Prefix, *Card, *Creature);
-			bOk &= H->Loco.Load(BrainFile(LocoName));
-			Racer = MoveTemp(H);
+			UE_LOG(LogRace, Error, TEXT("racer %s: unsupported non-UNITE kind \"%s\""), *CardName, *Kind);
+			bOk = false;
+			continue;
 		}
-		else
-		{
-			TUniquePtr<FGo2Racer> G = MakeUnique<FGo2Racer>();
-			bOk &= G->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
-			bOk &= G->Loco.Load(BrainFile(LocoName));
-			bOk &= G->Getup.Load(BrainFile(GetupName));
-			Racer = MoveTemp(G);
-		}
+		TUniquePtr<FGo2Racer> G = MakeUnique<FGo2Racer>();
+		bOk &= G->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
+		bOk &= G->Loco.Load(BrainFile(LocoName));
+		TUniquePtr<FRacer> Racer = MoveTemp(G);
 		const FString Name = R.GetStringField(TEXT("name"));
 		if (Want.Num() && !Want.Contains(Name.ToLower()))
 		{
@@ -210,8 +305,8 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		if (Card->TryGetArrayField(TEXT("footGeoms"), Feet))
 			for (const TSharedPtr<FJsonValue>& F : *Feet) E.Feet.Add(Prefix + F->AsString());
 		E.Racer = Racer.Get();
-		UE_LOG(LogRace, Log, TEXT("racer %s (%s, %s): brains %s%s%s, cruise %.2f m/s, impratio %g"), *E.Name, *Prefix, *Card->GetStringField(TEXT("kind")),
-			*LocoName, GetupName.IsEmpty() ? TEXT("") : TEXT(" + "), *GetupName, E.Cruise, E.ImpRatio);
+		UE_LOG(LogRace, Log, TEXT("racer %s (%s, %s): brain %s, cruise %.2f m/s, impratio %g"), *E.Name, *Prefix, *Kind,
+			*LocoName, E.Cruise, E.ImpRatio);
 		Racers.Add(MoveTemp(Racer));
 	}
 	mj_setConst(m, d);
@@ -340,7 +435,7 @@ bool URacerController::BindTestbed(mjModel* m, mjData* d)
 		for (const TSharedPtr<FJsonValue>& Row : Ref->GetArrayField(TEXT("ctrl")))
 			for (const TSharedPtr<FJsonValue>& V : Row->AsArray()) ReplayCtrl.Add(V->AsNumber());
 		Q0 = Race::Numbers(Ref->GetArrayField(TEXT("qpos0")));
-		RecordSteps = (int64)(ReplayCtrl.Num() / FMath::Max(1, ReplayAct.Num())) * Go2::Decimation;
+		RecordSteps = (int64)(ReplayCtrl.Num() / FMath::Max(1, ReplayAct.Num())) * UniteContract_go2::kDecimation;
 		UE_LOG(LogRace, Log, TEXT("replay %s: %d actuators, %lld physics steps"), *ReplayFile, ReplayAct.Num(), RecordSteps);
 	}
 	else
@@ -348,7 +443,21 @@ bool URacerController::BindTestbed(mjModel* m, mjData* d)
 		double Seconds = 0.0;
 		if (FParse::Value(Cmdline, TEXT("RaceRecord="), Seconds)) RecordSteps = FMath::RoundToInt64(Seconds / m->opt.timestep);
 		FString Path;
-		UNNEModelData* Data = FParse::Value(Cmdline, TEXT("RaceBrain="), Path) ? LoadBrainFile(Path) : Brain.Get();
+		UNNEModelData* Data = Brain.Get();
+		if (FParse::Value(Cmdline, TEXT("RaceBrain="), Path))
+		{
+			const FString Full = FPaths::IsRelative(Path) ? FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Path)) : Path;
+			FString PolicyErr;
+			if (!VerifyUniteGo2Sidecar(Full, PolicyErr))
+			{
+				UE_LOG(LogRace, Error, TEXT("UNITE go2 testbed brain %s refused: %s"), *Path, *PolicyErr);
+				Data = nullptr;
+			}
+			else
+			{
+				Data = LoadBrainFile(Path);
+			}
+		}
 		if (!Racer->Loco.Load(Data)) { UE_LOG(LogRace, Warning, TEXT("no brain: the Go2 holds its home pose")); }
 		else { UE_LOG(LogRace, Log, TEXT("brain %s: %d inputs"), *Racer->Loco.Label, Racer->Loco.NumIn); }
 	}
@@ -376,10 +485,10 @@ void URacerController::StartPose(const mjModel* m, mjData* d) const
 	for (const TPair<int32, double>& Q : Home) d->qpos[Q.Key] = Q.Value;
 	static const TCHAR* Names[] = { TEXT("FL_hip"), TEXT("FL_thigh"), TEXT("FL_calf"), TEXT("FR_hip"), TEXT("FR_thigh"), TEXT("FR_calf"),
 		TEXT("RL_hip"), TEXT("RL_thigh"), TEXT("RL_calf"), TEXT("RR_hip"), TEXT("RR_thigh"), TEXT("RR_calf") };
-	for (int32 j = 0; j < Go2::Nu; ++j)
+	for (int32 j = 0; j < UniteContract_go2::kNAction; ++j)
 	{
 		const int32 A = Race::Find(m, mjOBJ_ACTUATOR, m->nu, Names[j]);
-		if (A >= 0) d->ctrl[A] = Go2::DefaultPose[j];
+		if (A >= 0) d->ctrl[A] = UniteContract_go2::kRoleDefaults[j];
 	}
 	mj_forward(m, d);
 }
@@ -434,7 +543,7 @@ void URacerController::ComputeAndApply(mjModel* m, mjData* d, uint8 Source)
 	}
 	if (Mode == ERaceControlMode::Replay)
 	{
-		const int64 C = Step / Go2::Decimation;
+		const int64 C = Step / UniteContract_go2::kDecimation;
 		const int32 N = ReplayAct.Num();
 		if (N > 0 && (C + 1) * N <= ReplayCtrl.Num())
 			for (int32 a = 0; a < N; ++a) d->ctrl[ReplayAct[a]] = ReplayCtrl[C * N + a];
@@ -448,8 +557,8 @@ void URacerController::ComputeAndApply(mjModel* m, mjData* d, uint8 Source)
 		R.Control(m, d);
 		if (R.bDecided && RecordSteps > 0 && !bDumped)
 		{
-			RecordedObs.Append(R.Obs, Go2::ObsJoystick);
-			RecordedAct.Append(R.LastAction, Go2::Nu);
+			RecordedObs.Append(R.Obs, UniteContract_go2::kNObs);
+			RecordedAct.Append(R.LastAction, UniteContract_go2::kNAction);
 		}
 	}
 	++StepCount;
@@ -465,9 +574,9 @@ void URacerController::WriteDump(const mjModel* m)
 		Command.X, Command.Y, Command.Z);
 	for (int32 s = 0; s < Steps; ++s) Out += (s ? TEXT(",\n") : TEXT("\n")) + JsonRow(Recorded.GetData() + s * Nq, Nq);
 	Out += TEXT("],\n\"obs\": [");
-	for (int32 k = 0; k < RecordedObs.Num() / Go2::ObsJoystick; ++k) Out += (k ? TEXT(",\n") : TEXT("\n")) + JsonRow(RecordedObs.GetData() + k * Go2::ObsJoystick, Go2::ObsJoystick);
+	for (int32 k = 0; k < RecordedObs.Num() / UniteContract_go2::kNObs; ++k) Out += (k ? TEXT(",\n") : TEXT("\n")) + JsonRow(RecordedObs.GetData() + k * UniteContract_go2::kNObs, UniteContract_go2::kNObs);
 	Out += TEXT("],\n\"action\": [");
-	for (int32 k = 0; k < RecordedAct.Num() / Go2::Nu; ++k) Out += (k ? TEXT(",\n") : TEXT("\n")) + JsonRow(RecordedAct.GetData() + k * Go2::Nu, Go2::Nu);
+	for (int32 k = 0; k < RecordedAct.Num() / UniteContract_go2::kNAction; ++k) Out += (k ? TEXT(",\n") : TEXT("\n")) + JsonRow(RecordedAct.GetData() + k * UniteContract_go2::kNAction, UniteContract_go2::kNAction);
 	Out += TEXT("]}\n");
 	const FString Path = FPaths::IsRelative(DumpFile) ? FPaths::Combine(FPaths::ProjectDir(), DumpFile) : DumpFile;
 	const bool bSaved = FFileHelper::SaveStringToFile(Out, *Path);

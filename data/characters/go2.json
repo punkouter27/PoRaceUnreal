@@ -22,7 +22,7 @@
   1.0
  ],
  "fingerprint": "data/models/go2_fingerprint.json",
- "model": "data/assets/go2/go2_porace.xml",
+ "model": "unite/models/go2/creature.xml",
  "rootBody": "base",
  "homeHeight": 0.27,
  "cruise": 1.5,
@@ -34,12 +34,11 @@
   "steeple"
  ],
  "brains": {
-  "flat": "go2_loco",
-  "banked": "go2_loco_steeple",
-  "steeple": "go2_loco_steeple",
-  "getup": "go2_getup"
+  "flat": "go2_walk_v1",
+  "banked": "go2_walk_v1",
+  "steeple": "go2_walk_v1"
  },
- "_brains_note": "Locomotion brain per track terrain, as the Unity TrackBuilder assigned them (banked and steeple both run the graduated steeple brain s7; go2_loco_bank r7 is the fallback). Files: data/models/brains/<name>.onnx.",
+ "_brains_note": "Go2 uses its verified UNITE v4 portable release brain at unite/brains/go2_walk_v1/policy.onnx.",
  "kind": "go2",
  "holdsHeadingAtRest": false,
  "impratio": 100.0,

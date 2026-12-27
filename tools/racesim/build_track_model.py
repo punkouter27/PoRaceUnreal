@@ -91,7 +91,7 @@ def build(track_id, racer_cards):
     spec = mujoco.MjSpec()
     spec.modelname = f"porace_{track_id}"
     spec.compiler.degree = False
-    spec.meshdir = os.path.relpath(G.ASSET_PATH / "assets", ASSETS).replace("\\", "/")
+    spec.meshdir = os.path.relpath(G.ASSET_PATH, ASSETS).replace("\\", "/")
     o = spec.option
     for k in OPT_SCALARS:
         setattr(o, k, getattr(scene.opt, k))

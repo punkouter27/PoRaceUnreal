@@ -21,14 +21,14 @@ inline constexpr int kNObs = 67;
 inline constexpr int kNAction = 12;
 inline constexpr int kNRoles = 12;
 inline constexpr int kMorphologyDescSize = 8;
-inline constexpr std::array<float, kMorphologyDescSize> kMorphologyDesc = {0.30413f, 0.445f, 0.213f, 0.142f, 0.155f, 1.0f, 0.24f, 0.0f};
+inline constexpr std::array<float, kMorphologyDescSize> kMorphologyDesc = {0.30413f, 0.27f, 0.1324f, 0.142f, 0.155f, 1.0f, 0.24f, 0.0f};
 inline constexpr float kActionClipLo = -5.0f;
 inline constexpr float kActionClipHi = 5.0f;
 
-inline constexpr const char* kInterfaceSha256 = "e00de34a5b74db26bfd7a796ea37036c4fe36016c43b15d8beb3c00337266e77";
-inline constexpr const char* kMorphologySha256 = "a3267a9eef01f86f88e6077461fc964c551fc88ade7290b03eb3f97b1f5f4ba6";
+inline constexpr const char* kInterfaceSha256 = "c2983d90877a34a165624fdd444a2a8e46d923f6c36677e26de138be0e0605fe";
+inline constexpr const char* kMorphologySha256 = "ccea7b99b84592697804986c470d96dc0759007812ffd699d642cd3cb0b65c3c";
 inline constexpr const char* kPhysicsSha256 = "9736a404c19337c790372378c354385f7507e892cda6ad5032c12c8bbcbc9ed4";
-inline constexpr const char* kInterfaceSha256_16 = "e00de34a5b74db26";
+inline constexpr const char* kInterfaceSha256_16 = "c2983d90877a34a1";
 
 inline constexpr int kSlotJointPosRel = 0;
 inline constexpr int kSlotJointVel = 12;
@@ -43,7 +43,7 @@ inline constexpr int kSlotRoleMask = 47;
 inline constexpr int kSlotMorphologyDesc = 59;
 
 inline constexpr uint8_t kRoleMask[kNRoles] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
-inline constexpr float kRoleDefaults[kNRoles] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+inline constexpr float kRoleDefaults[kNRoles] = { 0.0f, 0.9f, -1.8f, 0.0f, 0.9f, -1.8f, 0.0f, 0.9f, -1.8f, 0.0f, 0.9f, -1.8f };
 inline constexpr float kRoleActionScale[kNRoles] = { 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f, 0.17142857f };
 inline constexpr float kRoleKp[kNRoles] = { 35.0f, 35.0f, 35.0f, 35.0f, 35.0f, 35.0f, 35.0f, 35.0f, 35.0f, 35.0f, 35.0f, 35.0f };
 inline constexpr float kRoleKd[kNRoles] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f };

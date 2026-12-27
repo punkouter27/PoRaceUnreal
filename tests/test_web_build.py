@@ -45,6 +45,7 @@ def test_viewer_ships_brains_and_recordings(tmp_path):
     web_build.build(dist)
     replays = json.loads((dist / "data" / "replays.json").read_text(encoding="utf-8"))
     assert {r["brain"] for r in replays} >= {
+        "go2_walk_v1",
         "r1_stand_v5_portable",
         "r1_walk_v12_portable",
         "audience_worm3_crawl_patrol_v1",

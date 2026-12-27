@@ -23,8 +23,8 @@ pytestmark = pytest.mark.skipif(
     not role_obs.available(), reason="PoPunkouterSoftware/unite is not present in this checkout"
 )
 
-# The app's v4 contract roster.
-CREATURES = ("unitree_r1_a5", "grandma", "matt", "go2", "stroller")
+# The app's UNITE v4 contract roster (only creatures with verified UNITE brains).
+CREATURES = ("unitree_r1_a5", "go2", "audience_worm3")
 
 
 @pytest.fixture(scope="module")
@@ -34,8 +34,9 @@ def joint_names():
 
 @pytest.mark.parametrize("cid", CREATURES)
 def test_reproduces_the_golden(cid, joint_names):
-    gold = role_obs.CREATURES / cid / "golden_role_obs.npz"
-    if not gold.is_file():
+    cdir = role_obs.creature_dir(cid)
+    gold = (cdir / "golden_role_obs.npz") if cdir is not None else None
+    if gold is None or not gold.is_file():
         pytest.skip(f"no golden_role_obs.npz for {cid}")
     contract = role_obs.contract_for(cid)
     iface = role_obs.RoleInterface(contract, joint_names[cid])

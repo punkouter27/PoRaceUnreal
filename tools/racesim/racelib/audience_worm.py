@@ -111,7 +111,7 @@ def sideline_spawn(track_id: str, slot: int = 0) -> tuple[float, float, float, f
 
 
 def guest_track(track_id: str, tmp: pathlib.Path) -> pathlib.Path:
-    """Strip legacy racers and track <option> from data/assets/tracks/<track>.xml; keep floor + rails."""
+    """Strip racers and track <option> from data/assets/tracks/<track>.xml; keep floor + rails."""
     track_xml = ROOT / "data" / "assets" / "tracks" / f"{track_id}.xml"
     if not track_xml.is_file():
         raise SystemExit(f"missing track XML: {track_xml}")
@@ -227,7 +227,7 @@ def scene(track_id: str, contract: dict | None = None, slot: int = 0) -> dict:
     c = contract if contract is not None else load_contract()
     m = build_model(track_id, c, slot=slot)
     names = {mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, b) for b in range(1, m.nbody)}
-    racers = sorted(n for n in names if n and n.split("_")[0] in ("blue", "matt", "stroller"))
+    racers = sorted(n for n in names if n and n.split("_")[0] == "blue")
     if racers:
         raise SystemExit(f"racer bodies survived the strip: {racers[:4]}")
     track = Track.load(track_id)

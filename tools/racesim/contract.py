@@ -204,7 +204,7 @@ def go2_fingerprint():
     return {
         "creature": "go2",
         "mujoco": MUJOCO_VERSION,
-        "source": "data/assets/go2/scene_porace.xml",
+        "source": "unite/models/go2/scene.xml",
         "option": option(m),
         "decimation": G.DECIMATION,
         "action_scale": G.ACTION_SCALE,
@@ -217,7 +217,6 @@ def go2_fingerprint():
         "actuators": G.ACTUATOR_NAMES,
         "default_pose": G.DEFAULT_POSE,
         "obs_joystick": G.OBS_JOYSTICK,
-        "obs_getup": G.OBS_GETUP,
         "qpos_names": qpos_names(m),
         "qpos_home": [float(x) for x in m.key_qpos[0]],
         "model": model_numbers(m),
@@ -239,8 +238,7 @@ namespace RaceContract
 		inline constexpr double SimDt = {f(G.SIM_DT)};		// s per physics step (250 Hz)
 		inline constexpr int Decimation = {G.DECIMATION};		// physics steps per brain decision (50 Hz)
 		inline constexpr int Nu = {G.NU};				// motors: FL, FR, RL, RR x hip, thigh, calf
-		inline constexpr int ObsJoystick = {G.OBS_JOYSTICK};		// local_linvel 3, gyro 3, gravity 3, q - default 12, qvel 12, last action 12, command 3
-		inline constexpr int ObsGetup = {G.OBS_GETUP};			// gyro 3, gravity 3, q - default 12, qvel 12, last action 12
+		inline constexpr int ObsJoystick = {G.OBS_JOYSTICK};		// UNITE v4 quadruped role obs (4 * 12 + 19)
 		inline constexpr float ActionScale = {f(G.ACTION_SCALE)}f;	// rad per unit action
 		inline constexpr float CmdSlewStep = {f(G.CMD_SLEW_STEP)}f;	// command change per decision ({f(G.CMD_SLEW)} per second)
 		inline constexpr float DefaultPose[Nu] = {{ {pose} }};
@@ -249,63 +247,8 @@ namespace RaceContract
 """
 
 
-def human_fingerprint(creature):
-    """A human racer (G1 joint layout, tools/blender/matt_mjcf.py): Matt, later Grandma. Joints are the actuators' names
-    (matt_mjcf names each actuator after its joint); the start pose is the "knees_bent" keyframe."""
-    path = ROOT / "data" / "assets" / creature / f"{creature}_porace.xml"
-    m = mujoco.MjModel.from_xml_path(str(path))
-    T = mujoco.mjtObj
-    key = mujoco.mj_name2id(m, T.mjOBJ_KEY, "knees_bent")
-    joints = [mujoco.mj_id2name(m, T.mjOBJ_ACTUATOR, a) for a in range(m.nu)]
-    qadr = [int(m.jnt_qposadr[mujoco.mj_name2id(m, T.mjOBJ_JOINT, j)]) for j in joints]
-    assert m.nu == 29 and abs(m.opt.timestep - G.SIM_DT) < 1e-12
-    return {
-        "creature": creature,
-        "mujoco": MUJOCO_VERSION,
-        "source": path.relative_to(ROOT).as_posix(),
-        "option": option(m),
-        "root_body": "pelvis",
-        "joints": joints,
-        "actuators": joints,
-        "default_pose": [float(m.key_qpos[key][a]) for a in qadr],
-        "home_height": float(m.key_qpos[key][2]),
-        "pelvis_rest_z": float(
-            m.body_pos[mujoco.mj_name2id(m, T.mjOBJ_BODY, "pelvis")][2]
-        ),  # the rig's Hips head: the skin's anchor
-        "mass": float(m.body_subtreemass[mujoco.mj_name2id(m, T.mjOBJ_BODY, "pelvis")]),
-        "qpos_names": qpos_names(m),
-        "qpos_home": [float(x) for x in m.key_qpos[key]],
-        "model": model_numbers(m, "pelvis"),
-    }
-
-
-def stroller_fingerprint():
-    """The wheeled stroller (stroller/make_model.py of the retired PoRaceUnreal task trainer, removed 2026-12-02): a free chassis, a steering fork and three wheel hinges.
-    Options are the stroller scene's (scene_stroller.xml, the race's); the body file is what a track model attaches."""
-    scene = ROOT / "data" / "assets" / "stroller" / "scene_stroller.xml"
-    m = mujoco.MjModel.from_xml_path(str(scene))
-    T = mujoco.mjtObj
-    root = mujoco.mj_name2id(m, T.mjOBJ_BODY, "chassis")
-    return {
-        "creature": "stroller",
-        "mujoco": MUJOCO_VERSION,
-        "source": "data/assets/stroller/stroller_porace.xml",
-        "option": option(m),
-        "root_body": "chassis",
-        "joints": ["steer", "wheel_front", "wheel_rear_l", "wheel_rear_r"],
-        "actuators": [mujoco.mj_id2name(m, T.mjOBJ_ACTUATOR, a) for a in range(m.nu)],
-        "home_height": float(m.key_qpos[0][2]),
-        "mass": float(m.body_subtreemass[root]),
-        "qpos_names": qpos_names(m),
-        "qpos_home": [float(x) for x in m.key_qpos[0]],
-        "model": model_numbers(m, "chassis"),
-    }
-
-
 TARGETS = {
     ROOT / "data" / "models" / "go2_fingerprint.json": lambda: json.dumps(go2_fingerprint(), indent=1) + "\n",
-    ROOT / "data" / "models" / "matt_fingerprint.json": lambda: json.dumps(human_fingerprint("matt"), indent=1) + "\n",
-    ROOT / "data" / "models" / "stroller_fingerprint.json": lambda: json.dumps(stroller_fingerprint(), indent=1) + "\n",
     ROOT / "Source" / "PoRaceUnreal" / "RaceContract.gen.h": header,
 }
 

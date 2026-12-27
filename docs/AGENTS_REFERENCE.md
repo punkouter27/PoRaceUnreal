@@ -16,11 +16,12 @@ For UNITE model and brain rules, see `../PoPunkouterSoftware/unite/RULES.md` and
 |---|---|
 | `Source/PoRaceUnreal/` | Game module (C++): race director, racers, HUD (`RaceHUD*.cpp`), theme tokens (`UiTheme.h`) |
 | `Plugins/UnrealRoboticsLab/` | URLab (MuJoCo in Unreal): NOT tracked (git-ignored, owner decision `ca8af3d`); `scripts/setup_urlab.ps1` clones upstream at a pinned commit, applies `Plugins/urlab_porace.patch` (13 commits; MuJoCo 4.1.0, `mjVERSION_HEADER` 4001000) and builds its third-party libs |
-| `data/` | Runtime data the game, tests, web and tools read: `tracks/`, `characters/` (cards), `models/` (`brains/*.onnx`, `*_fingerprint.json`, `tracks/*_fingerprint.json`, `unity_flat/`), `assets/` (creature and track MJCF, meshes), `reward_config.json` (task trainer retired 2026-12-02) |
-| `tools/racesim/` | Python reference race the C++ mirrors (`race.py`, `racelib/`, `go2/`), `contract.py` (writes `RaceContract.gen.h` + fingerprints), `build_track_model.py`, `selftest.py`, `parity_check.py`, brain checks (`version_check.py`, `human_check.py`, `stroller_ladder.py`) |
+| `data/` | Runtime data the game, tests, web and tools read: `tracks/`, `characters/` (UNITE `go2.json` card), `models/` (`go2_fingerprint.json`, `tracks/*_fingerprint.json`), `assets/tracks/` (track MJCF), `reward_config.json` (task trainer retired 2026-12-02) |
+| `unite/` | Deployed UNITE v4 models (`models/go2/`, `models/audience_worm3/`) and verified portable release brains (`brains/{go2_walk_v1,r1_stand_v5_portable,r1_walk_v12_portable,audience_worm3_crawl_patrol_v1}/`) |
+| `tools/racesim/` | Python reference race the C++ mirrors (`race.py`, `racelib/`, `go2/`), `contract.py` (writes `RaceContract.gen.h` + `go2_fingerprint.json`), `build_track_model.py`, `selftest.py`, `parity_check.py` |
 | `tests/` | pytest suite (`pytest` from the repo root) |
 | `Scripts/` | Unreal editor Python (`build_track.py`, ...), `regress.ps1`, `verify_all.ps1`, `setup_urlab.ps1` |
-| `tools/` | `racesim/`, Blender / Android helpers, `salvage_check.py` |
+| `tools/` | `racesim/`, Blender / Android helpers |
 | `web/` | Static showcase site, `/viewer` (brains run in the browser with `onnxruntime-web` on recorded races, Tab overlay, 30 s demo mode in `idle.js`) and `/diag`, built by `web/build.py`, deployed to `swa-poraceunreal` |
 | `docs/` | Spec, PRD, plan / todo (`docs/tasks/`), slice reports, proposals |
 | `Content/Project/` | Unreal assets (`/Game/Project/...`): `Agents/Racers`, `Environments/{Levels,Tracks,MuJoCoImports}`, `RL_Policies/Brains`, `DataAssets` (`DA_RaceRewardConfig`, `DA_RaceShowcaseConfig`). No `Core`/`UI` assets: the HUD and overlay are C++ Slate. `Content/Art/` holds raw source files (fbx/png/blend), not assets |
@@ -29,7 +30,7 @@ For UNITE model and brain rules, see `../PoPunkouterSoftware/unite/RULES.md` and
 
 - Keep the Python reference race, Unreal runtime, and browser runtime aligned. `tools/racesim/contract.py` is the source for generated contract files; regenerate and run `--check` instead of editing `RaceContract.gen.h` by hand.
 - Preserve frozen physics, observation, action, joint-order, and checkpoint contracts. Changes require the parity and race gates in `docs/tasks/plan.md`.
-- **Cross-app agent interface (UNITE):** `tools/racesim/racelib/role_obs.py` builds the portable UNITE v4 (`CONTRACT_MAJOR = 4`, MuJoCo 4.1.0; R46) observation and action map for `unitree_r1_a5`, `grandma`, `matt`, `go2`, and `stroller`, reproducing `golden_role_obs.npz` to `1e-5` (`tests/test_role_obs.py`). It does **not** replace the legacy racing layout in `racelib/human.py` / `go2racer.py`; migration to v4 app brains must be gated rather than assumed compatible.
+- **Cross-app agent interface (UNITE):** `tools/racesim/racelib/role_obs.py` builds the portable UNITE v4 (`CONTRACT_MAJOR = 4`, MuJoCo 4.1.0; R46) observation and action map for `unitree_r1_a5`, `go2`, and `audience_worm3`, reproducing `golden_role_obs.npz` to `1e-5` (`tests/test_role_obs.py`). Only UNITE v4 trained models and verified portable release brains are present in this repository.
 - Chaos must not simulate racers, track elements, or props (verified by `ARaceDirector::CheckChaos`).
 - Reward penalty weights and curriculum thresholds live in `data/reward_config.json` and are mirrored in Unreal DataAssets (`tests/test_unreal_reward_mirror.py`). Shipped brains predate this file.
 - Seeds: `-Seed=<n>` CLI parameter / `?Seed=<n>` URL option seeds `FRaceRules::Seed`.
@@ -56,7 +57,7 @@ For UNITE model and brain rules, see `../PoPunkouterSoftware/unite/RULES.md` and
 | Web `/diag` footer sticky above 600 px; static after content on phones | fixed stamp covered content on phones | `fda29fc` 2026-11-22 | revert `fda29fc` stamp change |
 | `/diag` switched-off services show neutral **Off**, not counted | not a fault | `fda29fc` 2026-11-22 | — |
 | Gaze is render-only | racers' MJCF has no neck joint; frozen contracts | `fda29fc` 2026-11-22 | owner decision |
-| Legacy race brains (`data/models/brains/*.onnx`) and preserved v3 UNITE packages are not current v4 releases | MuJoCo 4.1.0 / UNITE v4 migration (R46); no retraining here | 2026-12-19 | replace with v4 app brains from `PoPunkouterSoftware` |
+| Only UNITE v4 trained models remain in PoRaceUnreal | Non-UNITE models (`g1`, `grandma`, `matt`, `stroller`, legacy `data/assets/go2/`, `data/models/unity_flat/`) removed; `go2`, `unitree_r1_a5`, and `audience_worm3` verified | 2026-12-27 | — |
 | Shipped brains predate torque² / vel² / action-rate / foot-slip penalties | not retrained (owner decision) | — | retrain through gates |
 | `Content/Art/` holds raw source files; no `Core`/`UI` assets (HUD is C++ Slate) | raw files, not cooked assets | `ffa6927` 2026-11-22 | — |
 | Unreal built and tested locally; CI covers Python + showcase site | no UE on GitHub runners | — | — |

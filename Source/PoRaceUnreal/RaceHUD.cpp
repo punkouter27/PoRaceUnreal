@@ -342,20 +342,12 @@ void ARaceHUD::MenuChecks()
 	const int32 Ready = Roster.FilterByPredicate([](const FRaceRacerInfo& R) { return R.bReady; }).Num();
 	if (Tracks.Num() >= 4 && Built >= 2) Pass(FString::Printf(TEXT("menu tracks: %d listed, %d built"), Tracks.Num(), Built));
 	else Fail(FString::Printf(TEXT("menu tracks: %d listed, %d built (want 4 and 2)"), Tracks.Num(), Built));
-	if (Roster.Num() >= 4 && Ready >= 2) Pass(FString::Printf(TEXT("menu racers: %d listed, %d ready"), Roster.Num(), Ready));
-	else Fail(FString::Printf(TEXT("menu racers: %d listed, %d ready (want 4 and 2)"), Roster.Num(), Ready));
-	for (const TCHAR* N : { TEXT("Grandma"), TEXT("G1") })
-	{
-		const FRaceRacerInfo* R = RaceRegistry::FindRacer(Roster, N);
-		if (R && !R->bReady && !R->Blocked.IsEmpty()) Pass(FString::Printf(TEXT("%s listed as not ready: %s"), N, *R->Blocked));
-		else Fail(FString::Printf(TEXT("%s should be listed as not ready, with a reason"), N));
-	}
-	// eligibility: a human cannot be picked on a track that is not flat
-	const FRaceRacerInfo* Matt = RaceRegistry::FindRacer(Roster, TEXT("Matt"));
-	const FRaceTrackInfo* Bank = Tracks.FindByPredicate([](const FRaceTrackInfo& T) { return T.Terrain != TEXT("flat"); });
+	if (Roster.Num() >= 1 && Ready >= 1) Pass(FString::Printf(TEXT("menu racers: %d listed, %d ready"), Roster.Num(), Ready));
+	else Fail(FString::Printf(TEXT("menu racers: %d listed, %d ready (want at least 1)"), Roster.Num(), Ready));
+	const FRaceRacerInfo* Blue = RaceRegistry::FindRacer(Roster, TEXT("Blue"));
+	if (Blue && Blue->bReady) Pass(TEXT("Blue (UNITE go2) listed and ready"));
+	else Fail(TEXT("Blue (UNITE go2) must be listed and ready"));
 	FString Why;
-	if (Matt && Bank && !RaceRegistry::CanRace(*Matt, *Bank, &Why)) Pass(FString::Printf(TEXT("Matt refused on %s: %s"), *Bank->Name, *Why));
-	else Fail(TEXT("Matt must be refused on a track that is not flat"));
 	// START: refused with nobody picked, allowed with Blue on a built track
 	const TSet<FString> Keep = Picked;
 	const int32 KeepTrack = SelTrack;

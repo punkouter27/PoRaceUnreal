@@ -1,14 +1,12 @@
 """The role-ordered interface for this app: n_obs observations in, n_action role actions out (from the contract).
 
-RULES.md R6-R8/R13/R14 in ``PoPunkouterSoftware/unite/RULES.md``. Race supports Go2, Matt, Grandma, Stroller, and
-Unitree R1; each body has a contract under ``PoPunkouterSoftware/unite/creatures``. This
+RULES.md R6-R8/R13/R14 in ``PoPunkouterSoftware/unite/RULES.md``. Race supports UNITE v4 Go2, Unitree R1, and
+Audience Worm3; each body has a contract under ``unite/models`` or ``PoPunkouterSoftware/unite/creatures``. This
 module is the portable view of any of them, so a brain trained against the shared interface can be driven in a
 race without re-deriving the layout.
 
-It does **not** replace the racer's own observation. ``racelib/human.py`` builds the racing layout (linvel,
-gyro, gravity, command, q-default, qdot, last action, gait clock) and ``Source/PoRaceUnreal/RacerHuman.cpp``
-mirrors that class line for line; the two must keep agreeing with each other, not with this file. This file
-answers the other question: can this body be driven by a brain trained anywhere in the family?
+It drives the UNITE role-ordered interface directly (used by ``go2/sim.py``, ``racelib/go2racer.py``,
+``racelib/r1_guest.py``, and ``racelib/audience_worm.py``).
 
 Every implementation must reproduce the creature's ``golden_role_obs.npz`` to 1e-5 — written by
 ``PoPunkouterSoftware/unite/tools/role_obs.py``, which is the authority. ``tests/test_role_obs.py`` is the proof, per creature.

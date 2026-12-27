@@ -10,9 +10,9 @@ from pathlib import Path
 ROOT_PATH = Path(__file__).resolve().parent.parent  # tools/racesim
 APP_ROOT = ROOT_PATH.parent.parent  # the repo root
 DATA_PATH = APP_ROOT / "data"  # runtime data: models, brains, tracks, cards
-ASSET_PATH = DATA_PATH / "assets" / "go2"
-SCENE_XML = ASSET_PATH / "scene_porace.xml"
-ROBOT_XML = ASSET_PATH / "go2_porace.xml"
+ASSET_PATH = APP_ROOT / "unite" / "models" / "go2"
+SCENE_XML = ASSET_PATH / "scene.xml"
+ROBOT_XML = ASSET_PATH / "creature.xml"
 
 LEGS = ["FL", "FR", "RL", "RR"]
 JOINT_NAMES = [f"{leg}_{j}_joint" for leg in LEGS for j in ("hip", "thigh", "calf")]
@@ -32,28 +32,23 @@ LOCAL_LINVEL_SENSOR = "local_linvel"
 ACCELEROMETER_SENSOR = "accelerometer"
 GYRO_SENSOR = "gyro"
 
-NUM_CUBES = 4
-CUBE_BODIES = [f"cube{i}" for i in range(NUM_CUBES)]
-CUBE_PARK_QPOS = [[20.0 + 2 * i, 20.0, 0.05, 1.0, 0.0, 0.0, 0.0] for i in range(NUM_CUBES)]
-
-# Contract values. check_model.py asserts the XML matches these.
+# Contract values (UNITE v4 go2 contract).
 SIM_DT = 0.004
 CTRL_DT = 0.02
 DECIMATION = 5
 KP = 35.0
 KD = 0.5
 FORCERANGE = 24.0
-ACTION_SCALE = 0.5
+ACTION_SCALE = 0.17142857142857143
 NQ_ROBOT = 19
 NV_ROBOT = 18
 NU = 12
-NQ = NQ_ROBOT + 7 * NUM_CUBES
-NV = NV_ROBOT + 6 * NUM_CUBES
+NQ = NQ_ROBOT
+NV = NV_ROBOT
 DEFAULT_POSE = [0.0, 0.9, -1.8] * 4
 TOTAL_ROBOT_MASS = 6.921 + 4 * (0.678 + 1.152 + 0.241352)
 
-OBS_JOYSTICK = 48  # local_linvel 3, gyro 3, gravity 3, qpos-default 12, qvel 12, last_act 12, command 3
-OBS_GETUP = 42  # gyro 3, gravity 3, qpos-default 12, qvel 12, last_act 12
+OBS_JOYSTICK = 67  # UNITE v4 quadruped role obs (4 * 12 + 19)
 
 # Command slew limit applied by every controller (eval, reference recorder, Unity Go2Controller): the commanded
 # (vx, vy, yaw rate) moves toward the requested value by at most this much per second. Without it the policy

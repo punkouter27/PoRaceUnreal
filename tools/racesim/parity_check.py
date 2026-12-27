@@ -45,7 +45,7 @@ UE = (
 )
 LEVEL = "/Game/Project/Environments/Levels/L_Testbed"
 CASES = {"hold": ("Replay", 2.0), "replay": ("Replay", 5.0), "policy": ("Policy", 5.0)}
-POLICY_BRAIN, POLICY_COMMAND = "go2_loco", [0.5, 0.0, 0.0]
+POLICY_BRAIN, POLICY_COMMAND = "go2_walk_v1", [0.5, 0.0, 0.0]
 
 
 # --- replay files ----------------------------------------------------------------------------------------------------
@@ -123,18 +123,20 @@ def py_replay(m, slots, replay):
 def py_policy(m, slots, command, seconds):
     sim = Go2Sim(model=m, home=dict(zip(slots, FP["qpos_home"], strict=False)))
     policy = brain(POLICY_BRAIN)
+    iface = sim._iface(policy)
     out = []
     for _ in range(int(round(seconds / C.CTRL_DT))):
         # sim.step_joystick, opened up to record qpos before each physics step as Unreal does
         target = np.asarray(command, np.float32)
         sim.command = sim.command + np.clip(target - sim.command, -C.CMD_SLEW_STEP, C.CMD_SLEW_STEP)
-        obs = sim.obs_joystick()
-        action = np.clip(policy(obs), -1, 1).astype(np.float32)
-        sim.d.ctrl[sim.act] = (DEFAULT + C.ACTION_SCALE * action).astype(np.float32)
+        obs = sim.obs_joystick(iface)
+        action = np.asarray(policy(obs), np.float32).reshape(-1)
+        sim.d.ctrl[sim.act] = iface.targets(action)
         for _ in range(C.DECIMATION):
             out.append(sim.d.qpos[slots].copy())
             mujoco.mj_step(sim.m, sim.d)
         sim.last_action = action
+        sim.decisions += 1
     out.append(sim.d.qpos[slots].copy())
     return np.array(out), sim
 
@@ -192,7 +194,7 @@ def compare(name):
     if mode == "Policy":
         policy = brain(POLICY_BRAIN)
         obs, act = np.array(dump["obs"], np.float32), np.array(dump["action"], np.float32)
-        err = max(float(np.abs(np.clip(policy(o), -1, 1) - a).max()) for o, a in zip(obs, act, strict=False))
+        err = max(float(np.abs(policy(o) - a).max()) for o, a in zip(obs, act, strict=False))
         row(
             f"{name}: Unreal's brain vs onnxruntime",
             err < 1e-4 and len(obs) > 0,
@@ -317,7 +319,7 @@ def launch(name):
         args.append(f"-RaceReplay=Saved/PoRace/replays/go2_{name}.json")
     else:
         args += [
-            f"-RaceBrain=data/models/brains/{POLICY_BRAIN}.onnx",
+            f"-RaceBrain=unite/brains/{POLICY_BRAIN}/policy.onnx",
             f"-RaceCommand={','.join(str(x) for x in POLICY_COMMAND)}",
             f"-RaceRecord={seconds}",
         ]
