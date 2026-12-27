@@ -15,14 +15,16 @@ class PORACEUNREAL_API URaceGameInstance : public UGameInstance
 
 public:
 	FString Track;					// track id; empty = the first built one
-	TArray<FString> Racers;			// racer names (lower case) picked on the menu; empty = every eligible one
+	TArray<FString> Racers;			// legacy racer names (lower case) picked on the menu; empty = every eligible one
+	TArray<FString> SlotBrains;		// ordered 8-slot UNITE brain package IDs (duplicates allowed)
 	int32 Laps = 0;					// 0 = the track's default
 	bool bHandicap = false;			// head starts (?Handicap=1)
+	bool bAttract = false;			// idle attract mode (?Attract=1)
 	int32 Loops = 0;				// races completed this session (the loop test counts them)
 	double FirstLoopMB = 0.0;		// memory at the end of the first loop (the leak check)
 	bool bDemo = false;				// idle demo mode (RaceShowcase) started this race: the next level keeps showing it
 
-	/** Opens the track's level with these choices and a fresh seed: ?Racers=blue,matt?Laps=2?Seed=<n>[?Handicap=1]. */
+	/** Opens the track's level with these choices and a fresh seed: ?Slots=b0,b1,...?Laps=2?Seed=<n>[?Handicap=1][?Attract=1]. */
 	void StartRace(UObject* Context);
 	void OpenMenu(UObject* Context);
 };

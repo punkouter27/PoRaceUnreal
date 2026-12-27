@@ -25,10 +25,10 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 - [x] U2.5 Run 8-slot mixed `planar_sprint` and `flat_oval` tests + forced-flip fallback & `getup` transition tests
 
 ## Slice U3 — Easy 8-Slot Main Menu, Quick Start & 8-Place Results (Unreal)
-- [ ] U3.1 Redesign `RaceHUDUi.cpp` Main Menu with 8 selectable racer slots (duplicates allowed), map picker, lap stepper, **START**, and one-tap **Quick Start**
-- [ ] U3.2 Disable **START** and **Quick Start** with clear explanation when 0 eligible racers exist
-- [ ] U3.3 Update live race HUD (1st–8th standings, status, lap/time, camera mode toggle, pause) and 8-place results card (`Rematch`, `Next Track`, `Main Menu`)
-- [ ] U3.4 Update `-RaceUiTest` checks for 8-slot picker, duplicates, Quick Start, landscape (`1280×720`) and portrait (`540×1170`) layout
+- [x] U3.1 Redesign `RaceHUDUi.cpp` Main Menu with 8 selectable racer slots (duplicates allowed), map picker, lap stepper, **START**, and one-tap **Quick Start** (UE 5.8 compile pending)
+- [x] U3.2 Disable **START** and **Quick Start** with clear explanation when 0 eligible racers exist
+- [x] U3.3 Update live race HUD (1st–8th standings, `RECOVERING` status, lap/time, `CAM` mode toggle, pause) and 8-place results card (`Rematch`, `Next Track`, `Main Menu`)
+- [x] U3.4 Update `-RaceUiTest` checks for 8-slot picker, duplicates, Quick Start, 0-racer gate, landscape (`1280×720`) and portrait (`540×1170`) layout (visual run pending UE 5.8 workstation in Slice U7)
 
 ## Slice U4 — 30-Second Attract Mode (Unreal)
 - [ ] U4.1 Trigger **Quick Start** 8-player race (`?Attract=1`) after 30 s idle on Main Menu in `URaceShowcaseSubsystem` / `ARaceHUD`

@@ -231,6 +231,8 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 	const double FlipAt = Opt(TEXT("RaceFlipAt"), S) ? FCString::Atod(*S) : -1.0;
 	TArray<FString> Want;	// Racers=blue,matt: who is on the grid (default every racer of the track model)
 	if (Opt(TEXT("Racers"), S)) S.ToLower().ParseIntoArray(Want, TEXT(","));
+	TArray<FString> RequestedSlots;	// Slots=b0,b1,...: optional per-slot UNITE brain override from 8-slot menu
+	if (Opt(TEXT("Slots"), S)) S.ParseIntoArray(RequestedSlots, TEXT(","));
 	// interactive defaults: a racer intro of 2.5 s per racer and the race called 60 s after the winner; a race test has
 	// neither unless asked (the reference races and their results stay as they were)
 	IntroSeconds = Opt(TEXT("Intro"), S) ? FCString::Atod(*S) : -1.0;	// < 0: 2.5 s per racer, or 0 in a test
@@ -266,37 +268,53 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 	ParkedPrefixes.Reset();
 	ParkedRootBodies.Reset();
 	bool bOk = true;
+	int32 SlotIdx = 0;
 	for (const TSharedPtr<FJsonValue>& V : Fp->GetArrayField(TEXT("racers")))
 	{
 		const FJsonObject& R = *V->AsObject();
 		const FString Prefix = R.GetStringField(TEXT("prefix"));
 		const FString CardFp = R.GetStringField(TEXT("fingerprint"));
 		if (!Creatures.Contains(CardFp)) Creatures.Add(CardFp, Race::LoadJson(CardFp));
-		const TSharedPtr<FJsonObject> Creature = Creatures[CardFp];
-		if (!Creature) { bOk = false; continue; }
-		Missing += RaceModel::ApplyNumbers(m, *Creature->GetObjectField(TEXT("model")), Prefix);
+		const TSharedPtr<FJsonObject> CreatureFp = Creatures[CardFp];
+		if (!CreatureFp) { bOk = false; ++SlotIdx; continue; }
+		Missing += RaceModel::ApplyNumbers(m, *CreatureFp->GetObjectField(TEXT("model")), Prefix);
 
 		const FString CardName = R.GetStringField(TEXT("card"));
 		const TSharedPtr<FJsonObject> Card = Race::LoadJson(FString::Printf(TEXT("data/characters/%s.json"), *CardName));
-		if (!Card) { bOk = false; continue; }
-		const FString Creature = R.GetStringField(TEXT("creature"));
-		const FString LocoName = R.GetStringField(TEXT("brain"));
+		if (!Card) { bOk = false; ++SlotIdx; continue; }
+		const FString CreatureId = R.GetStringField(TEXT("creature"));
+		FString LocoName = R.GetStringField(TEXT("brain"));
+		if (RequestedSlots.IsValidIndex(SlotIdx) && !RequestedSlots[SlotIdx].IsEmpty())
+		{
+			const FString OverrideBrain = RequestedSlots[SlotIdx];
+			const FString OverrideFull = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.onnx"), *OverrideBrain)));
+			FString OverrideErr;
+			if (VerifyUniteSidecar(CreatureId, OverrideFull, OverrideErr))
+			{
+				LocoName = OverrideBrain;
+			}
+			else
+			{
+				UE_LOG(LogRace, Warning, TEXT("slot %d override brain %s refused for %s (%s); keeping %s"), SlotIdx, *OverrideBrain, *CreatureId, *OverrideErr, *LocoName);
+			}
+		}
+		++SlotIdx;
 		const FString GetupName = JsonStr(R, TEXT("getupBrain"));
 		auto BrainFile = [&](const FString& Name) -> UNNEModelData*
 		{
 			const FString Rel = FString::Printf(TEXT("unite/brains/%s/policy.onnx"), *Name);
 			const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Rel));
 			FString PolicyErr;
-			if (!VerifyUniteSidecar(Creature, Full, PolicyErr))
+			if (!VerifyUniteSidecar(CreatureId, Full, PolicyErr))
 			{
-				UE_LOG(LogRace, Error, TEXT("UNITE %s brain %s refused: %s"), *Creature, *Name, *PolicyErr);
+				UE_LOG(LogRace, Error, TEXT("UNITE %s brain %s refused: %s"), *CreatureId, *Name, *PolicyErr);
 				return nullptr;
 			}
 			return LoadBrainFile(Rel);
 		};
 		const FString Kind = Card->GetStringField(TEXT("kind"));
 		TUniquePtr<FRacer> Racer;
-		if (Creature == TEXT("go2"))
+		if (CreatureId == TEXT("go2"))
 		{
 			TUniquePtr<FGo2Racer> G = MakeUnique<FGo2Racer>();
 			bOk &= G->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
@@ -304,7 +322,7 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			if (!GetupName.IsEmpty()) G->Getup.Load(BrainFile(GetupName));
 			Racer = MoveTemp(G);
 		}
-		else if (Creature == TEXT("unitree_r1_a5"))
+		else if (CreatureId == TEXT("unitree_r1_a5"))
 		{
 			TUniquePtr<FHumanoidRacer> H = MakeUnique<FHumanoidRacer>();
 			bOk &= H->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
@@ -314,7 +332,7 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		}
 		else
 		{
-			UE_LOG(LogRace, Error, TEXT("racer %s: unsupported non-UNITE creature \"%s\" (kind \"%s\")"), *CardName, *Creature, *Kind);
+			UE_LOG(LogRace, Error, TEXT("racer %s: unsupported non-UNITE creature \"%s\" (kind \"%s\")"), *CardName, *CreatureId, *Kind);
 			bOk = false;
 			continue;
 		}

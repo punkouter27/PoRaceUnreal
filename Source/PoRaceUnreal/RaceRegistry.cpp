@@ -154,7 +154,15 @@ TArray<FRaceTrackInfo> RaceRegistry::Tracks()
 		T.Level = LevelOf(T.Id);
 		T.bBuilt = FPackageName::DoesPackageExist(T.Level);
 		if (const TSharedPtr<FJsonObject> Fp = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("data/models/tracks"), T.Id + TEXT("_fingerprint.json"))))
-			for (const TSharedPtr<FJsonValue>& R : Fp->GetArrayField(TEXT("racers"))) T.Racers.Add(R->AsObject()->GetStringField(TEXT("name")).ToLower());
+			for (const TSharedPtr<FJsonValue>& R : Fp->GetArrayField(TEXT("racers")))
+			{
+				const TSharedPtr<FJsonObject> RO = R->AsObject();
+				if (!RO.IsValid()) continue;
+				const FString RName = JsonStr(*RO, TEXT("name")).ToLower();
+				const FString RCreature = JsonStr(*RO, TEXT("creature")).ToLower();
+				if (!RName.IsEmpty()) T.Racers.AddUnique(RName);
+				if (!RCreature.IsEmpty()) T.Racers.AddUnique(RCreature);
+			}
 		T.bBuilt &= T.Racers.Num() > 0;
 	}
 	return Out;

@@ -214,16 +214,18 @@ void ARaceHUD::DrawHUD()
 	const FString Title = (Race.Laps > 1 ? FString::Printf(TEXT("%s  ·  Lap %d/%d"), *Race.Track, Lap, Race.Laps) : Race.Track) + (Race.bHandicap ? TEXT("  ·  handicap") : TEXT(""));
 	Text(Title, Pad, Pad, FLinearColor::White, 20.f * S, false, false, TEXT("TL"));
 	float Y = Pad + 38.f * S;
+	const float RowStep = bPortrait ? 22.f * S : 26.f * S;
+	const float FontSz = bPortrait ? 14.f * S : 16.f * S;
 	for (int32 i = 0; i < Race.Rows.Num(); ++i)
 	{
 		const FRaceHudRow& R = Race.Rows[i];
 		const FString Status = R.FinishTime >= 0.0 ? FString::Printf(TEXT("%.2f s"), R.FinishTime)
 			: Race.Phase == ERacePhase::Finished ? FString::Printf(TEXT("DNF  %.0f m"), R.Distance)
-			: FString::Printf(TEXT("%.0f m%s"), R.Distance, R.bGettingUp ? TEXT("  DOWN") : R.State == ERacerState::Stumble ? TEXT("  stumble")
+			: FString::Printf(TEXT("%.0f m%s"), R.Distance, R.bGettingUp ? TEXT("  RECOVERING") : R.State == ERacerState::Stumble ? TEXT("  stumble")
 				: R.Intent.IsEmpty() ? TEXT("") : *(TEXT("  ") + R.Intent));
-		Text(FString::Printf(TEXT("%d. %s"), i + 1, *R.Name), Pad, Y, R.Color, 16.f * S, false, false, TEXT("TL"));
-		Text(Status, Pad + 120.f * S, Y, FLinearColor(0.92f, 0.92f, 0.92f), 16.f * S, false, false, TEXT("TL"));
-		Y += 26.f * S;
+		Text(FString::Printf(TEXT("%d. %s"), i + 1, *R.Name), Pad, Y, R.Color, FontSz, false, false, TEXT("TL"));
+		Text(Status, Pad + (bPortrait ? 132.f : 152.f) * S, Y, FLinearColor(0.92f, 0.92f, 0.92f), FontSz, false, false, TEXT("TL"));
+		Y += RowStep;
 	}
 	Text(FString::Printf(TEXT("%.2f s"), Race.RaceTime), Pad, Y + 6.f * S, FLinearColor(0.92f, 0.92f, 0.92f), 16.f * S, false, false, TEXT("TL"));
 
@@ -265,6 +267,7 @@ void ARaceHUD::DrawHUD()
 		bUiChecked = true;
 		TMap<FName, FBox2D> Boxes = Drawn;
 		Boxes.Add(TEXT("TR"), WidgetBox(Gear));
+		Boxes.Add(TEXT("TR_CAM"), WidgetBox(CameraBtn));
 		CheckLayout(TEXT("race"), Boxes);
 	}
 	if (bUiTest && AutoLoops <= 0 && ResultsAt >= 0.0 && Now - ResultsAt > 2.0 && !bExiting)
@@ -283,12 +286,20 @@ void ARaceHUD::DrawIntro(float W, float H, float S)
 	const double Per = Race.IntroSeconds / N;
 	const int32 k = FMath::Clamp(FMath::FloorToInt((Race.IntroSeconds - Race.IntroLeft) / FMath::Max(Per, 1e-3)), 0, N - 1);
 	const FRaceHudRow& R = Race.Rows[k];	// at the intro everyone is at 0 m: standings order = grid order
-	const FRaceRacerInfo* Info = RaceRegistry::FindRacer(Roster, R.Name);
+	FString BaseName = R.Name;
+	const int32 HashIdx = BaseName.Find(TEXT(" #"), ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+	if (HashIdx > 0) BaseName = BaseName.Left(HashIdx);
+	const FRaceRacerInfo* Info = RaceRegistry::FindRacer(Roster, BaseName);
+	if (!Info)
+	{
+		if (const URaceGameInstance* GI = GetGameInstance<URaceGameInstance>(); GI && GI->SlotBrains.IsValidIndex(k))
+			Info = RaceRegistry::FindRacer(Roster, GI->SlotBrains[k]);
+	}
 	const float Y = 0.62f * H;
 	Text(R.Name, 0.5f * W, Y, R.Color, 54.f * S, true, false, TEXT("C"));
 	if (Info)
 	{
-		const FString Kind = Info->Kind == TEXT("go2") ? TEXT("Unitree Go2 robot dog") : Info->Kind == TEXT("human") ? TEXT("human") : Info->Kind;
+		const FString Kind = Info->Kind == TEXT("go2") ? TEXT("Unitree Go2 robot dog") : Info->Kind == TEXT("humanoid") ? TEXT("Unitree R1 humanoid") : Info->Kind;
 		Text(FString::Printf(TEXT("%s  ·  %.2f m  ·  %.0f kg"), *Kind, Info->Height, Info->Mass), 0.5f * W, Y + 64.f * S, FLinearColor::White, 18.f * S, true, false, TEXT("C"));
 		Text(FString::Printf(TEXT("brain: %s  ·  cruising at %.2f m/s this race"), *Info->Brain, R.Speed), 0.5f * W, Y + 92.f * S, FLinearColor(0.85f, 0.85f, 0.85f), 15.f * S, true, false, TEXT("C"));
 	}
@@ -347,22 +358,43 @@ void ARaceHUD::MenuChecks()
 	const FRaceRacerInfo* Blue = RaceRegistry::FindRacer(Roster, TEXT("Blue"));
 	if (Blue && Blue->bReady) Pass(TEXT("Blue (UNITE go2) listed and ready"));
 	else Fail(TEXT("Blue (UNITE go2) must be listed and ready"));
+
+	// 8-slot menu state, duplicates allowed, Quick Start, and 0-racer disabled gate
+	if (SlotBrains.Num() == NumRaceSlots) Pass(FString::Printf(TEXT("menu has %d racing slots filled"), SlotBrains.Num()));
+	else Fail(FString::Printf(TEXT("menu expected %d racing slots, got %d"), NumRaceSlots, SlotBrains.Num()));
+
+	TArray<FRaceQuickStartSlot> QSlots;
+	FString QWhy;
+	const bool bQuickOk = RaceRegistry::QuickStartLineup(Roster, NumRaceSlots, QSlots, &QWhy) && QSlots.Num() == NumRaceSlots;
+	if (bQuickOk) Pass(TEXT("QuickStart filled 8 slots with distinct #1..#8 labels"));
+	else Fail(FString::Printf(TEXT("QuickStart failed: %s"), *QWhy));
+
+	TArray<FRaceRacerInfo> EmptyRoster;
+	TArray<FRaceQuickStartSlot> EmptySlots;
+	FString EmptyQWhy;
+	if (!RaceRegistry::QuickStartLineup(EmptyRoster, NumRaceSlots, EmptySlots, &EmptyQWhy) && !EmptyQWhy.IsEmpty())
+		Pass(FString::Printf(TEXT("QuickStart refused with 0 racers (\"%s\")"), *EmptyQWhy));
+	else
+		Fail(TEXT("QuickStart must be refused with 0 eligible racers"));
+
 	FString Why;
-	// START: refused with nobody picked, allowed with Blue on a built track
-	const TSet<FString> Keep = Picked;
+	const TArray<FString> KeepSlots = SlotBrains;
 	const int32 KeepTrack = SelTrack;
 	SelTrack = Tracks.IndexOfByPredicate([](const FRaceTrackInfo& T) { return T.bBuilt; });
-	Picked.Reset();
+	SlotBrains.Reset();
 	const bool bEmptyRefused = !CanStart(&Why);
 	const FString EmptyWhy = Why;
-	Picked.Add(TEXT("blue"));
-	const bool bBlueOk = CanStart();
-	Picked = Keep;
+	if (Blue)
+	{
+		for (int32 s = 0; s < NumRaceSlots; ++s) SlotBrains.Add(Blue->Brain);
+	}
+	const bool bDupOk = CanStart();
+	SlotBrains = KeepSlots;
 	SelTrack = KeepTrack;
-	if (bEmptyRefused) Pass(FString::Printf(TEXT("START refused with nobody picked (\"%s\")"), *EmptyWhy));
-	else Fail(TEXT("START must be refused with nobody picked"));
-	if (bBlueOk) Pass(TEXT("START allowed with Blue on a built track"));
-	else Fail(TEXT("START refused with Blue on a built track"));
+	if (bEmptyRefused) Pass(FString::Printf(TEXT("START refused with 0 slots picked (\"%s\")"), *EmptyWhy));
+	else Fail(TEXT("START must be refused with 0 slots picked"));
+	if (bDupOk) Pass(TEXT("START allowed with 8 duplicate Blue slots on a built track"));
+	else Fail(TEXT("START refused with 8 duplicate Blue slots on a built track"));
 	// layout
 	UE_LOG(LogRace, Log, TEXT("menu layout probes: screen %s, panel %s"), ScreenProbe.IsValid() ? *ScreenProbe->Box().ToString() : TEXT("none"),
 		MenuPanel.IsValid() ? *MenuPanel->Box().ToString() : TEXT("none"));
@@ -485,17 +517,24 @@ void ARaceHUD::NextTrack()
 {
 	URaceGameInstance* GI = GetGameInstance<URaceGameInstance>();
 	if (!GI) return;
-	// the next built track after this one; the picked racers that may race there (everyone eligible if none is left)
+	// the next built track after this one; re-validate 8 slot brains for the new track
 	const int32 Here = Tracks.IndexOfByPredicate([&](const FRaceTrackInfo& T) { return T.Id == Race.TrackId; });
 	for (int32 k = 1; k <= Tracks.Num(); ++k)
 	{
 		const FRaceTrackInfo& T = Tracks[(Here + k) % Tracks.Num()];
 		if (!T.bBuilt) continue;
-		TArray<FString> Keep;
-		for (const FString& N : GI->Racers)
-			if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Roster, N); R && RaceRegistry::CanRace(*R, T)) Keep.Add(N);
+		const TArray<const FRaceRacerInfo*> Eligible = EligibleForTrack(&T);
+		TArray<FString> NextSlots;
+		for (int32 s = 0; s < NumRaceSlots; ++s)
+		{
+			const FString Candidate = GI->SlotBrains.IsValidIndex(s) ? GI->SlotBrains[s] : FString();
+			const FRaceRacerInfo* R = !Candidate.IsEmpty() ? RaceRegistry::FindRacer(Roster, Candidate) : nullptr;
+			if (R && RaceRegistry::CanRace(*R, T)) NextSlots.Add(R->Brain);
+			else if (Eligible.Num() > 0) NextSlots.Add(Eligible[s % Eligible.Num()]->Brain);
+		}
 		GI->Track = T.Id;
-		GI->Racers = Keep;
+		GI->SlotBrains = NextSlots;
+		GI->Racers.Reset();
 		GI->Laps = 0;
 		GI->StartRace(this);
 		return;

@@ -59,17 +59,22 @@ private:
 	void CheckLayout(const TCHAR* Screen, TMap<FName, FBox2D> Boxes);
 
 	// --- the menu ---
+	static constexpr int32 NumRaceSlots = 8;
 	int32 SelTrack = 0;
-	TSet<FString> Picked;					// racer names, lower case
+	TArray<FString> SlotBrains;				// ordered 8-slot UNITE brain package IDs (duplicates allowed)
 	int32 Laps = 0;
 	bool bHandicap = false;					// head starts that equalise expected finish times
 	TSharedPtr<SRaceProbe> MenuPanel, MenuStamp;
-	TSharedPtr<SWidget> StartButton;
+	TSharedPtr<SWidget> StartButton, QuickStartButton;
 	void BuildMenu();
 	const FRaceTrackInfo* Track() const { return Tracks.IsValidIndex(SelTrack) ? &Tracks[SelTrack] : nullptr; }
+	TArray<const FRaceRacerInfo*> EligibleForTrack(const FRaceTrackInfo* Tr) const;
+	void FillQuickStartSlots();
+	void CycleSlot(int32 SlotIndex, int32 Delta);
 	bool CanStart(FString* Why = nullptr) const;
 	void SelectTrack(int32 i);
 	void Start();
+	void QuickStart();
 	void MenuChecks();
 
 	// --- the race ---
@@ -80,7 +85,7 @@ private:
 	int32 AppModeIndex = 0;	// 0 = Watch, 1 = Play, 2 = Testbed
 	double ResultsAt = -1.0;
 	bool bCounted = false;
-	TSharedPtr<SRaceProbe> Gear;
+	TSharedPtr<SRaceProbe> Gear, CameraBtn;
 	void BuildRace();
 	void TogglePause();
 	void Rematch();

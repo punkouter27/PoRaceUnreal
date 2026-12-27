@@ -7,7 +7,9 @@
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "EngineUtils.h"
 #include "RaceGameInstance.h"
+#include "RaceDirector.h"
 #include "RaceNames.h"
 #include "RaceProbe.h"
 #include "UiTheme.h"
@@ -69,16 +71,56 @@ namespace
 
 // --- the menu -----------------------------------------------------------------------------------------------------------
 
+TArray<const FRaceRacerInfo*> ARaceHUD::EligibleForTrack(const FRaceTrackInfo* Tr) const
+{
+	TArray<const FRaceRacerInfo*> Out;
+	if (!Tr) return Out;
+	for (const FRaceRacerInfo& R : Roster)
+	{
+		if (RaceRegistry::CanRace(R, *Tr)) Out.Add(&R);
+	}
+	return Out;
+}
+
+void ARaceHUD::FillQuickStartSlots()
+{
+	SlotBrains.Reset();
+	const TArray<const FRaceRacerInfo*> Eligible = EligibleForTrack(Track());
+	if (Eligible.Num() == 0) return;
+	for (int32 i = 0; i < NumRaceSlots; ++i)
+	{
+		SlotBrains.Add(Eligible[i % Eligible.Num()]->Brain);
+	}
+}
+
+void ARaceHUD::CycleSlot(int32 SlotIndex, int32 Delta)
+{
+	if (SlotIndex < 0 || SlotIndex >= NumRaceSlots) return;
+	const TArray<const FRaceRacerInfo*> Eligible = EligibleForTrack(Track());
+	if (Eligible.Num() == 0) return;
+	if (SlotBrains.Num() != NumRaceSlots) FillQuickStartSlots();
+	if (!SlotBrains.IsValidIndex(SlotIndex)) return;
+	int32 Cur = Eligible.IndexOfByPredicate([&](const FRaceRacerInfo* R) { return R && R->Brain == SlotBrains[SlotIndex]; });
+	if (Cur < 0) Cur = 0;
+	const int32 N = Eligible.Num();
+	const int32 Next = ((Cur + Delta) % N + N) % N;
+	SlotBrains[SlotIndex] = Eligible[Next]->Brain;
+}
+
 bool ARaceHUD::CanStart(FString* Why) const
 {
 	auto No = [Why](const FString& S) { if (Why) *Why = S; return false; };
 	const FRaceTrackInfo* Tr = Track();
 	if (!Tr) return No(TEXT("pick a track"));
 	if (!Tr->bBuilt) return No(Tr->Name + TEXT(" is not built yet"));
-	int32 N = 0;
-	for (const FString& P : Picked)
-		if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Roster, P); R && RaceRegistry::CanRace(*R, *Tr)) ++N;
-	if (!N) return No(TEXT("pick at least one racer"));
+	const TArray<const FRaceRacerInfo*> Eligible = EligibleForTrack(Tr);
+	if (Eligible.Num() == 0) return No(TEXT("no eligible UNITE locomotion agents deployed for this track"));
+	int32 ValidSlots = 0;
+	for (const FString& B : SlotBrains)
+	{
+		if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Roster, B); R && RaceRegistry::CanRace(*R, *Tr)) ++ValidSlots;
+	}
+	if (ValidSlots == 0) return No(TEXT("pick at least one racer"));
 	if (Why) Why->Reset();
 	return true;
 }
@@ -88,11 +130,25 @@ void ARaceHUD::SelectTrack(int32 i)
 	if (!Tracks.IsValidIndex(i)) return;
 	SelTrack = i;
 	Laps = Tracks[i].bClosed ? FMath::Max(Laps, Tracks[i].DefaultLaps) : 1;
-	// drop picks that cannot race here; on a fresh menu pick everyone who can
-	TSet<FString> Keep;
-	for (const FString& P : Picked)
-		if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Roster, P); R && RaceRegistry::CanRace(*R, Tracks[i])) Keep.Add(P);
-	Picked = Keep;
+	const TArray<const FRaceRacerInfo*> Eligible = EligibleForTrack(&Tracks[i]);
+	if (Eligible.Num() == 0)
+	{
+		SlotBrains.Reset();
+		return;
+	}
+	if (SlotBrains.Num() != NumRaceSlots)
+	{
+		FillQuickStartSlots();
+		return;
+	}
+	for (int32 s = 0; s < NumRaceSlots; ++s)
+	{
+		const FRaceRacerInfo* R = RaceRegistry::FindRacer(Roster, SlotBrains[s]);
+		if (!R || !RaceRegistry::CanRace(*R, Tracks[i]))
+		{
+			SlotBrains[s] = Eligible[s % Eligible.Num()]->Brain;
+		}
+	}
 }
 
 void ARaceHUD::Start()
@@ -102,23 +158,37 @@ void ARaceHUD::Start()
 	URaceGameInstance* GI = GetGameInstance<URaceGameInstance>();
 	if (!GI) { UE_LOG(LogRace, Error, TEXT("menu: the game instance is not URaceGameInstance (DefaultEngine.ini GameInstanceClass)")); return; }
 	GI->Track = Track()->Id;
+	GI->SlotBrains = SlotBrains;
 	GI->Racers.Reset();
-	for (const FString& P : Picked)
-		if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Roster, P); R && RaceRegistry::CanRace(*R, *Track())) GI->Racers.Add(P);
-	GI->Racers.Sort();
 	GI->Laps = Track()->bClosed ? Laps : 0;
 	GI->bHandicap = bHandicap;
+	GI->bAttract = false;
 	GI->StartRace(this);
+}
+
+void ARaceHUD::QuickStart()
+{
+	// Prefer the currently selected built track if it has eligible racers, otherwise pick the first built one that does.
+	if (!Track() || !Track()->bBuilt || EligibleForTrack(Track()).Num() == 0)
+	{
+		const int32 Found = Tracks.IndexOfByPredicate([this](const FRaceTrackInfo& Tr)
+		{
+			return Tr.bBuilt && EligibleForTrack(&Tr).Num() > 0;
+		});
+		if (Found >= 0) SelectTrack(Found);
+	}
+	FillQuickStartSlots();
+	Start();
 }
 
 void ARaceHUD::BuildMenu()
 {
-	// the choices of the last race, or the first built track with everyone who can race on it
+	// the choices of the last race, or the first built track with Quick Start 8-slot lineup
 	const URaceGameInstance* GI = GetGameInstance<URaceGameInstance>();
 	SelTrack = Tracks.IndexOfByPredicate([&](const FRaceTrackInfo& Tr) { return GI && Tr.Id == GI->Track; });
 	if (SelTrack < 0) SelTrack = Tracks.IndexOfByPredicate([](const FRaceTrackInfo& Tr) { return Tr.bBuilt; });
-	if (GI && GI->Racers.Num()) for (const FString& R : GI->Racers) Picked.Add(R);
-	else if (Track()) for (const FRaceRacerInfo& R : Roster) if (RaceRegistry::CanRace(R, *Track())) Picked.Add(R.Name.ToLower());
+	if (GI && GI->SlotBrains.Num() == NumRaceSlots) SlotBrains = GI->SlotBrains;
+	else FillQuickStartSlots();
 	Laps = GI && GI->Laps > 0 ? GI->Laps : Track() ? Track()->DefaultLaps : 1;
 	bHandicap = GI && GI->bHandicap;
 	SelectTrack(SelTrack);
@@ -138,30 +208,53 @@ void ARaceHUD::BuildMenu()
 				[Tr] { return Tr.bBuilt; }, 420.f)];
 	}
 
-	TSharedRef<SWrapBox> Chips = SNew(SWrapBox).PreferredSize(620.f).InnerSlotPadding(FVector2D(6.f, 6.f));	// its own width: a height to match its rows
-	for (const FRaceRacerInfo& R0 : Roster)
+	// 8-slot picker (4 x 2 on landscape, scales cleanly via SScaleBox on 540x1170 portrait; duplicates allowed)
+	TSharedRef<SWrapBox> SlotGrid = SNew(SWrapBox).PreferredSize(760.f).InnerSlotPadding(FVector2D(6.f, 6.f));
+	for (int32 s = 0; s < NumRaceSlots; ++s)
 	{
-		const FRaceRacerInfo R = R0;
-		const FString Key = R.Name.ToLower();
-		auto Why = [Self, R]() -> FString
+		const FLinearColor SCol = RaceRegistry::SlotColor(s);
+		auto SlotRacerName = [Self, s]() -> FText
 		{
-			FString W;
-			if (!Self.IsValid() || !Self->Track()) return W;
-			RaceRegistry::CanRace(R, *Self->Track(), &W);
-			return W;
+			if (!Self.IsValid() || !Self->SlotBrains.IsValidIndex(s)) return T(TEXT("none"));
+			if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Self->Roster, Self->SlotBrains[s])) return T(R->Name);
+			return T(Self->SlotBrains[s]);
 		};
-		const FString Kind = R.Kind == TEXT("go2") ? TEXT("robot dog") : R.Kind;
-		Chips->AddSlot()
-			[Button(SNew(SBox).WidthOverride(170.f)
+		auto SlotSub = [Self, s]() -> FText
+		{
+			if (!Self.IsValid() || !Self->SlotBrains.IsValidIndex(s)) return T(TEXT("no racer"));
+			if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Self->Roster, Self->SlotBrains[s]))
+				return T(R->Skill.IsEmpty() ? R->Brain : FString::Printf(TEXT("%s · %s"), *R->Skill, *R->Creature));
+			return T(TEXT("unavailable"));
+		};
+		auto SlotEnabled = [Self]() -> bool
+		{
+			return Self.IsValid() && Self->EligibleForTrack(Self->Track()).Num() > 0;
+		};
+		SlotGrid->AddSlot()
+			[Button(SNew(SBox).WidthOverride(150.f)
 					[SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()[Label(T(R.Name), 17, FSlateColor(R.Color))]
-						+ SVerticalBox::Slot().AutoHeight()[Label(T(FString::Printf(TEXT("%s · %.2f m"), *Kind, R.Height)), 12, FSlateColor(Ink), false)]
-						+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FSlateColor(Gold)).AutoWrapText(true)
-							.Text_Lambda([Why, R] { const FString W = Why(); return T(R.bReady ? W : TEXT("not ready: ") + R.Blocked); })]],
-				[Self, Key] { if (Self.IsValid()) { if (Self->Picked.Contains(Key)) Self->Picked.Remove(Key); else Self->Picked.Add(Key); } },
-				[Self, Key] { return Self.IsValid() && Self->Picked.Contains(Key); },
-				[Why] { return Why().IsEmpty(); })];
+						+ SVerticalBox::Slot().AutoHeight()
+							[SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Label(T(FString::Printf(TEXT("#%d"), s + 1)), 15, FSlateColor(SCol))]
+								+ SHorizontalBox::Slot().FillWidth(1.f)[Label(MakeAttributeLambda(SlotRacerName), 15, FSlateColor(Ink))]]
+						+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FSlateColor(Dim))
+							.Text_Lambda([SlotSub] { return SlotSub(); })]],
+				[Self, s] { if (Self.IsValid()) Self->CycleSlot(s, 1); },
+				[SlotEnabled] { return SlotEnabled(); },
+				SlotEnabled, 178.f)];
 	}
+
+	// Read-only summary of eligible racers and sidelined/non-racing UNITE packages
+	int32 EligibleCount = 0;
+	TArray<FString> Sidelined;
+	for (const FRaceRacerInfo& R : Roster)
+	{
+		if (R.bReady && R.Role == ERacePackageRole::Racer) ++EligibleCount;
+		else Sidelined.Add(FString::Printf(TEXT("%s (%s)"), *R.Name, R.Blocked.IsEmpty() ? TEXT("not racing") : *R.Blocked));
+	}
+	const FString RosterNote = Sidelined.Num() > 0
+		? FString::Printf(TEXT("%d eligible UNITE racers  ·  not racing: %s"), EligibleCount, *FString::Join(Sidelined, TEXT(", ")))
+		: FString::Printf(TEXT("%d eligible UNITE racers deployed"), EligibleCount);
 
 	auto Closed = [Self] { return Self.IsValid() && Self->Track() && Self->Track()->bClosed; };
 	TSharedRef<SWidget> LapsRow = SNew(SHorizontalBox)
@@ -179,16 +272,23 @@ void ARaceHUD::BuildMenu()
 	TSharedRef<SWidget> Panel_ = SNew(SBorder).BorderImage(&Panel()).Padding(FMargin(28.f, 22.f))
 		[SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Label(T(TEXT("PoRace")), 40, FSlateColor(Gold))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)[Label(T(TEXT("Racers that taught themselves to move. Real physics, no animation.")), 13, FSlateColor(Dim), false)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[Label(T(TEXT("8-player UNITE racing. Tap any slot to swap; duplicates allowed.")), 13, FSlateColor(Dim), false)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)[Label(T(TEXT("TRACK")), 14, FSlateColor(Dim))]
 			+ SVerticalBox::Slot().AutoHeight()[TrackList]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 4.f)[Label(T(TEXT("RACERS")), 14, FSlateColor(Dim))]
-			// a fixed width: three chips a row (a chip is ~198 px with its button padding); five racers in pairs overflowed 16:9
-			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).WidthOverride(620.f)[Chips]]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)[LapsRow]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 20.f, 0.f, 0.f).HAlign(HAlign_Center)
-				[Button(Label(T(TEXT("START")), 24, FSlateColor(Gold)), [Self] { if (Self.IsValid()) Self->Start(); },
-					[] { return true; }, [Self] { return Self.IsValid() && Self->CanStart(); }, 260.f, &StartButton)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Label(T(TEXT("8 RACING SLOTS  (TAP TO CYCLE)")), 14, FSlateColor(Dim))]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).WidthOverride(760.f)[SlotGrid]]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+				[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FSlateColor(Dim)).AutoWrapText(true)
+					.Text(T(RosterNote))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)[LapsRow]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f).HAlign(HAlign_Center)
+				[SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 12.f, 0.f)
+						[Button(Label(T(TEXT("QUICK START")), 20, FSlateColor(Gold)), [Self] { if (Self.IsValid()) Self->QuickStart(); },
+							[Self] { return Self.IsValid() && Self->CanStart(); }, [Self] { return Self.IsValid() && Self->CanStart(); }, 220.f, &QuickStartButton)]
+					+ SHorizontalBox::Slot().AutoWidth()
+						[Button(Label(T(TEXT("START")), 20, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->Start(); },
+							nullptr, [Self] { return Self.IsValid() && Self->CanStart(); }, 200.f, &StartButton)]]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 				[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(FSlateColor(Dim))
 					.Text_Lambda([Self] { FString W; if (Self.IsValid()) Self->CanStart(&W); return T(W); })]];
@@ -262,8 +362,16 @@ void ARaceHUD::BuildRace()
 	Ui = SNew(SOverlay)
 		+ SOverlay::Slot()[SAssignNew(ScreenProbe, SRaceProbe)[SNew(SBox)]]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(12.f))
-			[SAssignNew(Gear, SRaceProbe)[Button(Label(T(TEXT("II")), 18, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->TogglePause(); },
-				[Paused] { return Paused(); }, [Finished] { return !Finished(); }, Touch)]]
+			[SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+					[SAssignNew(CameraBtn, SRaceProbe)[Button(Label(T(TEXT("CAM")), 14, FSlateColor(Ink)), [Self]
+					{
+						if (!Self.IsValid() || !Self->GetWorld()) return;
+						for (TActorIterator<ARaceDirector> It(Self->GetWorld()); It; ++It) { It->CycleCameraMode(); break; }
+					}, nullptr, [Finished] { return !Finished(); }, Touch)]]
+				+ SHorizontalBox::Slot().AutoWidth()
+					[SAssignNew(Gear, SRaceProbe)[Button(Label(T(TEXT("II")), 18, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->TogglePause(); },
+						[Paused] { return Paused(); }, [Finished] { return !Finished(); }, Touch)]]]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Sheet]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(16.f))
 			[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
