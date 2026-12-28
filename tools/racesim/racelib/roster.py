@@ -171,7 +171,7 @@ def discover_roster(repo_root: pathlib.Path = REPO) -> list[BrainPackage]:
         elif role == "getup":
             eligible = False
             reason = "fall-recovery brain (paired automatically)"
-            getup_by_creature.setdefault(creature, pkg_dir.name)
+            getup_by_creature[creature] = pkg_dir.name
         elif role == "spectator":
             eligible = False
             reason = "sideline spectator only"

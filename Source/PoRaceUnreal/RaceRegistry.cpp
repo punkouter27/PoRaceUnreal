@@ -292,7 +292,7 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 		{
 			R.bReady = false;
 			R.Blocked = TEXT("fall-recovery brain (paired automatically)");
-			if (!GetupByCreature.Contains(R.Creature)) GetupByCreature.Add(R.Creature, R.Brain);
+			GetupByCreature.Add(R.Creature, R.Brain);
 		}
 		else if (R.Role == ERacePackageRole::Spectator)
 		{

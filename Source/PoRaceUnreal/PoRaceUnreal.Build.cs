@@ -29,23 +29,36 @@ public class PoRaceUnreal : ModuleRules
 		// which packaging never stages: on Android the menu came up with no tracks or racers. Stage it into the pak (UFS)
 		// at the same project-relative path so the ProjectDir() reads work unchanged on every platform.
 		string ProjectRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
+		string[] StagedExts = new[] { "*.json", "*.onnx", "*.xml", "*.csv" };
+		Action<string> StageDir = (string Rel) =>
+		{
+			string NormRel = Rel.Replace('\\', '/');
+			string Dir = Path.Combine(ProjectRoot, NormRel);
+			if (!Directory.Exists(Dir)) return;
+			foreach (string Ext in StagedExts)
+				if (Directory.GetFiles(Dir, Ext).Length > 0) RuntimeDependencies.Add("$(ProjectDir)/" + NormRel + "/" + Ext, StagedFileType.UFS);
+		};
 		foreach (string Rel in new[]
 		{
 			"data/tracks",
 			"data/characters",
 			"data/models",
 			"data/models/tracks",
-			"data/models/brains",
-			"unite/models/audience_worm3",
-			"unite/brains/audience_worm3_crawl_patrol_v1"
-		})
+			"data/models/brains"
+		}) StageDir(Rel);
+		foreach (string RootRel in new[] { "unite/brains", "unite/models" })
 		{
-			string Dir = Path.Combine(ProjectRoot, Rel);
-			if (!Directory.Exists(Dir)) continue;
-			foreach (string Ext in new[] { "*.json", "*.onnx", "*.xml" })
-				if (Directory.GetFiles(Dir, Ext).Length > 0) RuntimeDependencies.Add("$(ProjectDir)/" + Rel + "/" + Ext, StagedFileType.UFS);
+			string RootDir = Path.Combine(ProjectRoot, RootRel);
+			if (!Directory.Exists(RootDir)) continue;
+			StageDir(RootRel);
+			foreach (string SubDir in Directory.GetDirectories(RootDir, "*", SearchOption.AllDirectories))
+			{
+				StageDir(Path.GetRelativePath(ProjectRoot, SubDir));
+			}
 		}
 		RuntimeDependencies.Add("$(ProjectDir)/data/reward_config.json", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/contracts.lock.json", StagedFileType.UFS);
+		if (File.Exists(Path.Combine(ProjectRoot, "agents/registry.json")))
+			RuntimeDependencies.Add("$(ProjectDir)/agents/registry.json", StagedFileType.UFS);
 	}
 }
