@@ -43,13 +43,13 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 - [x] U5.5 Add `web/race.test.mjs` and MuJoCo 4.1.0 XML compile check in `tests/test_web_build.py`; pass `web/build.py --check`, `node --test web/idle.test.mjs`, `node --test web/race.test.mjs`, and `pytest tests/test_web_build.py tests/test_web_idle.py`
 
 ## Slice U6 — UNITE Stand-Up (`getup`) Brains & R1 Model Deployment Integration
-- [ ] U6.1 *(External in `PoPunkouterSoftware/unite`)* Train, evaluate, verify (`verify_policy.py --check --write --require-card`), and publish `go2_getup` and `r1_getup`
-- [~] U6.2 `unite/models/unitree_r1_a5/` deployed via `brains.py deploy-model` (40 files) and `unitree_r1_a5_walk_slow_v1` fetched; pending `getup` brains from `PoPunkouterSoftware/unite`
+- [~] U6.1 *(External in `PoPunkouterSoftware/unite`)* `go2_getup_v2` (`PORTABLE`, `ready=True`, `sha a0325b7d81bf`), `r1_run_v2` (`10/10` `PORTABLE`), and `go2_walk_v2` (`5/5 + 5/5` `PORTABLE`) trained, verified (`verify_policy.py --check --require-card`), and published; `r1_getup_v3` `CONFORMS` (cut falls/min `60 -> 30`, `0.0` joint-limit hits on 9/10 corners) but still `0/10` `PORTABLE` (pending)
+- [~] U6.2 `unite/models/unitree_r1_a5/` deployed (40 files); `r1_run_v2`, `go2_walk_v2`, and `go2_getup_v2` fetched, registered in `agents/registry.json`, paired (`go2_getup_v2` auto-selected as latest), and built into `web/dist/` (`5` eligible racers); pending `r1_getup`
 - [x] U6.3 Add `Source/PoRaceUnreal/RacerHumanoid.{h,cpp}` (`unitree_r1_a5`, 131→28, zero Chaos, compiled and verified in UE 5.9)
-- [ ] U6.4 Run forced-flip recovery tests (`>= 9/10`) for `go2` and `unitree_r1_a5` using `tools/racesim/check_getup.py` (selftest green; awaiting trained `getup` brains)
+- [~] U6.4 `go2` forced-flip gate **PASSED (`10/10`**, `go2_walk_v2 + go2_getup_v2`, `0` resets, `0` NaNs, `1.10–4.72 s`); `unitree_r1_a5` pending `PORTABLE` `r1_getup`
 
 ## Slice U7 — UE 5.9 Cooked Levels, Portrait Android Build & E2E Verification
 - [x] U7.1 Compile `PoRaceUnrealEditor Win64 Development` on UE 5.9 (`Result: Succeeded`, `EXIT=0`)
 - [x] U7.2 Run `scripts/build_track.py` (`OPEN_END = 8.0`) to rebuild `L_PlanarSprint`, `L_FlatOval`, and `BP_*_Track` in UE 5.9 (URLab nested-default geom type fix + 64 KiB SHM stride; `0 names missing`, `0` Chaos-simulating components)
-- [~] U7.3 `-RaceUiTest` (`1280×720` & `540×1170`, 0 check failures, 0.000–0.001 cm marker precision) and `Automation RunTests PoRace` (4/4 pass) verified on UE 5.9; full `scripts/verify_all.ps1 -Unreal` parity/regression optional next
-- [ ] U7.4 Verify Android portrait build and cross-platform seed consistency with Landscape Web
+- [~] U7.3 `verify_all.ps1 -Unreal` ran: `contract.py --check`, `pytest` (`50/50`), `web/build.py --check`, `selftest.py`, 10 s smoke races, UE 5.9 Editor build, and `-RaceUiTest` (`1280×720` & `540×1170`, `0` check failures, `0.000–0.045 cm` markers) all **PASS**; remaining failures caught: `parity_check.py` UE 5.9 path (`WinError 2`) and `regress.ps1` Planar Sprint (D3D12 crash under concurrent GPU load + `unitree_r1_a5_walk_slow_v1` falls/contact gate)
+- [~] U7.4 Android portrait APK (`PoRaceUnreal-arm64.apk`, `209.67 MB`, `L_Menu` + `L_PlanarSprint` + `L_FlatOval` + all 11 brains/CSVs staged) verified live on Pixel `48241FDAP0011R`: menu shows `2 built` tracks & `5 ready` racers, **QUICK START** loads `L_FlatOval` at `43 fps` (0 crashes); 3 Android-only runtime fixes remaining for live physics (`Model compilation failed: at least 4 vertices required`, `NNERuntimeORTCpu` on Android, mobile `SkyAtmosphere`)
