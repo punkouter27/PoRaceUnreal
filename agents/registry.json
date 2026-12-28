@@ -108,6 +108,23 @@
       "status": "release",
       "active": true,
       "source": "shared brain store (R44), fetched via PoPunkouterSoftware/unite/tools/brains.py fetch unitree_r1_a5_walk_slow_v1"
+    },
+    {
+      "name": "go2_get_up_v1",
+      "path": "unite/brains/go2_get_up_v1/policy.onnx",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "get_up",
+      "tier": "release",
+      "n_obs": 67,
+      "n_action": 12,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "policy_sha256": "50bd8ab6e3ac4485cc5e421d1c20e43689d8009c33148c7c6d71ec4df178c307",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
     }
   ]
 }

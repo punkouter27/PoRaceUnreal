@@ -21,11 +21,12 @@
       "physics_sha256_16": "9736a404c19337c7",
       "files": 23,
       "brains": [
+        "go2_get_up_v1",
         "go2_walk_v1"
       ],
-      "deployed_at": "2026-12-27T18:41:49Z",
-      "source_commit": "eedaf3b65e22704289cff42c998895d52cb88c0e",
-      "source_dirty": false
+      "deployed_at": "2026-12-28T02:09:53Z",
+      "source_commit": "e3c61b58eb794bd9c3c56f5dea74d2a6d52be92f",
+      "source_dirty": true
     },
     "unitree_r1_a5": {
       "model_sha256": "1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb",
