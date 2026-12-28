@@ -23,12 +23,12 @@
   "_replays_doc": "Policy viewer (/viewer): each entry ships unite/brains/<brain>/policy.onnx and a recorded CPU MuJoCo 4.1.0 rollout of that brain (obs, action, stick-figure points per 50 Hz step). web/build.py checks that the ONNX reproduces the recorded actions.",
   "replays": [
     {
-      "name": "go2_walk_v1",
+      "name": "go2_walk_v2",
       "label": "Unitree Go2 walking (UNITE v4)",
       "character": "go2",
       "model": "unite/models/go2/scene.xml",
-      "brain": "go2_walk_v1",
-      "recording": "docs/parity/go2_walk_v1.json"
+      "brain": "go2_walk_v2",
+      "recording": "docs/parity/go2_walk_v2.json"
     },
     {
       "name": "r1_walk_v12",

@@ -190,6 +190,30 @@ namespace
 		return VerifyUniteSidecar(UTF8_TO_TCHAR(UniteContract_go2::kCreature), OnnxFullPath, OutError);
 	}
 
+	void ClampCommandLimitsFromTrainingCard(const FString& BrainName, double& InOutCruise, double& InOutMaxYaw)
+	{
+		const FString CardPath = FPaths::ConvertRelativePathToFull(
+			FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.training.json"), *BrainName)));
+		const TSharedPtr<FJsonObject> Card = Race::ReadJson(CardPath);
+		if (!Card) return;
+		const TSharedPtr<FJsonObject>* SkillObj = nullptr;
+		const TSharedPtr<FJsonObject>* RangesObj = nullptr;
+		if (!Card->TryGetObjectField(TEXT("skill"), SkillObj) || !SkillObj || !(*SkillObj).IsValid()) return;
+		if (!(*SkillObj)->TryGetObjectField(TEXT("command_ranges"), RangesObj) || !RangesObj || !(*RangesObj).IsValid()) return;
+		const TArray<TSharedPtr<FJsonValue>>* VxArr = nullptr;
+		if ((*RangesObj)->TryGetArrayField(TEXT("vx"), VxArr) && VxArr && VxArr->Num() >= 2)
+		{
+			const double VxMax = (*VxArr)[1]->AsNumber();
+			if (VxMax > 0.0) InOutCruise = FMath::Min(InOutCruise, VxMax);
+		}
+		const TArray<TSharedPtr<FJsonValue>>* WzArr = nullptr;
+		if ((*RangesObj)->TryGetArrayField(TEXT("wz"), WzArr) && WzArr && WzArr->Num() >= 2)
+		{
+			const double WzMax = (*WzArr)[1]->AsNumber();
+			if (WzMax > 0.0) InOutMaxYaw = FMath::Min(InOutMaxYaw, WzMax);
+		}
+	}
+
 	FLinearColor Color(const FJsonObject& O, const TCHAR* Key)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* A;
@@ -323,7 +347,7 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		}
 		++SlotIdx;
 		const FString GetupName = JsonStr(R, TEXT("getupBrain"));
-		auto BrainFile = [&](const FString& Name) -> UNNEModelData*
+		auto LoadVerifiedBrain = [&](const FString& Name, FRaceBrain& OutBrain) -> bool
 		{
 			const FString Rel = FString::Printf(TEXT("unite/brains/%s/policy.onnx"), *Name);
 			const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Rel));
@@ -331,9 +355,18 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			if (!VerifyUniteSidecar(CreatureId, Full, PolicyErr))
 			{
 				UE_LOG(LogRace, Error, TEXT("UNITE %s brain %s refused: %s"), *CreatureId, *Name, *PolicyErr);
-				return nullptr;
+				return false;
 			}
-			return LoadBrainFile(Rel);
+			TArray<uint8> Bytes;
+			if (!FFileHelper::LoadFileToArray(Bytes, *Full))
+			{
+				UE_LOG(LogRace, Error, TEXT("brain %s: no such file"), *Full);
+				return false;
+			}
+			UNNEModelData* Data = NewObject<UNNEModelData>(this, FName(*Name));
+			Data->Init(TEXT("onnx"), Bytes);
+			LoadedBrains.Add(Data);
+			return OutBrain.LoadFromBytes(Name, Bytes, Data);
 		};
 		const FString Kind = Card->GetStringField(TEXT("kind"));
 		TUniquePtr<FRacer> Racer;
@@ -341,16 +374,23 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		{
 			TUniquePtr<FGo2Racer> G = MakeUnique<FGo2Racer>();
 			bOk &= G->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
-			bOk &= G->Loco.Load(BrainFile(LocoName));
-			if (!GetupName.IsEmpty()) G->Getup.Load(BrainFile(GetupName));
+			bOk &= LoadVerifiedBrain(LocoName, G->Loco);
+			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, G->Getup);
+			auto LoadOptionalBrain = [&](const TCHAR* OptName, FRaceBrain& OutBrain)
+			{
+				const FString OptFull = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.onnx"), OptName)));
+				if (FPaths::FileExists(OptFull)) LoadVerifiedBrain(OptName, OutBrain);
+			};
+			LoadOptionalBrain(TEXT("go2_hop_in_place_v1"), G->VictoryHop);
+			LoadOptionalBrain(TEXT("go2_hold_centre_v1"), G->HoldPose);
 			Racer = MoveTemp(G);
 		}
 		else if (CreatureId == TEXT("unitree_r1_a5"))
 		{
 			TUniquePtr<FHumanoidRacer> H = MakeUnique<FHumanoidRacer>();
 			bOk &= H->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
-			bOk &= H->Loco.Load(BrainFile(LocoName));
-			if (!GetupName.IsEmpty()) H->Getup.Load(BrainFile(GetupName));
+			bOk &= LoadVerifiedBrain(LocoName, H->Loco);
+			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, H->Getup);
 			Racer = MoveTemp(H);
 		}
 		else
@@ -375,6 +415,7 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		E.Color = Color(R, TEXT("color"));
 		E.Cruise = R.GetNumberField(TEXT("cruise"));
 		E.MaxYaw = R.GetNumberField(TEXT("maxYawRate"));
+		ClampCommandLimitsFromTrainingCard(LocoName, E.Cruise, E.MaxYaw);
 		E.bUsesUnstick = R.GetBoolField(TEXT("usesUnstick"));
 		Card->TryGetBoolField(TEXT("holdsHeadingAtRest"), E.bHoldsHeading);
 		Card->TryGetNumberField(TEXT("impratio"), E.ImpRatio);
@@ -522,7 +563,7 @@ bool URacerController::BindTestbed(mjModel* m, mjData* d)
 		double Seconds = 0.0;
 		if (FParse::Value(Cmdline, TEXT("RaceRecord="), Seconds)) RecordSteps = FMath::RoundToInt64(Seconds / m->opt.timestep);
 		FString Path;
-		UNNEModelData* Data = Brain.Get();
+		bool bLoadedBrain = false;
 		if (FParse::Value(Cmdline, TEXT("RaceBrain="), Path))
 		{
 			const FString Full = FPaths::IsRelative(Path) ? FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Path)) : Path;
@@ -530,15 +571,25 @@ bool URacerController::BindTestbed(mjModel* m, mjData* d)
 			if (!VerifyUniteGo2Sidecar(Full, PolicyErr))
 			{
 				UE_LOG(LogRace, Error, TEXT("UNITE go2 testbed brain %s refused: %s"), *Path, *PolicyErr);
-				Data = nullptr;
 			}
 			else
 			{
-				Data = LoadBrainFile(Path);
+				TArray<uint8> Bytes;
+				if (FFileHelper::LoadFileToArray(Bytes, *Full))
+				{
+					UNNEModelData* Data = NewObject<UNNEModelData>(this, FName(*FPaths::GetBaseFilename(Path)));
+					Data->Init(TEXT("onnx"), Bytes);
+					LoadedBrains.Add(Data);
+					bLoadedBrain = Racer->Loco.LoadFromBytes(FPaths::GetBaseFilename(Path), Bytes, Data);
+				}
 			}
 		}
-		if (!Racer->Loco.Load(Data)) { UE_LOG(LogRace, Warning, TEXT("no brain: the Go2 holds its home pose")); }
-		else { UE_LOG(LogRace, Log, TEXT("brain %s: %d inputs"), *Racer->Loco.Label, Racer->Loco.NumIn); }
+		else if (Brain.Get())
+		{
+			bLoadedBrain = Racer->Loco.Load(Brain.Get());
+		}
+		if (!bLoadedBrain) { UE_LOG(LogRace, Warning, TEXT("no brain: the Go2 holds its home pose")); }
+		else { UE_LOG(LogRace, Log, TEXT("brain %s: %d inputs%s"), *Racer->Loco.Label, Racer->Loco.NumIn, Racer->Loco.bUsingFallback ? TEXT(" (FRaceOnnxMlp)") : TEXT("")); }
 	}
 
 	const TArray<TSharedPtr<FJsonValue>>& Names = Fp->GetArrayField(TEXT("qpos_names"));

@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Racer.h"
 #include "RaceThirdParty.h"
 #include "Unite/audience_worm3.gen.h"
 RACE_MUJOCO_INCLUDES_START
@@ -16,7 +17,6 @@ RACE_MUJOCO_INCLUDES_END
 
 class UNNEModelData;
 class UStaticMeshComponent;
-namespace UE::NNE { class IModelInstanceCPU; }
 
 UCLASS()
 class PORACEUNREAL_API ARaceAudienceWorm : public AActor
@@ -60,7 +60,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	bool IsReady() const { return bReady; }
-	bool IsPolicyLoaded() const { return Net.IsValid(); }
+	bool IsPolicyLoaded() const { return Brain.IsValid(); }
 	const FString& GetStatusLine() const { return StatusLine; }
 
 protected:
@@ -104,7 +104,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UNNEModelData> ModelData;
 
-	TSharedPtr<UE::NNE::IModelInstanceCPU> Net;
+	FRaceBrain Brain;
 	TArray<FGeomVisual> GeomVisuals;
 
 	double AccumulatorS = 0.0;

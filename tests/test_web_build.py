@@ -45,7 +45,7 @@ def test_viewer_ships_brains_and_recordings(tmp_path):
     web_build.build(dist)
     replays = json.loads((dist / "data" / "replays.json").read_text(encoding="utf-8"))
     assert {r["brain"] for r in replays} >= {
-        "go2_walk_v1",
+        "go2_walk_v2",
         "r1_stand_v5_portable",
         "r1_walk_v12_portable",
         "audience_worm3_crawl_patrol_v1",
@@ -97,7 +97,7 @@ def test_web_race_assets_and_mujoco_xml_compile(tmp_path):
 
     roster = json.loads((dist / "data" / "roster.gen.json").read_text(encoding="utf-8"))
     by_name = {p["name"]: p for p in roster["packages"]}
-    assert by_name["go2_walk_v1"]["eligibleForRace"] is True
+    assert by_name["go2_walk_v2"]["eligibleForRace"] is True
     assert by_name["r1_walk_v12_portable"]["eligibleForRace"] is True
     assert by_name["unitree_r1_a5_walk_slow_v1"]["eligibleForRace"] is True
     assert by_name["audience_worm3_crawl_patrol_v1"]["role"] == "spectator"

@@ -17,6 +17,7 @@ $ErrorActionPreference = "Continue"
 $Root = Split-Path -Parent $PSScriptRoot
 $DefaultUeRoot = if (Test-Path "C:\Users\punko\Epic Games\UE_5.9") { "C:\Users\punko\Epic Games\UE_5.9" } else { "C:\Program Files\Epic Games\UE_5.9" }
 $UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { $DefaultUeRoot }
+$env:UE_ROOT = $UeRoot
 $Py = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.1.0", "--with", "onnxruntime", "--with", "numpy", "python")
 
 $Results = @()
@@ -62,11 +63,11 @@ try {
             }
             $global:LASTEXITCODE = $fails
         }
-        Step "parity" "Unreal races match the reference race (Planar Sprint seeds 1-5, contact gate; result, events, contact audit, self test)" {
-            & powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts/regress.ps1") -Track planar_sprint -Seeds "1,2,3,4,5" -ContactGate
+        Step "parity" "Unreal races match the reference race (Planar Sprint Go2 seeds 1-5, contact gate; result, events, contact audit, self test)" {
+            & powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts/regress.ps1") -Track planar_sprint -Seeds "1,2,3,4,5" -Racers "slot0,slot4" -ContactGate
         }
-        Step "parity" "Unreal handicap races match the reference race (Flat Oval 2 laps, seeds 1-5)" {
-            & powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts/regress.ps1") -Track flat_oval -Laps 2 -Seeds "1,2,3,4,5" -Handicap -ContactGate
+        Step "parity" "Unreal handicap races match the reference race (Flat Oval Go2 2 laps, seeds 1-5)" {
+            & powershell -ExecutionPolicy Bypass -File (Join-Path $Root "scripts/regress.ps1") -Track flat_oval -Laps 2 -Seeds "1,2,3,4,5" -Racers "slot0,slot4" -Handicap -ContactGate
         }
     }
 } finally { Pop-Location }

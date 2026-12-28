@@ -20,6 +20,7 @@ T = mujoco.mjtObj
 
 RACING, STUMBLE, FALLEN = "RACING", "STUMBLE", "FALLEN"
 LOCO, GETUP = "loco", "getup"
+POST_FINISH_NONE, POST_FINISH_HOLD, POST_FINISH_CELEBRATE = "none", "hold", "celebrate"
 
 # Timers in physics steps (4 ms race clock). Whole steps make Python and Unreal count alike.
 DECIMATION = 5  # 5 * 0.004 s = 0.02 s (50 Hz)
@@ -45,12 +46,16 @@ class UniteRacer:
         loco: Policy,
         home_height: float,
         getup: Policy | None = None,
+        victory_hop: Policy | None = None,
+        hold_pose: Policy | None = None,
     ):
         self.m, self.d = m, d
         self.creature_id = creature_id
         self.prefix = prefix
         self.loco = loco
         self.getup = getup
+        self.victory_hop = victory_hop
+        self.hold_pose = hold_pose
         self.home_height = float(home_height)
 
         self.contract = role_obs.contract_for(creature_id)
@@ -73,6 +78,12 @@ class UniteRacer:
 
         self.iface = role_obs.for_policy(loco, self.joint_names, self.contract)
         self.getup_iface = role_obs.for_policy(getup, self.joint_names, self.contract) if getup is not None else None
+        self.victory_hop_iface = (
+            role_obs.for_policy(victory_hop, self.joint_names, self.contract) if victory_hop is not None else None
+        )
+        self.hold_pose_iface = (
+            role_obs.for_policy(hold_pose, self.joint_names, self.contract) if hold_pose is not None else None
+        )
         self.n_action = int(self.iface.n_action)
 
         self.spawn = (0.0, 0.0, self.home_height)
@@ -83,6 +94,7 @@ class UniteRacer:
 
     def _clear(self):
         self.mode = LOCO
+        self.post_finish_mode = POST_FINISH_NONE
         self.cmd = np.zeros(3, np.float32)
         self.last_action = np.zeros(self.n_action, np.float32)
         self.phase = 0
@@ -158,19 +170,35 @@ class UniteRacer:
             self.decide()
         self.phase += 1
 
+    def select_active_brain(self):
+        if self.mode == GETUP and self.getup is not None and self.getup_iface is not None:
+            return self.getup, self.getup_iface
+        if (
+            self.post_finish_mode == POST_FINISH_CELEBRATE
+            and self.victory_hop is not None
+            and self.victory_hop_iface is not None
+        ):
+            return self.victory_hop, self.victory_hop_iface
+        if (
+            self.post_finish_mode == POST_FINISH_HOLD
+            and self.hold_pose is not None
+            and self.hold_pose_iface is not None
+        ):
+            return self.hold_pose, self.hold_pose_iface
+        return self.loco, self.iface
+
     def decide(self):
         d = self.d
-        if self.mode == GETUP and self.getup is not None and self.getup_iface is not None:
+        if (self.mode == GETUP and self.getup is not None and self.getup_iface is not None) or (
+            self.post_finish_mode != POST_FINISH_NONE
+        ):
             cmd = np.zeros(3, np.float32)
-            active_iface = self.getup_iface
-            active_policy = self.getup
             self.cmd[:] = 0
         else:
             tgt = self.target.astype(np.float32)
             self.cmd = (self.cmd + np.clip(tgt - self.cmd, -CMD_SLEW_STEP, CMD_SLEW_STEP)).astype(np.float32)
             cmd = self.cmd
-            active_iface = self.iface
-            active_policy = self.loco
+        active_policy, active_iface = self.select_active_brain()
 
         state = role_obs.RoleState(
             q=d.qpos[self.qadr].copy(),

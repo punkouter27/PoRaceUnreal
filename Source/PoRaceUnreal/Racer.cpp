@@ -24,15 +24,17 @@ void FRaceBrain::AppendZeroInitInputs(TArray<float>& Obs, int32 ExtraCount)
 bool FRaceBrain::Load(UNNEModelData* Data)
 {
 	Net.Reset();
+	MlpFallback = FRaceOnnxMlp();
+	bUsingFallback = false;
 	NumIn = 0;
 	if (!Data) return false;
-	// ORT on desktop (bit-exact with training's onnxruntime). Android has no ORT in UE 5.8: Slice 12 adds Basic CPU.
+	// ORT on desktop (bit-exact with training's onnxruntime). Android has no ORT in UE 5.9: callers should prefer LoadFromBytes().
 	TWeakInterfacePtr<INNERuntimeCPU> Runtime = UE::NNE::GetRuntime<INNERuntimeCPU>(TEXT("NNERuntimeORTCpu"));
 	TSharedPtr<UE::NNE::IModelCPU> Model = Runtime.IsValid() ? Runtime->CreateModelCPU(Data) : nullptr;
 	Net = Model ? Model->CreateModelInstanceCPU() : nullptr;
 	if (!Net)
 	{
-		UE_LOG(LogRace, Error, TEXT("brain %s: NNERuntimeORTCpu could not load it"), *Data->GetName());
+		UE_LOG(LogRace, Warning, TEXT("brain %s: NNERuntimeORTCpu unavailable"), *Data->GetName());
 		return false;
 	}
 	const TConstArrayView<int32> In = Net->GetInputTensorDescs()[0].GetShape().GetData();
@@ -43,12 +45,44 @@ bool FRaceBrain::Load(UNNEModelData* Data)
 	return NumIn > 0;
 }
 
+bool FRaceBrain::LoadFromBytes(const FString& InLabel, TArrayView<const uint8> OnnxBytes, UNNEModelData* OptionalData)
+{
+	if (OptionalData && Load(OptionalData))
+	{
+		Label = InLabel;
+		return true;
+	}
+	Net.Reset();
+	MlpFallback = FRaceOnnxMlp();
+	bUsingFallback = false;
+	NumIn = 0;
+	FString Err;
+	if (!MlpFallback.Load(OnnxBytes, &Err))
+	{
+		UE_LOG(LogRace, Error, TEXT("brain %s: ONNX MLP fallback failed: %s"), *InLabel, *Err);
+		return false;
+	}
+	NumIn = MlpFallback.GetInputSize();
+	Label = InLabel;
+	bUsingFallback = true;
+	UE_LOG(LogRace, Display, TEXT("brain %s: loaded via FRaceOnnxMlp fallback (%d->%d)"), *InLabel, NumIn, MlpFallback.GetOutputSize());
+	return NumIn > 0;
+}
+
 bool FRaceBrain::Run(const float* InObs, float* OutAction, int32 NumAction) const
 {
-	const UE::NNE::FTensorBindingCPU In{ (void*)InObs, (uint64)NumIn * sizeof(float) };
-	const UE::NNE::FTensorBindingCPU Out{ OutAction, (uint64)NumAction * sizeof(float) };
 	const uint64 T0 = FPlatformTime::Cycles64();
-	const bool bOk = Net->RunSync({ In }, { Out }) == UE::NNE::EResultStatus::Ok;
+	bool bOk = false;
+	if (Net.IsValid())
+	{
+		const UE::NNE::FTensorBindingCPU In{ (void*)InObs, (uint64)NumIn * sizeof(float) };
+		const UE::NNE::FTensorBindingCPU Out{ OutAction, (uint64)NumAction * sizeof(float) };
+		bOk = Net->RunSync({ In }, { Out }) == UE::NNE::EResultStatus::Ok;
+	}
+	else if (bUsingFallback && MlpFallback.IsValid())
+	{
+		bOk = MlpFallback.Run(InObs, OutAction, NumAction);
+	}
 	InferenceCycles.fetch_add(FPlatformTime::Cycles64() - T0, std::memory_order_relaxed);
 	InferenceCalls.fetch_add(1, std::memory_order_relaxed);
 	if (bOk && OutAction)

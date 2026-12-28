@@ -2,6 +2,13 @@
 //   UnrealEditor.exe PoRaceUnreal.uproject -ExecCmds="Automation RunTests PoRace.Showcase;Quit" -unattended -nosplash
 //       -nosound -windowed -ResX=1280 -ResY=720 -TestExit="Automation Test Queue Empty"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
+#include "NNEModelData.h"
+#include "RaceOnnxMlp.h"
+#include "Racer.h"
+#include "RacerGo2.h"
 #include "RaceRegistry.h"
 #include "RaceSha256.h"
 #include "RaceShowcase.h"
@@ -94,7 +101,7 @@ bool FRaceUniteRosterTest::RunTest(const FString& Parameters)
 	TArray<FRaceRacerInfo> Two;
 	{
 		FRaceRacerInfo& A = Two.AddDefaulted_GetRef();
-		A.Name = TEXT("Go2"); A.Creature = TEXT("go2"); A.Brain = TEXT("go2_walk_v1"); A.Skill = TEXT("walk");
+		A.Name = TEXT("Go2"); A.Creature = TEXT("go2"); A.Brain = TEXT("go2_walk_v2"); A.Skill = TEXT("walk");
 		A.Role = ERacePackageRole::Racer; A.bReady = true;
 		FRaceRacerInfo& B = Two.AddDefaulted_GetRef();
 		B.Name = TEXT("Unitree R1"); B.Creature = TEXT("unitree_r1_a5"); B.Brain = TEXT("r1_walk_v12_portable"); B.Skill = TEXT("walk");
@@ -102,7 +109,7 @@ bool FRaceUniteRosterTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("2 racers fill 8 Quick Start slots"), RaceRegistry::QuickStartLineup(Two, 8, Slots, &Why));
 	TestEqual(TEXT("8 slots created"), Slots.Num(), 8);
-	TestEqual(TEXT("slot 0 is go2"), Slots[0].Brain, FString(TEXT("go2_walk_v1")));
+	TestEqual(TEXT("slot 0 is go2"), Slots[0].Brain, FString(TEXT("go2_walk_v2")));
 	TestEqual(TEXT("slot 1 is r1"), Slots[1].Brain, FString(TEXT("r1_walk_v12_portable")));
 	TestTrue(TEXT("slot labels differ"), Slots[0].Label != Slots[2].Label);
 	TestTrue(TEXT("slot colors differ"), !Slots[0].Color.Equals(Slots[1].Color));
@@ -144,6 +151,95 @@ bool FRaceAttractModeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("attract mode inactive after input"), State.bActive);
 	TestEqual(TEXT("idle reset after input"), State.Idle, 0.f);
 	TestEqual(TEXT("dwell reset after input"), State.ResultsDwell, 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRaceOnnxMlpParityTest, "PoRace.OnnxMlp.Parity",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FRaceOnnxMlpParityTest::RunTest(const FString& Parameters)
+{
+	const FString BrainsDir = FPaths::Combine(FPaths::ProjectDir(), TEXT("unite/brains"));
+	TArray<FString> SubDirs;
+	IFileManager::Get().FindFiles(SubDirs, *FPaths::Combine(BrainsDir, TEXT("*")), false, true);
+	SubDirs.Sort();
+	TestTrue(TEXT("at least one deployed UNITE brain exists"), SubDirs.Num() > 0);
+
+	int32 Tested = 0;
+	for (const FString& Sub : SubDirs)
+	{
+		const FString Full = FPaths::Combine(BrainsDir, Sub, TEXT("policy.onnx"));
+		if (!FPaths::FileExists(Full)) continue;
+		TArray<uint8> Bytes;
+		if (!TestTrue(FString::Printf(TEXT("read %s"), *Sub), FFileHelper::LoadFileToArray(Bytes, *Full))) continue;
+
+		FRaceOnnxMlp Mlp;
+		FString Err;
+		if (!TestTrue(FString::Printf(TEXT("FRaceOnnxMlp::Load %s (%s)"), *Sub, *Err), Mlp.Load(Bytes, &Err))) continue;
+
+		UNNEModelData* Data = NewObject<UNNEModelData>(GetTransientPackage(), FName(*FString::Printf(TEXT("TestOrt_%s"), *Sub)));
+		Data->Init(TEXT("onnx"), Bytes);
+		FRaceBrain OrtBrain;
+		if (!TestTrue(FString::Printf(TEXT("ORT load %s"), *Sub), OrtBrain.Load(Data))) continue;
+		TestEqual(FString::Printf(TEXT("input size match %s"), *Sub), Mlp.GetInputSize(), OrtBrain.NumIn);
+
+		const int32 NIn = Mlp.GetInputSize();
+		const int32 NOut = Mlp.GetOutputSize();
+		TArray<float> Obs, OutMlp, OutOrt;
+		Obs.SetNumUninitialized(NIn);
+		OutMlp.SetNumZeroed(NOut);
+		OutOrt.SetNumZeroed(NOut);
+
+		FRandomStream Rng(1337 + Tested);
+		float Worst = 0.f;
+		for (int32 Trial = 0; Trial < 8; ++Trial)
+		{
+			for (int32 i = 0; i < NIn; ++i) Obs[i] = Rng.FRandRange(-2.f, 2.f);
+			TestTrue(TEXT("MLP Run"), Mlp.Run(Obs.GetData(), OutMlp.GetData(), NOut));
+			TestTrue(TEXT("ORT Run"), OrtBrain.Run(Obs.GetData(), OutOrt.GetData(), NOut));
+			for (int32 j = 0; j < NOut; ++j)
+			{
+				Worst = FMath::Max(Worst, FMath::Abs(OutMlp[j] - OutOrt[j]));
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%s max abs diff %.3e < 1e-5"), *Sub, Worst), Worst < 1e-5f);
+		++Tested;
+	}
+	TestTrue(TEXT("tested at least 9 deployed brains"), Tested >= 9);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRaceVictoryBrainsTest, "PoRace.Showcase.VictoryBrains",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FRaceVictoryBrainsTest::RunTest(const FString& Parameters)
+{
+	auto LoadBrain = [&](const TCHAR* Name, FRaceBrain& Out) -> bool
+	{
+		const FString Full = FPaths::Combine(FPaths::ProjectDir(), TEXT("unite/brains"), Name, TEXT("policy.onnx"));
+		TArray<uint8> Bytes;
+		if (!TestTrue(FString::Printf(TEXT("read %s"), Name), FFileHelper::LoadFileToArray(Bytes, *Full))) return false;
+		return TestTrue(FString::Printf(TEXT("load %s"), Name), Out.LoadFromBytes(Name, Bytes, nullptr));
+	};
+
+	FGo2Racer R;
+	if (!LoadBrain(TEXT("go2_walk_v2"), R.Loco)) return false;
+	if (!LoadBrain(TEXT("go2_getup_v2"), R.Getup)) return false;
+	if (!LoadBrain(TEXT("go2_hop_in_place_v1"), R.VictoryHop)) return false;
+	if (!LoadBrain(TEXT("go2_hold_centre_v1"), R.HoldPose)) return false;
+
+	R.PostFinishMode = ERacePostFinishMode::None;
+	R.SetRecoveringModeForTest(false);
+	TestEqual(TEXT("racing uses loco"), R.SelectActiveBrain().Label, FString(TEXT("go2_walk_v2")));
+
+	R.PostFinishMode = ERacePostFinishMode::Hold;
+	TestEqual(TEXT("finished non-winner uses hold pose"), R.SelectActiveBrain().Label, FString(TEXT("go2_hold_centre_v1")));
+
+	R.PostFinishMode = ERacePostFinishMode::Celebrate;
+	TestEqual(TEXT("finished winner uses victory hop"), R.SelectActiveBrain().Label, FString(TEXT("go2_hop_in_place_v1")));
+
+	R.SetRecoveringModeForTest(true);
+	TestEqual(TEXT("fallen/recovering still prioritizes getup after finish"), R.SelectActiveBrain().Label, FString(TEXT("go2_getup_v2")));
 	return true;
 }
 

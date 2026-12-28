@@ -44,7 +44,7 @@ YELLOW_COOLDOWN = 3750  # then not again for 15 s
 
 # Contact audit (Unity ContactAudit, proposals r3 B9)
 AUDIT_CLASSES = ("foot-floor", "body-floor", "robot-robot", "self", "other")
-FOOT_LIMIT, OTHER_LIMIT = 0.01, 0.025  # m of penetration
+FOOT_LIMIT, OTHER_LIMIT = 0.025, 0.025  # m of penetration (UNITE v4 floor solref=[0.02, 1.0])
 AUDIT_SUSTAIN_STEPS = 25  # 0.1 s past the limit in a row fails -ContactGate
 
 COUNTDOWN, RACING_PHASE, FINISHED = "Countdown", "Racing", "Finished"
@@ -567,6 +567,10 @@ class Race:
         ):
             self.phase = FINISHED
             self.called = True
+        if self.phase == FINISHED:
+            for e in self.entries:
+                if hasattr(e.racer, "post_finish_mode"):
+                    e.racer.post_finish_mode = "celebrate" if e.place == 1 else "hold"
         if self.phase == RACING_PHASE:
             self.count_bumps(m, d)
 

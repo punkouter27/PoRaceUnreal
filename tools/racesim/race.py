@@ -81,7 +81,27 @@ def main():
             raise ValueError(f"unsupported non-UNITE racer kind {card['kind']!r} ({r['card']})")
         getup_name = r.get("getupBrain") or ""
         getup_policy = brain(getup_name) if getup_name else None
-        racer = UniteRacer(m, d, r["creature"], r["prefix"], brain(r["brain"]), r["homeHeight"], getup=getup_policy)
+        victory_hop = (
+            brain("go2_hop_in_place_v1")
+            if r["creature"] == "go2" and (ROOT / "unite" / "brains" / "go2_hop_in_place_v1" / "policy.onnx").is_file()
+            else None
+        )
+        hold_pose = (
+            brain("go2_hold_centre_v1")
+            if r["creature"] == "go2" and (ROOT / "unite" / "brains" / "go2_hold_centre_v1" / "policy.onnx").is_file()
+            else None
+        )
+        racer = UniteRacer(
+            m,
+            d,
+            r["creature"],
+            r["prefix"],
+            brain(r["brain"]),
+            r["homeHeight"],
+            getup=getup_policy,
+            victory_hop=victory_hop,
+            hold_pose=hold_pose,
+        )
         tokens = {r["name"].lower(), r["prefix"].lower(), r["prefix"].rstrip("_").lower()}
         if want is not None and not (tokens & set(want)):
             parked.append(racer)

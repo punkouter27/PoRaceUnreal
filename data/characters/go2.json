@@ -34,11 +34,11 @@
   "steeple"
  ],
  "brains": {
-  "flat": "go2_walk_v1",
-  "banked": "go2_walk_v1",
-  "steeple": "go2_walk_v1"
+  "flat": "go2_walk_v2",
+  "banked": "go2_walk_v2",
+  "steeple": "go2_walk_v2"
  },
- "_brains_note": "Go2 uses its verified UNITE v4 portable release brain at unite/brains/go2_walk_v1/policy.onnx.",
+ "_brains_note": "Go2 uses its verified UNITE v4 portable release brain at unite/brains/go2_walk_v2/policy.onnx.",
  "kind": "go2",
  "holdsHeadingAtRest": false,
  "impratio": 100.0,

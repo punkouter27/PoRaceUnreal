@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include <atomic>
+#include "RaceOnnxMlp.h"
 #include "RaceThirdParty.h"
 RACE_MUJOCO_INCLUDES_START
 #include <mujoco/mujoco.h>
@@ -14,10 +15,12 @@ RACE_MUJOCO_INCLUDES_END
 class UNNEModelData;
 namespace UE::NNE { class IModelInstanceCPU; }
 
-/** An ONNX brain on NNE's ORT CPU runtime: float32 observation in, float32 action out. */
+/** An ONNX brain on NNE's ORT CPU runtime, with automatic pure-C++ float32 MLP fallback on platforms without ORT (Android). */
 struct FRaceBrain
 {
 	TSharedPtr<UE::NNE::IModelInstanceCPU> Net;
+	FRaceOnnxMlp MlpFallback;
+	bool bUsingFallback = false;
 	int32 NumIn = 0;
 	FString Label;
 	static std::atomic<int32> NanInfCount;
@@ -26,13 +29,15 @@ struct FRaceBrain
 	static std::atomic<int32> InferenceCalls;
 
 	bool Load(UNNEModelData* Data);
-	bool IsValid() const { return Net.IsValid(); }
+	bool LoadFromBytes(const FString& InLabel, TArrayView<const uint8> OnnxBytes, UNNEModelData* OptionalData = nullptr);
+	bool IsValid() const { return Net.IsValid() || MlpFallback.IsValid(); }
 	bool Run(const float* Obs, float* Action, int32 NumAction) const;
 	/** Appends zero-initialized observation inputs at the tail without reordering existing slots. */
 	static void AppendZeroInitInputs(TArray<float>& Obs, int32 ExtraCount);
 };
 
 enum class ERacerState : uint8 { Racing, Stumble, Fallen };
+enum class ERacePostFinishMode : uint8 { None, Hold, Celebrate };
 
 class FRacer
 {
@@ -52,6 +57,7 @@ public:
 	double SpawnYaw = 0.0;
 	int32 Resets = 0;
 	ERacerState State = ERacerState::Racing;
+	ERacePostFinishMode PostFinishMode = ERacePostFinishMode::None;
 	bool bDecided = false;			// this step made a brain decision
 
 	virtual bool UpdateState(const mjModel* m, mjData* d) = 0;	// true = it reset

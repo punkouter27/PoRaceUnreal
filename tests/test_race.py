@@ -92,7 +92,7 @@ def test_unite_racer_getup_hook_and_fallback():
     )
     m = mujoco.MjModel.from_xml_path(str(ROOT / fp["model"]))
     d = mujoco.MjData(m)
-    go2_policy_path = ROOT / "unite" / "brains" / "go2_walk_v1" / "policy.onnx"
+    go2_policy_path = ROOT / "unite" / "brains" / "go2_walk_v2" / "policy.onnx"
     stub_loco = _load_stub_policy(go2_policy_path, 67, 12)
     stub_getup = _load_stub_policy(go2_policy_path, 67, 12)
 
@@ -122,6 +122,49 @@ def test_unite_racer_getup_hook_and_fallback():
         assert not r_getup.update_state()
         r_getup.decide()
     assert r_getup.mode == LOCO and r_getup.resets == 0 and not r_getup.recovering
+
+
+def test_unite_racer_victory_and_hold_brains():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools" / "racesim"))
+    from racelib.unite_racer import (
+        GETUP,
+        POST_FINISH_CELEBRATE,
+        POST_FINISH_HOLD,
+        POST_FINISH_NONE,
+        UniteRacer,
+    )
+
+    fp = json.loads(
+        (ROOT / "data" / "models" / "tracks" / "planar_sprint_fingerprint.json").read_text(encoding="utf-8")
+    )
+    m = mujoco.MjModel.from_xml_path(str(ROOT / fp["model"]))
+    d = mujoco.MjData(m)
+    go2_policy_path = ROOT / "unite" / "brains" / "go2_walk_v2" / "policy.onnx"
+    loco = _load_stub_policy(go2_policy_path, 67, 12)
+    getup = _load_stub_policy(go2_policy_path, 67, 12)
+    hop = _load_stub_policy(go2_policy_path, 67, 12)
+    hold = _load_stub_policy(go2_policy_path, 67, 12)
+
+    racer = UniteRacer(m, d, "go2", "slot0_", loco, home_height=0.27, getup=getup, victory_hop=hop, hold_pose=hold)
+    racer.reset_to_spawn()
+
+    assert racer.post_finish_mode == POST_FINISH_NONE
+    assert racer.select_active_brain()[0] is loco
+
+    racer.post_finish_mode = POST_FINISH_HOLD
+    assert racer.select_active_brain()[0] is hold
+
+    racer.post_finish_mode = POST_FINISH_CELEBRATE
+    assert racer.select_active_brain()[0] is hop
+
+    racer.target[:] = (0.75, 0.0, 0.25)
+    racer.decide()
+    assert float(np.abs(racer.cmd).max()) == 0.0
+
+    racer.mode = GETUP
+    assert racer.select_active_brain()[0] is getup
 
 
 @pytest.mark.skipif(

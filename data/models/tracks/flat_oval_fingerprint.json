@@ -2468,15 +2468,15 @@
     0.45,
     0.7
    ],
-   "cruise": 1.5,
-   "maxYawRate": 1.2,
+   "cruise": 0.8,
+   "maxYawRate": 0.5,
    "homeHeight": 0.27,
    "usesUnstick": true,
    "holdsHeadingAtRest": false,
    "impratio": 1.0,
    "kind": "go2",
-   "brain": "go2_walk_v1",
-   "getupBrain": ""
+   "brain": "go2_walk_v2",
+   "getupBrain": "go2_getup_v2"
   },
   {
    "slot": 1,
@@ -2491,13 +2491,13 @@
     0.0
    ],
    "cruise": 0.75,
-   "maxYawRate": 0.6,
+   "maxYawRate": 0.5,
    "homeHeight": 0.7332,
    "usesUnstick": false,
    "holdsHeadingAtRest": false,
    "impratio": 1.0,
    "kind": "humanoid",
-   "brain": "r1_walk_v12_portable",
+   "brain": "r1_run_v2",
    "getupBrain": ""
   },
   {
@@ -2513,7 +2513,29 @@
     0.45
    ],
    "cruise": 0.75,
-   "maxYawRate": 0.6,
+   "maxYawRate": 0.5,
+   "homeHeight": 0.7332,
+   "usesUnstick": false,
+   "holdsHeadingAtRest": false,
+   "impratio": 1.0,
+   "kind": "humanoid",
+   "brain": "r1_walk_v12_portable",
+   "getupBrain": ""
+  },
+  {
+   "slot": 3,
+   "name": "Unitree R1 #4",
+   "card": "unitree_r1_a5",
+   "prefix": "slot3_",
+   "creature": "unitree_r1_a5",
+   "fingerprint": "data/models/unitree_r1_a5_fingerprint.json",
+   "color": [
+    0.84,
+    0.37,
+    0.0
+   ],
+   "cruise": 0.3,
+   "maxYawRate": 0.3,
    "homeHeight": 0.7332,
    "usesUnstick": false,
    "holdsHeadingAtRest": false,
@@ -2523,48 +2545,26 @@
    "getupBrain": ""
   },
   {
-   "slot": 3,
-   "name": "Go2 #4",
+   "slot": 4,
+   "name": "Go2 #5",
    "card": "go2",
-   "prefix": "slot3_",
+   "prefix": "slot4_",
    "creature": "go2",
    "fingerprint": "data/models/go2_fingerprint.json",
-   "color": [
-    0.84,
-    0.37,
-    0.0
-   ],
-   "cruise": 1.5,
-   "maxYawRate": 1.2,
-   "homeHeight": 0.27,
-   "usesUnstick": true,
-   "holdsHeadingAtRest": false,
-   "impratio": 1.0,
-   "kind": "go2",
-   "brain": "go2_walk_v1",
-   "getupBrain": ""
-  },
-  {
-   "slot": 4,
-   "name": "Unitree R1 #5",
-   "card": "unitree_r1_a5",
-   "prefix": "slot4_",
-   "creature": "unitree_r1_a5",
-   "fingerprint": "data/models/unitree_r1_a5_fingerprint.json",
    "color": [
     0.8,
     0.47,
     0.65
    ],
-   "cruise": 0.75,
-   "maxYawRate": 0.6,
-   "homeHeight": 0.7332,
-   "usesUnstick": false,
+   "cruise": 0.8,
+   "maxYawRate": 0.5,
+   "homeHeight": 0.27,
+   "usesUnstick": true,
    "holdsHeadingAtRest": false,
    "impratio": 1.0,
-   "kind": "humanoid",
-   "brain": "r1_walk_v12_portable",
-   "getupBrain": ""
+   "kind": "go2",
+   "brain": "go2_walk_v2",
+   "getupBrain": "go2_getup_v2"
   },
   {
    "slot": 5,
@@ -2579,35 +2579,35 @@
     0.91
    ],
    "cruise": 0.75,
-   "maxYawRate": 0.6,
+   "maxYawRate": 0.5,
    "homeHeight": 0.7332,
    "usesUnstick": false,
    "holdsHeadingAtRest": false,
    "impratio": 1.0,
    "kind": "humanoid",
-   "brain": "unitree_r1_a5_walk_slow_v1",
+   "brain": "r1_run_v2",
    "getupBrain": ""
   },
   {
    "slot": 6,
-   "name": "Go2 #7",
-   "card": "go2",
+   "name": "Unitree R1 #7",
+   "card": "unitree_r1_a5",
    "prefix": "slot6_",
-   "creature": "go2",
-   "fingerprint": "data/models/go2_fingerprint.json",
+   "creature": "unitree_r1_a5",
+   "fingerprint": "data/models/unitree_r1_a5_fingerprint.json",
    "color": [
     0.94,
     0.89,
     0.26
    ],
-   "cruise": 1.5,
-   "maxYawRate": 1.2,
-   "homeHeight": 0.27,
-   "usesUnstick": true,
+   "cruise": 0.75,
+   "maxYawRate": 0.5,
+   "homeHeight": 0.7332,
+   "usesUnstick": false,
    "holdsHeadingAtRest": false,
    "impratio": 1.0,
-   "kind": "go2",
-   "brain": "go2_walk_v1",
+   "kind": "humanoid",
+   "brain": "r1_walk_v12_portable",
    "getupBrain": ""
   },
   {
@@ -2622,14 +2622,14 @@
     0.95,
     0.95
    ],
-   "cruise": 0.75,
-   "maxYawRate": 0.6,
+   "cruise": 0.3,
+   "maxYawRate": 0.3,
    "homeHeight": 0.7332,
    "usesUnstick": false,
    "holdsHeadingAtRest": false,
    "impratio": 1.0,
    "kind": "humanoid",
-   "brain": "r1_walk_v12_portable",
+   "brain": "unitree_r1_a5_walk_slow_v1",
    "getupBrain": ""
   }
  ]

@@ -499,6 +499,41 @@ spawn(unreal.SkyLight, "SkyLight").light_component.set_editor_property("real_tim
 spawn(unreal.SkyAtmosphere, "SkyAtmosphere")
 spawn(unreal.ExponentialHeightFog, "Fog").component.set_editor_property("fog_density", 0.004)
 
+# Mobile SkyAtmosphere requires a sky dome mesh with an IsSky material using SkyAtmosphereViewLuminance.
+sky_mat_path = f"{FOLDER}/M_MobileSky"
+if ASSETS.does_asset_exist(sky_mat_path):
+    ASSETS.delete_asset(sky_mat_path)
+sky_mat = tools.create_asset("M_MobileSky", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+sky_mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+sky_mat.set_editor_property("two_sided", True)
+if hasattr(sky_mat, "is_sky"):
+    sky_mat.set_editor_property("is_sky", True)
+elif hasattr(sky_mat, "b_is_sky"):
+    sky_mat.set_editor_property("b_is_sky", True)
+else:
+    sky_mat.set_editor_property("is_sky", True)
+sky_expr_cls = getattr(unreal, "MaterialExpressionSkyAtmosphereViewLuminance", None)
+if sky_expr_cls is not None:
+    sky_node = MEL.create_material_expression(sky_mat, sky_expr_cls, -300, 0)
+    MEL.connect_material_property(sky_node, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+else:
+    c_node = MEL.create_material_expression(sky_mat, unreal.MaterialExpressionConstant3Vector, -300, 0)
+    c_node.set_editor_property("constant", unreal.LinearColor(0.32, 0.50, 0.78, 1.0))
+    MEL.connect_material_property(c_node, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+MEL.recompile_material(sky_mat)
+ASSETS.save_loaded_asset(sky_mat)
+sky_mesh = unreal.load_asset("/Engine/EngineSky/SM_SkySphere") or unreal.load_asset("/Engine/BasicShapes/Sphere")
+if sky_mesh:
+    sky_dome = spawn(unreal.StaticMeshActor, "MobileSkyDome", loc=(0, 0, 0))
+    sky_smc = sky_dome.static_mesh_component
+    sky_smc.set_static_mesh(sky_mesh)
+    sky_smc.set_material(0, sky_mat)
+    sky_smc.set_world_scale3d(unreal.Vector(500.0, 500.0, 500.0))
+    sky_smc.set_editor_property("cast_shadow", False)
+    sky_smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    sky_smc.set_simulate_physics(False)
+    log("placed MobileSkyDome (IsSky) for mobile SkyAtmosphere")
+
 ppv = spawn(unreal.PostProcessVolume, "StadiumPostProcess")
 ppv.set_editor_property("unbound", True)
 ps = ppv.get_editor_property("settings")

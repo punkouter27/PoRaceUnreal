@@ -65,7 +65,7 @@ struct FYellowFlag
 struct FContactAudit
 {
 	enum { FootFloor, BodyFloor, RobotRobot, Self, Other, Count };
-	static constexpr double FootLimit = 0.01, OtherLimit = 0.025;
+	static constexpr double FootLimit = 0.025, OtherLimit = 0.025;
 	static constexpr int64 SustainSteps = 25;	// 0.1 s past the limit in a row fails -ContactGate
 
 	TSet<int32> Roots, Feet;

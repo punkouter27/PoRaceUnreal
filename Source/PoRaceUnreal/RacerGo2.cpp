@@ -35,6 +35,7 @@ bool FGo2Racer::Bind(const mjModel* m, const FString& InPrefix, double InHomeHei
 void FGo2Racer::Clear()
 {
 	State = ERacerState::Racing;
+	PostFinishMode = ERacePostFinishMode::None;
 	Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
 	for (float& A : LastAction) A = 0.f;
 	for (float& O : Obs) O = 0.f;
@@ -94,9 +95,17 @@ void FGo2Racer::Control(const mjModel* m, mjData* d)
 	++Phase;
 }
 
+const FRaceBrain& FGo2Racer::SelectActiveBrain() const
+{
+	if (bRecoveringMode && Getup.IsValid()) return Getup;
+	if (PostFinishMode == ERacePostFinishMode::Celebrate && VictoryHop.IsValid()) return VictoryHop;
+	if (PostFinishMode == ERacePostFinishMode::Hold && HoldPose.IsValid()) return HoldPose;
+	return Loco;
+}
+
 void FGo2Racer::Decide(const mjModel* m, mjData* d)
 {
-	if (bRecoveringMode && Getup.IsValid())
+	if ((bRecoveringMode && Getup.IsValid()) || PostFinishMode != ERacePostFinishMode::None)
 	{
 		Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
 	}
@@ -129,7 +138,7 @@ void FGo2Racer::Decide(const mjModel* m, mjData* d)
 	};
 	UniteContract_go2::BuildObs(RolePos, RoleVel, Quat, AngVel, LastAction, Cmd, (float)GaitPhase, Obs);
 
-	const FRaceBrain& Active = (bRecoveringMode && Getup.IsValid()) ? Getup : Loco;
+	const FRaceBrain& Active = SelectActiveBrain();
 	float Action[Nu] = {};
 	if (Active.IsValid() && !Active.Run(Obs, Action, Nu))
 	{

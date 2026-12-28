@@ -475,6 +475,12 @@ void FRaceRules::PreStep(const mjModel* m, mjData* d)
 		Phase = ERacePhase::Finished;
 		bCalled = true;
 	}
+	if (Phase == ERacePhase::Finished)
+	{
+		for (FRaceEntry& E : Entries)
+			if (E.Racer)
+				E.Racer->PostFinishMode = (E.Place == 1) ? ERacePostFinishMode::Celebrate : ERacePostFinishMode::Hold;
+	}
 	if (Phase == ERacePhase::Racing) CountBumps(m, d);
 }
 

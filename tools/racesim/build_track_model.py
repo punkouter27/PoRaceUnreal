@@ -156,6 +156,25 @@ def _resolve_slots(racer_cards: list[str] | None, slot_specs: list[str] | None, 
     ]
 
 
+def _brain_command_limits(brain_name: str) -> tuple[float | None, float | None]:
+    """Read (vx_max, wz_max) from unite/brains/<brain>/policy.training.json if present."""
+    if not brain_name:
+        return None, None
+    card_path = ROOT / "unite" / "brains" / brain_name / "policy.training.json"
+    if not card_path.is_file():
+        return None, None
+    try:
+        data = json.loads(card_path.read_text(encoding="utf-8"))
+        ranges = data.get("skill", {}).get("command_ranges", {})
+        vx = ranges.get("vx")
+        wz = ranges.get("wz")
+        vx_max = float(vx[1]) if isinstance(vx, list) and len(vx) >= 2 else None
+        wz_max = float(wz[1]) if isinstance(wz, list) and len(wz) >= 2 else None
+        return vx_max, wz_max
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return None, None
+
+
 def build(track_id, racer_cards=None, slot_specs=None, num_slots=8):
     track = Track.load(track_id)
     if track.terrain != "flat":
@@ -216,6 +235,13 @@ def build(track_id, racer_cards=None, slot_specs=None, num_slots=8):
         )  # placeholder (parking) pose: the race places every racer itself
         frame.attach_body(child.body(c["rootBody"]), prefix, "")
         brain_name = slot["brain"] or c["brains"][track.terrain]
+        vx_max, wz_max = _brain_command_limits(brain_name)
+        cruise = float(c["cruise"])
+        max_yaw = float(c["maxYawRate"])
+        if vx_max is not None and vx_max > 0.0:
+            cruise = min(cruise, vx_max)
+        if wz_max is not None and wz_max > 0.0:
+            max_yaw = min(max_yaw, wz_max)
         roster.append(
             {
                 "slot": i,
@@ -225,8 +251,8 @@ def build(track_id, racer_cards=None, slot_specs=None, num_slots=8):
                 "creature": c["id"],
                 "fingerprint": c["fingerprint"],
                 "color": slot["color"],
-                "cruise": c["cruise"],
-                "maxYawRate": c["maxYawRate"],
+                "cruise": cruise,
+                "maxYawRate": max_yaw,
                 "homeHeight": c["homeHeight"],
                 "usesUnstick": c["usesUnstick"],
                 "holdsHeadingAtRest": c.get("holdsHeadingAtRest", False),

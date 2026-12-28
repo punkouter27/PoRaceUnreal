@@ -5,7 +5,7 @@ fallen poses (supine, prone, side-lying). Passes when at least ``--min-passes`` 
 i.e. 9/10) recover cleanly back to ``loco`` mode within 5 s without resetting or producing NaNs.
 
 Usage:
-    uv run python tools/racesim/check_getup.py --creature go2 --loco go2_walk_v1 --getup go2_getup_v1 --trials 10
+    uv run python tools/racesim/check_getup.py --creature go2 --loco go2_walk_v2 --getup go2_getup_v2 --trials 10
     uv run python tools/racesim/check_getup.py --creature unitree_r1_a5 --loco r1_walk_v12_portable --getup r1_getup_v1 --trials 10
     uv run python tools/racesim/check_getup.py --selftest
 """
@@ -151,7 +151,7 @@ def selftest() -> int:
     d = mujoco.MjData(m)
     m.opt.timestep = 0.004
     m.opt.integrator = 3
-    go2_onnx = ROOT / "unite" / "brains" / "go2_walk_v1" / "policy.onnx"
+    go2_onnx = ROOT / "unite" / "brains" / "go2_walk_v2" / "policy.onnx"
 
     class _Stub:
         path = go2_onnx
@@ -183,7 +183,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Verify UNITE v4 getup brain >= 9/10 forced-flip recovery gate.")
     ap.add_argument("--selftest", action="store_true", help="Run offline state-machine check without getup ONNX.")
     ap.add_argument("--creature", default="go2", help="UNITE creature id (go2, unitree_r1_a5)")
-    ap.add_argument("--loco", default="go2_walk_v1", help="Locomotion brain folder under unite/brains/")
+    ap.add_argument("--loco", default="go2_walk_v2", help="Locomotion brain folder under unite/brains/")
     ap.add_argument("--getup", default="", help="Getup brain folder under unite/brains/")
     ap.add_argument("--trials", type=int, default=10)
     ap.add_argument("--seed", type=int, default=42)

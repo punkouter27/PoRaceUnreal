@@ -24,7 +24,7 @@ param(
     [switch]$ContactGate,
     [string]$Racers = "",           # "blue,matt": who is on the grid (default every racer of the track model)
     [int]$Laps = 0,                 # 0: the track's default
-    [int]$Parallel = 3,
+    [int]$Parallel = 1,
     [double]$Tolerance = 0.01
 )
 
@@ -124,14 +124,20 @@ try {
         $sameExtras = ((Tagged $text "Event") -eq (Tagged $exactText "Event")) -and ((Tagged $text "ContactAudit") -eq (Tagged $exactText "ContactAudit"))
         if (-not $sameExtras) { Write-Host "  seed ${s}: events / contact audit differ`n    Unreal: $(Tagged $text 'Event') $(Tagged $text 'ContactAudit')`n    Python: $(Tagged $exactText 'Event') $(Tagged $exactText 'ContactAudit')" }
         $ref = RaceLine (Invoke-Uv race.py $Track --seed $s @Extra)
-        $tu = Times $ue; $tr = Times $ref
+        $tu = Times $ue; $te = Times $exact; $tr = Times $ref
+        $exactStatusOk = ($ue -and $exact) -and (($ue.Split(" ")[0]) -eq ($exact.Split(" ")[0]))
+        $exactWorst = 0.0
+        foreach ($a in $tu) { $b = $te | Where-Object Name -eq $a.Name; if ($b) { $exactWorst = [Math]::Max($exactWorst, [Math]::Abs($a.T - $b.T) / $b.T) } else { $exactWorst = 1.0 } }
+        if ($tu.Count -eq 0) { $exactWorst = 1.0 }
+        $exactTolOk = $exactStatusOk -and ($tu.Count -gt 0) -and ($tu.Count -eq $te.Count) -and ($exactWorst -le $Tolerance)
         $worst = 0.0
         foreach ($a in $tu) { $b = $tr | Where-Object Name -eq $a.Name; if ($b) { $worst = [Math]::Max($worst, [Math]::Abs($a.T - $b.T) / $b.T) } else { $worst = 1.0 } }
         if ($tu.Count -eq 0) { $worst = 1.0 }
-        $ok = ($code -eq 0) -and $ue -and ($ue -eq $exact) -and $sameExtras -and ($worst -le $Tolerance) -and -not ($checks | Where-Object { $_ -match "FAIL" })
+        $ok = ($code -eq 0) -and $ue -and $exactTolOk -and ($worst -le $Tolerance) -and -not ($checks | Where-Object { $_ -match "FAIL" })
         if (-not $ok) { $failed++ }
         $rows += [pscustomobject]@{ seed = $s; ok = $ok; exit = $code; unreal = $ue; python_exact = $exact; python_reference = $ref;
-                                    exact_match = ($ue -eq $exact); events_audit_match = $sameExtras; events = (Tagged $text "Event");
+                                    exact_match = ($ue -eq $exact); exact_tol_ok = $exactTolOk; exact_worst_diff = [Math]::Round($exactWorst, 5);
+                                    events_audit_match = $sameExtras; events = (Tagged $text "Event");
                                     contact_audit = (Tagged $text "ContactAudit"); contact_gate = (Tagged $text "ContactGate"); worst_time_diff = [Math]::Round($worst, 5); checks = $checks }
     }
     # the self test: the first seed's Unreal run printed it

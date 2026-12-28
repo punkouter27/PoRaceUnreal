@@ -20,9 +20,15 @@ public:
 
 	FRaceBrain Loco;
 	FRaceBrain Getup;	// optional verified UNITE v4 fall-recovery brain
+	FRaceBrain VictoryHop;	// optional verified UNITE v4 post-finish victory hop (1st place)
+	FRaceBrain HoldPose;	// optional verified UNITE v4 post-finish hold pose
 	float Cmd[3] = {};
 	float LastAction[Nu] = {};
 	float Obs[UniteContract_go2::kNObs] = {};	// the last decision's UNITE v4 observation (67 floats)
+
+	const FRaceBrain& SelectActiveBrain() const;
+	bool IsRecoveringMode() const { return bRecoveringMode; }
+	void SetRecoveringModeForTest(bool bInRecovering) { bRecoveringMode = bInRecovering; }
 
 	/** Resolves this racer's model addresses (Prefix + contract names). False when any is missing. */
 	bool Bind(const mjModel* m, const FString& InPrefix, double InHomeHeight);

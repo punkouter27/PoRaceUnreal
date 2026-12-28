@@ -9,9 +9,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
-#include "NNE.h"
 #include "NNEModelData.h"
-#include "NNERuntimeCPU.h"
 #include "RaceNames.h"
 #include "RaceSha256.h"
 #include "RaceThirdParty.h"
@@ -117,7 +115,7 @@ void ARaceAudienceWorm::BeginPlay()
 
 void ARaceAudienceWorm::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	Net.Reset();
+	Brain = FRaceBrain();
 	ModelData = nullptr;
 	if (Data) { mj_deleteData(Data); Data = nullptr; }
 	if (Model) { mj_deleteModel(Model); Model = nullptr; }
@@ -343,7 +341,7 @@ bool ARaceAudienceWorm::VerifyAndLoadPolicy(const FString& OnnxFullPath, FString
 	BrainName = FPaths::GetCleanFilename(FPaths::GetPath(OnnxFullPath));
 	if (BrainName.IsEmpty()) BrainName = FPaths::GetBaseFilename(OnnxFullPath);
 
-	// 3. Load ONNX graph via UE NNE ORT CPU runtime.
+	// 3. Load ONNX graph via FRaceBrain (NNERuntimeORTCpu on desktop, FRaceOnnxMlp fallback on Android).
 	TArray<uint8> Bytes;
 	if (!FFileHelper::LoadFileToArray(Bytes, *OnnxFullPath))
 	{
@@ -352,19 +350,15 @@ bool ARaceAudienceWorm::VerifyAndLoadPolicy(const FString& OnnxFullPath, FString
 	}
 	ModelData = NewObject<UNNEModelData>(this, FName(*FString::Printf(TEXT("AudienceWorm3_%s"), *BrainName)));
 	ModelData->Init(TEXT("onnx"), Bytes);
-	const TWeakInterfacePtr<INNERuntimeCPU> Runtime = UE::NNE::GetRuntime<INNERuntimeCPU>(TEXT("NNERuntimeORTCpu"));
-	TSharedPtr<UE::NNE::IModelCPU> NneModel = Runtime.IsValid() ? Runtime->CreateModelCPU(ModelData) : nullptr;
-	Net = NneModel ? NneModel->CreateModelInstanceCPU() : nullptr;
-	if (!Net)
+	if (!Brain.LoadFromBytes(BrainName, Bytes, ModelData))
 	{
-		OutError = TEXT("NNERuntimeORTCpu could not create audience_worm3 model instance");
+		OutError = TEXT("failed to load audience_worm3 model via NNE or FRaceOnnxMlp fallback");
 		return false;
 	}
-	const uint32 Shape[] = { 1, (uint32)UniteContract_audience_worm3::kNObs };
-	if (Net->SetInputTensorShapes({ UE::NNE::FTensorShape::Make(Shape) }) != UE::NNE::EResultStatus::Ok)
+	if (Brain.NumIn != UniteContract_audience_worm3::kNObs)
 	{
-		Net.Reset();
-		OutError = TEXT("SetInputTensorShapes([1, 67]) failed");
+		Brain = FRaceBrain();
+		OutError = TEXT("unexpected audience_worm3 input tensor size");
 		return false;
 	}
 	return true;
@@ -434,7 +428,7 @@ void ARaceAudienceWorm::StepOnePhysicsTick()
 
 	if (PhysicsStepCount % UniteContract_audience_worm3::kDecimation == 0)
 	{
-		if (Net.IsValid())
+		if (Brain.IsValid())
 		{
 			const double HeadingX = std::cos(StartYawRad);
 			const double HeadingY = std::sin(StartYawRad);
@@ -465,9 +459,7 @@ void ARaceAudienceWorm::StepOnePhysicsTick()
 
 			UniteContract_audience_worm3::BuildObs(RolePos, RoleVel, Quat, AngVel, PrevAction, Cmd, (float)GaitPhase, Obs);
 
-			const UE::NNE::FTensorBindingCPU InBind{ Obs, sizeof(Obs) };
-			const UE::NNE::FTensorBindingCPU OutBind{ Action, sizeof(Action) };
-			if (Net->RunSync({ InBind }, { OutBind }) == UE::NNE::EResultStatus::Ok)
+			if (Brain.Run(Obs, Action, UniteContract_audience_worm3::kNAction))
 			{
 				for (int32 i = 0; i < UniteContract_audience_worm3::kNAction; ++i)
 				{

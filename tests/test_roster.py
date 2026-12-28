@@ -56,8 +56,8 @@ def _write_fake_repo(tmp_path: Path, *, brains: list[dict], models: list[str], l
 
 def test_live_repo_roster_classification():
     found = {p.name: p for p in roster.discover_roster(ROOT)}
-    assert found["go2_walk_v1"].role == "racer"
-    assert found["go2_walk_v1"].eligible_for_race is True
+    assert found["go2_walk_v2"].role == "racer"
+    assert found["go2_walk_v2"].eligible_for_race is True
     assert found["r1_walk_v12_portable"].role == "racer"
     assert found["r1_walk_v12_portable"].eligible_for_race is True
     assert found["unitree_r1_a5_walk_slow_v1"].role == "racer"

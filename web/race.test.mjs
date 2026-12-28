@@ -11,15 +11,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 test("quickStartLineup refuses 0 eligible racers and fills 8 distinct-first", () => {
   assert.throws(() => quickStartLineup([], 8), /no eligible/);
   const two = [
-    { name: "go2_walk_v1", creature: "go2", skill: "walk", eligibleForRace: true, getupBrain: null },
+    { name: "go2_walk_v2", creature: "go2", skill: "walk", eligibleForRace: true, getupBrain: null },
     { name: "r1_walk_v12_portable", creature: "unitree_r1_a5", skill: "walk", eligibleForRace: true, getupBrain: null },
     { name: "audience_worm3_crawl_patrol_v1", creature: "audience_worm3", skill: "crawl_patrol", eligibleForRace: false },
   ];
   const slots = quickStartLineup(two, 8);
   assert.equal(slots.length, 8);
-  assert.equal(slots[0].brain, "go2_walk_v1");
+  assert.equal(slots[0].brain, "go2_walk_v2");
   assert.equal(slots[1].brain, "r1_walk_v12_portable");
-  assert.equal(slots[2].brain, "go2_walk_v1");
+  assert.equal(slots[2].brain, "go2_walk_v2");
   assert.equal(new Set(slots.map((s) => s.label)).size, 8);
   assert.equal(SLOT_COLORS.length, 8);
 });
