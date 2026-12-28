@@ -420,7 +420,7 @@ void ARaceHUD::BuildRace()
 					[SAssignNew(CameraBtn, SRaceProbe)[Button(Label(T(TEXT("CAM")), 14, FSlateColor(Ink)), [Self]
 					{
 						if (!Self.IsValid() || !Self->GetWorld()) return;
-						for (TActorIterator<ARaceDirector> It(Self->GetWorld()); It; ++It) { It->CycleCameraMode(); break; }
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) { It->CycleCameraMode(); }
 					}, nullptr, [Finished] { return !Finished(); }, Touch)]]
 				+ SHorizontalBox::Slot().AutoWidth()
 					[SAssignNew(Gear, SRaceProbe)[Button(Label(T(TEXT("II")), 18, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->TogglePause(); },

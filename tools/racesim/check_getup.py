@@ -45,7 +45,7 @@ def _apply_fallen_pose(racer: UniteRacer, rng: random.Random, home_height: float
     yaw = rng.uniform(-math.pi, math.pi)
     if mode == "supine":
         if is_quad:
-            roll, pitch, z = math.pi + rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2), max(0.16, 0.55 * home_height)
+            roll, pitch, z = math.pi + rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2), max(0.18, 0.65 * home_height)
         else:
             roll, pitch, z = (
                 rng.uniform(-0.2, 0.2),
@@ -54,7 +54,7 @@ def _apply_fallen_pose(racer: UniteRacer, rng: random.Random, home_height: float
             )
     elif mode == "prone":
         if is_quad:
-            roll, pitch, z = rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), max(0.12, 0.45 * home_height)
+            roll, pitch, z = rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), max(0.32, 1.15 * home_height)
         else:
             roll, pitch, z = (
                 rng.uniform(-0.2, 0.2),
@@ -66,7 +66,7 @@ def _apply_fallen_pose(racer: UniteRacer, rng: random.Random, home_height: float
         roll, pitch, z = (
             side * 0.5 * math.pi + rng.uniform(-0.2, 0.2),
             rng.uniform(-0.2, 0.2),
-            max(0.18, 0.35 * home_height),
+            max(0.28, 1.00 * home_height) if is_quad else max(0.24, 0.35 * home_height),
         )
 
     d = racer.d

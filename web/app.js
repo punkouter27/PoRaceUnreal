@@ -355,50 +355,231 @@ function drawFrame() {
     return [cx + u * scale, cy - (z * Math.cos(pitch) + v * Math.sin(pitch)) * scale];
   };
 
-  // Floor grid
-  ctx.strokeStyle = "#1b2436";
-  ctx.lineWidth = 1;
-  const step = viewM > 20 ? 5 : 2;
-  const x0 = Math.floor((fx - viewM) / step) * step;
-  const y0 = Math.floor((fy - viewM) / step) * step;
-  ctx.beginPath();
-  for (let x = x0; x <= fx + viewM * 1.4; x += step) {
-    const a = project(x, fy - viewM, 0);
-    const b = project(x, fy + viewM, 0);
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
-  }
-  for (let y = y0; y <= fy + viewM; y += step) {
-    const a = project(fx - viewM * 1.4, y, 0);
-    const b = project(fx + viewM * 1.4, y, 0);
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
-  }
-  ctx.stroke();
+  // Golden-hour stadium horizon backdrop
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0.0, "#1d2d44");
+  sky.addColorStop(0.32, "#354f6b");
+  sky.addColorStop(0.55, "#c58a62");
+  sky.addColorStop(1.0, "#18331c");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
 
-  // Track rails
-  ctx.strokeStyle = "#e05a3a";
-  ctx.lineWidth = Math.max(2, scale * 0.08);
-  ctx.beginPath();
-  for (const r of tr.rails || []) {
+  // Mowed alternating Olympic turf bands (far beyond track perimeter)
+  const step = viewM > 20 ? 6 : 4;
+  const x0 = Math.floor((fx - viewM * 1.8) / step) * step;
+  const xMax = fx + viewM * 2.2;
+  const yMin = fy - viewM * 1.8;
+  const yMax = fy + viewM * 1.8;
+  for (let x = x0; x < xMax; x += step) {
+    const idx = Math.abs(Math.floor(x / step));
+    const a = project(x, yMin, -0.02);
+    const b = project(x + step, yMin, -0.02);
+    const c = project(x + step, yMax, -0.02);
+    const d = project(x, yMax, -0.02);
+    ctx.fillStyle = idx % 2 === 0 ? "rgba(26, 63, 30, 0.92)" : "rgba(33, 76, 37, 0.92)";
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.lineTo(c[0], c[1]);
+    ctx.lineTo(d[0], d[1]);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Terracotta Mondo rubber track strip + outer white sidelines + subtle lane lines
+  const nSeg = tr.closed ? g.pts.length : g.pts.length - 1;
+  const hw = tr.halfWidth + 0.15;
+  const drawQuad = (p0x, p0y, p1x, p1y, p2x, p2y, p3x, p3y, z, fill) => {
+    const p0 = project(p0x, p0y, z);
+    const p1 = project(p1x, p1y, z);
+    const p2 = project(p2x, p2y, z);
+    const p3 = project(p3x, p3y, z);
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.lineTo(p2[0], p2[1]);
+    ctx.lineTo(p3[0], p3[1]);
+    ctx.closePath();
+    ctx.fill();
+  };
+  for (let i = 0; i < nSeg; i++) {
+    const pa = g.pts[i];
+    const pb = g.pts[(i + 1) % g.pts.length];
+    const dx = pb[0] - pa[0];
+    const dy = pb[1] - pa[1];
+    const ln = Math.hypot(dx, dy) || 1;
+    const tx = dx / ln;
+    const ty = dy / ln;
+    const nx = -ty;
+    const ny = tx;
+    const ext0 = !tr.closed && i === 0 ? -8.0 : 0.0;
+    const ext1 = !tr.closed && i === nSeg - 1 ? 8.0 : 0.0;
+    const sStart = ext0;
+    const sEnd = ln + ext1;
+    const tiles = Math.max(1, Math.round((sEnd - sStart) / 5.0));
+    const tStep = (sEnd - sStart) / tiles;
+    for (let t = 0; t < tiles; t++) {
+      const s0t = sStart + t * tStep;
+      const s1t = s0t + tStep + 0.03;
+      const ax = pa[0] + tx * s0t;
+      const ay = pa[1] + ty * s0t;
+      const bx = pa[0] + tx * s1t;
+      const by = pa[1] + ty * s1t;
+      drawQuad(
+        ax - nx * hw, ay - ny * hw,
+        bx - nx * hw, by - ny * hw,
+        bx + nx * hw, by + ny * hw,
+        ax + nx * hw, ay + ny * hw,
+        0.0,
+        (i + t) % 2 === 0 ? "#8a4136" : "#9d4c40",
+      );
+    }
+    // Outer white sidelines + 2 inner lane lines
+    for (const frac of [-0.92, -0.31, 0.31, 0.92]) {
+      const off = tr.halfWidth * frac;
+      const aL = project(pa[0] + tx * sStart + nx * off, pa[1] + ty * sStart + ny * off, 0.005);
+      const bL = project(pa[0] + tx * sEnd + nx * off, pa[1] + ty * sEnd + ny * off, 0.005);
+      ctx.strokeStyle = Math.abs(frac) > 0.8 ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.45)";
+      ctx.lineWidth = Math.max(1, scale * (Math.abs(frac) > 0.8 ? 0.06 : 0.03));
+      ctx.beginPath();
+      ctx.moveTo(aL[0], aL[1]);
+      ctx.lineTo(bL[0], bL[1]);
+      ctx.stroke();
+    }
+  }
+
+  // Bevelled red/white FIA rumble curbs & outer LED barriers
+  const rails = tr.rails || [];
+  for (let ri = 0; ri < rails.length; ri++) {
+    const r = rails[ri];
     const dx = Math.cos(r.yaw) * r.half;
     const dy = Math.sin(r.yaw) * r.half;
-    const a = project(r.x - dx, r.y - dy, 0.12);
-    const b = project(r.x + dx, r.y + dy, 0.12);
+    const a = project(r.x - dx, r.y - dy, 0.06);
+    const b = project(r.x + dx, r.y + dy, 0.06);
+    ctx.strokeStyle = ri % 2 === 0 ? "#e62d26" : "#f1f5f9";
+    ctx.lineWidth = Math.max(2.5, scale * 0.14);
+    ctx.beginPath();
     ctx.moveTo(a[0], a[1]);
     ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    // Glowing cyan LED perimeter rail strip
+    const a2 = project(r.x - dx, r.y - dy, 0.22);
+    const b2 = project(r.x + dx, r.y + dy, 0.22);
+    ctx.strokeStyle = "rgba(14, 165, 233, 0.68)";
+    ctx.lineWidth = Math.max(1, scale * 0.045);
+    ctx.beginPath();
+    ctx.moveTo(a2[0], a2[1]);
+    ctx.lineTo(b2[0], b2[1]);
+    ctx.stroke();
   }
-  ctx.stroke();
 
-  // Start line
-  const s0 = project(g.pts[0][0], g.pts[0][1] - tr.halfWidth, 0.02);
-  const s1 = project(g.pts[0][0], g.pts[0][1] + tr.halfWidth, 0.02);
-  ctx.strokeStyle = "#fbbf24";
-  ctx.lineWidth = Math.max(2, scale * 0.09);
+  // Grandstands along straight flank + corner floodlight glow halos
+  const drawStand = (sx, sy, sYaw, side) => {
+    const c = Math.cos(sYaw);
+    const s = Math.sin(sYaw);
+    const nx = -s * side;
+    const ny = c * side;
+    const halfL = 3.8;
+    const depth = 2.6;
+    const p0x = sx - c * halfL;
+    const p0y = sy - s * halfL;
+    const p1x = sx + c * halfL;
+    const p1y = sy + s * halfL;
+    drawQuad(p0x, p0y, p1x, p1y, p1x + nx * depth, p1y + ny * depth, p0x + nx * depth, p0y + ny * depth, 0.02, "#475569");
+    const seatColors = ["#0072b2", "#e69f00", "#56b4e9", "#d55e00"];
+    for (let k = 0; k < 4; k++) {
+      const f0 = 0.1 + k * 0.22;
+      const f1 = f0 + 0.16;
+      const zt = 0.35 + k * 0.42;
+      drawQuad(
+        p0x + nx * depth * f0, p0y + ny * depth * f0,
+        p1x + nx * depth * f0, p1y + ny * depth * f0,
+        p1x + nx * depth * f1, p1y + ny * depth * f1,
+        p0x + nx * depth * f1, p0y + ny * depth * f1,
+        zt, seatColors[k],
+      );
+    }
+  };
+  const standOff = tr.halfWidth + 2.9;
+  const g0 = g.pts[0];
+  const g1 = g.pts[1 % g.pts.length];
+  const baseYaw = Math.atan2(g1[1] - g0[1], g1[0] - g0[0]);
+  for (const sx of [6, 16, 26]) {
+    drawStand(g0[0] + Math.cos(baseYaw) * sx - Math.sin(baseYaw) * standOff, g0[1] + Math.sin(baseYaw) * sx + Math.cos(baseYaw) * standOff, baseYaw, 1);
+  }
+  for (const [fxT, sgn] of [[2, -1], [18, -1], [34, 1]]) {
+    const flx = g0[0] + Math.cos(baseYaw) * fxT - Math.sin(baseYaw) * sgn * (tr.halfWidth + 4.1);
+    const fly = g0[1] + Math.sin(baseYaw) * fxT + Math.cos(baseYaw) * sgn * (tr.halfWidth + 4.1);
+    const fb = project(flx, fly, 0.0);
+    const ft = project(flx, fly, 6.2);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = Math.max(2, scale * 0.09);
+    ctx.beginPath();
+    ctx.moveTo(fb[0], fb[1]);
+    ctx.lineTo(ft[0], ft[1]);
+    ctx.stroke();
+    const glow = ctx.createRadialGradient(ft[0], ft[1], 1, ft[0], ft[1], Math.max(12, scale * 1.1));
+    glow.addColorStop(0, "rgba(255, 248, 220, 0.95)");
+    glow.addColorStop(0.35, "rgba(255, 238, 185, 0.32)");
+    glow.addColorStop(1, "rgba(255, 238, 185, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(ft[0], ft[1], Math.max(12, scale * 1.1), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Checkered start line + staggered grid row ticks
+  const nChk = 12;
+  const sqW = (tr.halfWidth * 2) / nChk;
+  for (let r = 0; r < 2; r++) {
+    for (let cI = 0; cI < nChk; cI++) {
+      const yA = g0[1] - tr.halfWidth + cI * sqW;
+      const xA = g0[0] + (r - 1) * 0.28;
+      drawQuad(xA, yA, xA + 0.28, yA, xA + 0.28, yA + sqW, xA, yA + sqW, 0.012, (r + cI) % 2 === 0 ? "#f8fafc" : "#0f172a");
+    }
+  }
+  for (const rowS of [-1.5, -3.0, -4.5]) {
+    for (const sideY of [-0.65, 0.65]) {
+      const a = project(g0[0] + rowS, g0[1] + sideY - 0.32, 0.01);
+      const b = project(g0[0] + rowS, g0[1] + sideY + 0.32, 0.01);
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = Math.max(1.5, scale * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.stroke();
+    }
+  }
+
+  // Overhead Start Gantry Arch with 5 countdown lamps
+  const archL0 = project(g0[0], g0[1] - (tr.halfWidth + 0.5), 0);
+  const archL1 = project(g0[0], g0[1] - (tr.halfWidth + 0.5), 3.6);
+  const archR0 = project(g0[0], g0[1] + (tr.halfWidth + 0.5), 0);
+  const archR1 = project(g0[0], g0[1] + (tr.halfWidth + 0.5), 3.6);
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = Math.max(3, scale * 0.14);
   ctx.beginPath();
-  ctx.moveTo(s0[0], s0[1]);
-  ctx.lineTo(s1[0], s1[1]);
+  ctx.moveTo(archL0[0], archL0[1]);
+  ctx.lineTo(archL1[0], archL1[1]);
+  ctx.lineTo(archR1[0], archR1[1]);
+  ctx.lineTo(archR0[0], archR0[1]);
   ctx.stroke();
+  ctx.strokeStyle = "#22d3ee";
+  ctx.lineWidth = Math.max(1.5, scale * 0.045);
+  ctx.beginPath();
+  ctx.moveTo(archL1[0], archL1[1]);
+  ctx.lineTo(archR1[0], archR1[1]);
+  ctx.stroke();
+  const isGo = lastSnap && lastSnap.phase === "racing";
+  for (let li = 0; li < 5; li++) {
+    const ly = g0[1] - 1.4 + li * 0.7;
+    const lp = project(g0[0], ly, 3.35);
+    ctx.fillStyle = isGo ? "#22c55e" : "#ef4444";
+    ctx.beginPath();
+    ctx.arc(lp[0], lp[1], Math.max(2.5, scale * 0.09), 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   if (!lastSnap) return;
 
@@ -417,15 +598,22 @@ function drawFrame() {
     ctx.stroke();
   }
 
-  // 8 racers (articulated segments + #1..#8 badge)
+  // 8 racers (contact shadow + articulated segments + #1..#8 badge)
   const slotColorByIdx = new Map(lastSnap.standings.map((s) => [s.slot, s.color]));
+  const slotRecovByIdx = new Map(lastSnap.standings.map((s) => [s.slot, Boolean(s.recovering)]));
   ctx.font = `700 ${Math.max(11, Math.round(scale * 0.22))}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "center";
   for (let i = 0; i < (lastSnap.racerBodies || []).length; i++) {
     const rb = lastSnap.racerBodies[i];
+    const sh = project(rb.root[0], rb.root[1], 0.01);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+    ctx.beginPath();
+    ctx.ellipse(sh[0], sh[1], Math.max(7, scale * 0.28), Math.max(4, scale * 0.14), 0, 0, Math.PI * 2);
+    ctx.fill();
+
     const col = rgbCss(slotColorByIdx.get(i) || SLOT_COLORS[i % SLOT_COLORS.length]);
     ctx.strokeStyle = col;
-    ctx.lineWidth = Math.max(2.5, scale * 0.05);
+    ctx.lineWidth = Math.max(2.5, scale * 0.055);
     ctx.beginPath();
     for (const seg of rb.segs) {
       const a = project(seg[0], seg[1], seg[2]);
@@ -436,8 +624,8 @@ function drawFrame() {
     ctx.stroke();
 
     const lblPt = project(rb.root[0], rb.root[1], rb.root[2] + 0.45);
-    ctx.fillStyle = col;
-    ctx.fillText(`#${i + 1}`, lblPt[0], lblPt[1]);
+    ctx.fillStyle = slotRecovByIdx.get(i) ? "#fbbf24" : col;
+    ctx.fillText(slotRecovByIdx.get(i) ? `#${i + 1} REC` : `#${i + 1}`, lblPt[0], lblPt[1]);
   }
 }
 

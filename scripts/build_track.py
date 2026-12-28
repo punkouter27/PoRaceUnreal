@@ -1,15 +1,18 @@
-"""Unreal Editor Python: a race level for one track. Idempotent.
+"""Unreal Editor Python: a race level for one track (Phase 1 Olympic Stadium). Idempotent.
 
     $env:RACE_TRACK = "planar_sprint"
     UnrealEditor-Cmd.exe PoRaceUnreal.uproject -run=pythonscript -script="<abs path>/Scripts/build_track.py" -unattended
 
 Run from PowerShell, not Git Bash (Git Bash rewrites "/Game/..." values into Windows paths).
-Needs data/assets/tracks/<track>.xml and its fingerprint first: python tools/racesim/build_track_model.py <track>.
+Needs:
+  - data/assets/tracks/<track>.xml and its fingerprint: python tools/racesim/build_track_model.py <track>
+  - Content/Art/Exports/Stadium/*.glb + track_mondo_*.png: blender -b --factory-startup -P tools/blender/stadium_pack.py
 
 Builds /Game/Project/Environments/Levels/L_<Track>:
   - the track model through URLab (floor, rails, every racer) with a URacerController that runs the race
-  - the track surface as drawn meshes (5 m tiles in two shades, start line, checkpoint marks, finish line)
-  - sun, sky, fog, the director (ARaceDirector) and its chase camera
+  - Phase 1 stadium visual pack (Mondo rubber track, lane stripes, 8-slot grid boxes, start/finish gantry arch,
+    red/white rumble curbs, LED perimeter barriers, Olympic grandstands, floodlight towers, green infield turf)
+  - Golden-hour sun with contact shadows, SkyLight/SkyAtmosphere, crisp height fog, and unbound ACES PostProcessVolume
 Chaos stays out: nothing placed here collides or simulates. MuJoCo (URLab) owns all physics.
 """
 
@@ -34,6 +37,7 @@ TRACK = os.environ.get("RACE_TRACK", "planar_sprint")
 PASCAL = "".join(w.capitalize() for w in TRACK.split("_"))
 LEVEL = f"/Game/Project/Environments/Levels/L_{PASCAL}"
 FOLDER = f"/Game/Project/Environments/Tracks/{PASCAL}"
+STADIUM_DIR = "/Game/Project/Environments/Stadium"
 BP = f"{FOLDER}/BP_{PASCAL}_Track"
 OPEN_END = 8.0  # m of drawn surface past each end of an open track (as the rails)
 SURFACE_TOP = 0.002  # m: the drawn surface sits 2 mm above MuJoCo's floor plane (no z-fighting; the feet hide it)
@@ -58,6 +62,30 @@ def import_file(src, dest, name=None):
     return [ASSETS.load_asset(p) for p in t.imported_object_paths]
 
 
+def import_stadium_mesh(name):
+    """Import a headless-Blender GLB once into /Game/Project/Environments/Stadium and return its StaticMesh."""
+    glb_rel = f"Content/Art/Exports/Stadium/{name}.glb"
+    if not os.path.isfile(os.path.join(PROJ, glb_rel)):
+        log(f"WARN missing {glb_rel}; skipping")
+        return None
+    sub_dest = f"{STADIUM_DIR}/{name}"
+    existing = [
+        p for p in ASSETS.list_assets(sub_dest, recursive=True, include_folder=False)
+        if isinstance(ASSETS.load_asset(p), unreal.StaticMesh)
+    ] if ASSETS.does_directory_exist(sub_dest) else []
+    if existing:
+        return ASSETS.load_asset(existing[0])
+    objs = import_file(glb_rel, sub_dest)
+    for o in objs:
+        if isinstance(o, unreal.StaticMesh):
+            return o
+    found = [
+        p for p in ASSETS.list_assets(sub_dest, recursive=True, include_folder=False)
+        if isinstance(ASSETS.load_asset(p), unreal.StaticMesh)
+    ] if ASSETS.does_directory_exist(sub_dest) else []
+    return ASSETS.load_asset(found[0]) if found else None
+
+
 def tint(name, rgb):
     """A material instance of the engine's basic shape material in one colour."""
     path = f"{FOLDER}/{name}"
@@ -72,6 +100,44 @@ def tint(name, rgb):
     MEL.set_material_instance_vector_parameter_value(mi, "Color", unreal.LinearColor(*rgb, 1.0))
     ASSETS.save_loaded_asset(mi)
     return mi
+
+
+def make_mondo_material(name, base_tint, tex_albedo, tex_rough, tile_u=1.0, tile_v=1.0):
+    """Textured PBR Mondo rubber track material built cleanly via MaterialEditingLibrary."""
+    path = f"{FOLDER}/{name}"
+    if ASSETS.does_asset_exist(path):
+        ASSETS.delete_asset(path)
+    mat = tools.create_asset(name, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+    if tex_albedo and tex_rough:
+        tc = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -600, 0)
+        tc.set_editor_property("u_tiling", float(tile_u))
+        tc.set_editor_property("v_tiling", float(tile_v))
+
+        sa = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -340, -140)
+        sa.set_editor_property("texture", tex_albedo)
+        MEL.connect_material_expressions(tc, "", sa, "UVs")
+
+        col_mul = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -100, -140)
+        tint_c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -340, -300)
+        tint_c.set_editor_property("constant", unreal.LinearColor(*base_tint, 1.0))
+        MEL.connect_material_expressions(sa, "RGB", col_mul, "A")
+        MEL.connect_material_expressions(tint_c, "", col_mul, "B")
+        MEL.connect_material_property(col_mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+        sr = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -340, 140)
+        sr.set_editor_property("texture", tex_rough)
+        MEL.connect_material_expressions(tc, "", sr, "UVs")
+        MEL.connect_material_property(sr, "R", unreal.MaterialProperty.MP_ROUGHNESS)
+    else:
+        c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -200, 0)
+        c.set_editor_property("constant", unreal.LinearColor(*base_tint, 1.0))
+        MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -200, 160)
+        r.set_editor_property("r", 0.65)
+        MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(mat)
+    ASSETS.save_loaded_asset(mat)
+    return mat
 
 
 track = Track.load(TRACK)
@@ -90,18 +156,22 @@ if ASSETS.does_asset_exist(LEVEL):
 else:
     les.new_level(LEVEL)
 
-for old in (
-    BP,
-    f"{FOLDER}/{TRACK}",
-):  # URLab won't overwrite (the model may have changed); also an import a failed rename left
-    disk = os.path.join(PROJ, "Content", old[len("/Game/") :] + ".uasset")
-    if os.path.isfile(disk):  # the file on disk, not does_asset_exist(): that missed a leftover import once (Slice 3)
-        ASSETS.delete_asset(old)
-    if os.path.isfile(disk):
-        raise RuntimeError(f"{disk} survived its delete: still referenced? URLab refuses to import over it")
-track_bp = next(a for a in import_file(f"data/assets/tracks/{TRACK}.xml", FOLDER) if isinstance(a, unreal.Blueprint))
-ASSETS.rename_asset(track_bp.get_path_name().split(".")[0], BP)  # URLab names it after the XML
-track_bp = ASSETS.load_asset(BP)
+if os.environ.get("RACE_REUSE_BP") == "1" and ASSETS.does_asset_exist(BP):
+    track_bp = ASSETS.load_asset(BP)
+    log(f"reusing existing Blueprint {BP}")
+else:
+    for old in (
+        BP,
+        f"{FOLDER}/{TRACK}",
+    ):  # URLab won't overwrite (the model may have changed); also an import a failed rename left
+        disk = os.path.join(PROJ, "Content", old[len("/Game/") :] + ".uasset")
+        if os.path.isfile(disk):  # the file on disk, not does_asset_exist(): that missed a leftover import once (Slice 3)
+            ASSETS.delete_asset(old)
+        if os.path.isfile(disk):
+            raise RuntimeError(f"{disk} survived its delete: still referenced? URLab refuses to import over it")
+    track_bp = next(a for a in import_file(f"data/assets/tracks/{TRACK}.xml", FOLDER) if isinstance(a, unreal.Blueprint))
+    ASSETS.rename_asset(track_bp.get_path_name().split(".")[0], BP)  # URLab names it after the XML
+    track_bp = ASSETS.load_asset(BP)
 
 sub = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
 lib = unreal.SubobjectDataBlueprintFunctionLibrary
@@ -129,6 +199,19 @@ def spawn(cls, label, loc=(0, 0, 0), rot=(0, 0, 0)):
     return a
 
 
+def spawn_mesh(mesh, label, x, y, z, yaw_rad, scale=(1.0, 1.0, 1.0), folder="Stadium", cast_shadow=True):
+    """Spawn a StaticMeshActor in MuJoCo metres/radians (converted to Unreal cm/degrees, mirrored Y)."""
+    if mesh is None:
+        return None
+    a = spawn(unreal.StaticMeshActor, label, ue(x, y, z), (0.0, -math.degrees(yaw_rad), 0.0))
+    c = a.static_mesh_component
+    c.set_static_mesh(mesh)
+    c.set_editor_property("cast_shadow", cast_shadow)
+    a.set_actor_scale3d(unreal.Vector(*scale))
+    a.set_folder_path(folder)
+    return a
+
+
 def ue(x, y, z=0.0):
     """MuJoCo metres (x forward, y left, z up) -> Unreal cm (Y mirrored)."""
     return (x * 100.0, -y * 100.0, z * 100.0)
@@ -141,18 +224,44 @@ engine.set_editor_property("is_paused", False)
 mgr.set_editor_property("auto_create_simulate_widget", False)
 spawn(track_bp.generated_class(), "Track")
 
-# ---- the drawn surface: a strip per centre-line segment, cut into ~5 m tiles of two shades
+# ---- Import procedural Mondo textures & Stadium GLB meshes
+tex_alb = None
+tex_rgh = None
+alb_path = f"{STADIUM_DIR}/track_mondo_albedo"
+rgh_path = f"{STADIUM_DIR}/track_mondo_rough"
+if ASSETS.does_asset_exist(alb_path):
+    tex_alb = ASSETS.load_asset(alb_path)
+elif os.path.isfile(os.path.join(PROJ, "Content/Art/Exports/Stadium/track_mondo_albedo.png")):
+    res = import_file("Content/Art/Exports/Stadium/track_mondo_albedo.png", STADIUM_DIR, "track_mondo_albedo")
+    tex_alb = res[0] if res else None
+if ASSETS.does_asset_exist(rgh_path):
+    tex_rgh = ASSETS.load_asset(rgh_path)
+elif os.path.isfile(os.path.join(PROJ, "Content/Art/Exports/Stadium/track_mondo_rough.png")):
+    res = import_file("Content/Art/Exports/Stadium/track_mondo_rough.png", STADIUM_DIR, "track_mondo_rough")
+    tex_rgh = res[0] if res else None
+
+m_gantry = import_stadium_mesh("gantry_start")
+m_stand = import_stadium_mesh("grandstand")
+m_tower = import_stadium_mesh("floodlight_tower")
+m_curb = import_stadium_mesh("curb_segment")
+m_barrier = import_stadium_mesh("barrier_led")
+
+# ---- Materials: rich Olympic Mondo track surface + turf apron + crisp stripes
 cube = unreal.load_asset("/Engine/BasicShapes/Cube")
 mats = {
-    "A": tint("MI_TrackA", (0.20, 0.21, 0.24)),
-    "B": tint("MI_TrackB", (0.26, 0.27, 0.30)),
-    "line": tint("MI_Line", (0.95, 0.95, 0.95)),
-    "mark": tint("MI_Marker", (0.95, 0.78, 0.10)),
+    "A": make_mondo_material("M_MondoTrackA", (0.85, 0.42, 0.34), tex_alb, tex_rgh, tile_u=2.0, tile_v=2.0),
+    "B": make_mondo_material("M_MondoTrackB", (0.98, 0.50, 0.40), tex_alb, tex_rgh, tile_u=2.0, tile_v=2.0),
+    "line": tint("MI_Line", (0.96, 0.96, 0.96)),
+    "lane": tint("MI_Lane", (0.92, 0.92, 0.94)),
+    "mark": tint("MI_Marker", (0.98, 0.78, 0.12)),
+    "chk_blk": tint("MI_CheckerBlack", (0.04, 0.04, 0.05)),
+    "turf_a": tint("MI_TurfA", (0.11, 0.28, 0.10)),
+    "turf_b": tint("MI_TurfB", (0.15, 0.34, 0.13)),
 }
 width = 2.0 * track.half_width + 0.3
 
 
-def slab(label, x, y, yaw, length, wide, thick, top, mat):
+def slab(label, x, y, yaw, length, wide, thick, top, mat, folder="TrackSurface"):
     """A flat box, MuJoCo frame centre (x, y), its top at `top` metres, turned yaw radians."""
     a = spawn(unreal.StaticMeshActor, label, ue(x, y, top - 0.5 * thick), (0, -math.degrees(yaw), 0))
     c = a.static_mesh_component
@@ -160,10 +269,25 @@ def slab(label, x, y, yaw, length, wide, thick, top, mat):
     c.set_material(0, mat)
     a.set_actor_scale3d(unreal.Vector(length, wide, thick))  # the engine cube is 1 m
     c.set_editor_property("cast_shadow", False)
-    a.set_folder_path("TrackSurface")
+    a.set_folder_path(folder)
     return a
 
 
+# ---- Lush stadium turf ground apron below z = 0 (eliminates empty horizon void)
+xs = [track.P(i)[0] for i in range(track.n + (0 if track.closed else 1))]
+ys = [track.P(i)[1] for i in range(track.n + (0 if track.closed else 1))]
+cx_all = 0.5 * (min(xs) + max(xs))
+cy_all = 0.5 * (min(ys) + max(ys))
+span_x = (max(xs) - min(xs)) + 90.0
+span_y = (max(ys) - min(ys)) + 90.0
+n_mow = 12
+mow_step = span_x / n_mow
+for mi_idx in range(n_mow):
+    mx = (cx_all - 0.5 * span_x) + (mi_idx + 0.5) * mow_step
+    slab(f"turf_{mi_idx}", mx, cy_all, 0.0, mow_step + 0.02, span_y, 0.06, -0.025,
+         mats["turf_a"] if mi_idx % 2 == 0 else mats["turf_b"], folder="Stadium")
+
+# ---- Mondo track surface tiles
 tiles = 0
 for i in range(track.n):
     a, b = track.P(i), track.P(i + 1)
@@ -191,23 +315,147 @@ for i in range(track.n):
             mats["A" if (i + t) % 2 == 0 else "B"],
         )
         tiles += 1
+    # Crisp outer sidelines + 3 inner lane dividers
+    for frac in (-0.92, -0.31, 0.31, 0.92):
+        off = track.half_width * frac
+        mid_all = 0.5 * (s0 + s1)
+        nx, ny = -d[1], d[0]
+        slab(
+            f"lane_{i}_{frac:.2f}",
+            a[0] + d[0] * mid_all + nx * off,
+            a[1] + d[1] * mid_all + ny * off,
+            math.atan2(d[1], d[0]),
+            (s1 - s0) + 0.01,
+            0.08 if abs(frac) > 0.8 else 0.04,
+            0.003,
+            SURFACE_TOP + 0.0025,
+            mats["line"] if abs(frac) > 0.8 else mats["lane"],
+        )
 
 
-def stripe(label, s, along, mat):
+def stripe(label, s, along, mat, z_off=0.004):
     p, t = track.point_at(s)
-    slab(label, p[0], p[1], math.atan2(t[1], t[0]), along, width, 0.004, SURFACE_TOP + 0.002, mat)
+    slab(label, p[0], p[1], math.atan2(t[1], t[0]), along, width, 0.004, SURFACE_TOP + z_off, mat)
 
 
-stripe("start_line", 0.0, 0.32, mats["line"])
+def checkered_line(label, s):
+    p, t = track.point_at(s)
+    yaw = math.atan2(t[1], t[0])
+    nx, ny = -t[1], t[0]
+    n_sq = 12
+    sq_w = width / n_sq
+    for r in (0, 1):
+        ds = (r - 0.5) * 0.24
+        for c_i in range(n_sq):
+            off = -0.5 * width + (c_i + 0.5) * sq_w
+            slab(
+                f"{label}_{r}_{c_i}",
+                p[0] + t[0] * ds + nx * off,
+                p[1] + t[1] * ds + ny * off,
+                yaw,
+                0.24,
+                sq_w,
+                0.004,
+                SURFACE_TOP + 0.005,
+                mats["line"] if (r + c_i) % 2 == 0 else mats["chk_blk"],
+            )
+
+
+checkered_line("start_line", 0.0)
 if not track.closed:
-    stripe("finish_line", track.length, 0.32, mats["line"])
+    checkered_line("finish_line", track.length)
+
+# Subtle starting grid row tick bars matching staggered rows at s = 0, -1.5, -3.0, -4.5
+for r_idx, row_s in enumerate((0.0, -1.5, -3.0, -4.5)):
+    if not track.closed or r_idx > 0:
+        rp, rt = track.point_at(row_s if row_s >= 0.0 or track.closed else 0.0)
+        if not track.closed and row_s < 0.0:
+            rp = (rp[0] + rt[0] * row_s, rp[1] + rt[1] * row_s)
+        ryaw = math.atan2(rt[1], rt[0])
+        nx, ny = -rt[1], rt[0]
+        for side in (-0.55, 0.55):
+            slab(f"grid_box_{r_idx}_{side:+.2f}", rp[0] + nx * side, rp[1] + ny * side, ryaw, 0.14, 0.65, 0.003,
+                 SURFACE_TOP + 0.003, mats["line"])
+
 marks = 0
 s = track.checkpoint_spacing
 while s < track.length - 0.5:
-    stripe(f"mark_{s:.0f}", s, 0.30, mats["mark"])
+    stripe(f"mark_{s:.0f}", s, 0.28, mats["mark"], z_off=0.0035)
     marks += 1
     s += track.checkpoint_spacing
-log(f"{track.name}: {tiles} tiles, {marks} checkpoint marks")
+log(f"{track.name}: {tiles} Mondo tiles, {marks} checkpoint marks")
+
+# ---- Phase 1 Stadium props (100% visual, NO_COLLISION)
+# 1. Start / Finish gantry arch
+p0, t0 = track.point_at(0.0)
+gantry_scale_y = max(1.0, (2.0 * track.half_width + 2.4) / 7.4)
+spawn_mesh(m_gantry, "Gantry_Start", p0[0], p0[1], 0.0, math.atan2(t0[1], t0[0]), (1.0, gantry_scale_y, 1.0))
+if not track.closed:
+    pf, tf = track.point_at(track.length)
+    spawn_mesh(m_gantry, "Gantry_Finish", pf[0], pf[1], 0.0, math.atan2(tf[1], tf[0]), (1.0, gantry_scale_y, 1.0))
+
+# 2. Bevelled red/white FIA rumble curbs hugging outer rail edges
+curb_step = 2.0
+curb_off = track.half_width + 0.19
+s_c = 0.0
+c_count = 0
+while s_c < track.length - 0.5:
+    cp, ct = track.point_at(s_c + 1.0)
+    cyaw = math.atan2(ct[1], ct[0])
+    nx, ny = -ct[1], ct[0]
+    for side_lbl, sgn in (("L", 1.0), ("R", -1.0)):
+        spawn_mesh(m_curb, f"Curb_{side_lbl}_{c_count}", cp[0] + nx * sgn * curb_off, cp[1] + ny * sgn * curb_off,
+                   0.0, cyaw, (1.0, 1.0, 1.0), cast_shadow=False)
+    c_count += 1
+    s_c += curb_step
+
+# 3. Slanted LED perimeter barriers outside the AudienceWorm3 patrol lane (half_width + 1.65 m)
+bar_step = 4.2
+bar_off = track.half_width + 1.65
+s_b = 2.0
+b_count = 0
+while s_b < track.length - 2.0:
+    bp, bt = track.point_at(s_b)
+    byaw = math.atan2(bt[1], bt[0])
+    nx, ny = -bt[1], bt[0]
+    for side_lbl, sgn in (("L", 1.0), ("R", -1.0)):
+        # Barrier front (-Y in Blender) faces track center: flip yaw on right side so front points inward
+        face_yaw = byaw + (0.0 if sgn > 0 else math.pi)
+        spawn_mesh(m_barrier, f"Barrier_{side_lbl}_{b_count}", bp[0] + nx * sgn * bar_off, bp[1] + ny * sgn * bar_off,
+                   0.0, face_yaw)
+    b_count += 1
+    s_b += bar_step
+
+# 4. Olympic grandstands along straight sections / flanks
+stand_off = track.half_width + 3.1
+stand_spots = (
+    [(track.length * f, 1.0) for f in (0.12, 0.25, 0.62, 0.75)]
+    + [(track.length * f, -1.0) for f in (0.18, 0.68)]
+    if track.closed
+    else [(s_v, 1.0) for s_v in (8.0, 18.0, 28.0)] + [(s_v, -1.0) for s_v in (12.0, 24.0)]
+)
+for idx, (sv, sgn) in enumerate(stand_spots):
+    if sv > track.length - 3.0:
+        continue
+    sp, st = track.point_at(sv)
+    syaw = math.atan2(st[1], st[0]) + (0.0 if sgn > 0 else math.pi)
+    nx, ny = -st[1], st[0]
+    spawn_mesh(m_stand, f"Grandstand_{idx}", sp[0] + nx * sgn * stand_off, sp[1] + ny * sgn * stand_off, 0.0, syaw)
+
+# 5. Floodlight towers at stadium corners / ends
+tower_off = track.half_width + 4.4
+tower_spots = (
+    [(track.length * f, sgn) for f, sgn in ((0.06, 1.0), (0.38, -1.0), (0.56, 1.0), (0.88, -1.0))]
+    if track.closed
+    else [(2.0, 1.0), (2.0, -1.0), (track.length * 0.5, 1.0), (track.length - 2.0, -1.0), (track.length - 2.0, 1.0)]
+)
+for idx, (tv, sgn) in enumerate(tower_spots):
+    tp, tt = track.point_at(min(max(tv, 0.0), track.length))
+    tyaw = math.atan2(tt[1], tt[0]) + (0.0 if sgn > 0 else math.pi)
+    nx, ny = -tt[1], tt[0]
+    spawn_mesh(m_tower, f"Floodlight_{idx}", tp[0] + nx * sgn * tower_off, tp[1] + ny * sgn * tower_off, 0.0, tyaw)
+
+log(f"stadium props placed: {c_count * 2} curbs, {b_count * 2} LED barriers, {len(stand_spots)} grandstands, {len(tower_spots)} floodlights")
 
 # ---- sideline UNITE v4 audience worms (dedicated MuJoCo 4.1.0 simulations; outside track rails)
 if hasattr(unreal, "RaceAudienceWorm"):
@@ -239,23 +487,41 @@ if hasattr(unreal, "RaceAudienceWorm"):
         worm.set_editor_property("initial_patrol_dir", init_dir)
     log(f"placed {len(slots)} AudienceWorm3 sideline spectators")
 
-# ---- light and air
-sun = spawn(unreal.DirectionalLight, "Sun", rot=(-42, 35, 0))
-sun.light_component.set_editor_property("intensity", 7.0)
-sun.light_component.set_editor_property("atmosphere_sun_light", True)
+# ---- Golden-hour Olympic lighting, contact shadows & ACES PostProcessVolume
+sun = spawn(unreal.DirectionalLight, "Sun", rot=(-22, 38, 0))
+sun_c = sun.light_component
+sun_c.set_editor_property("intensity", 8.5)
+sun_c.set_editor_property("light_color", unreal.Color(255, 237, 209, 255))
+sun_c.set_editor_property("atmosphere_sun_light", True)
+sun_c.set_editor_property("contact_shadow_length", 0.08)
+
 spawn(unreal.SkyLight, "SkyLight").light_component.set_editor_property("real_time_capture", True)
 spawn(unreal.SkyAtmosphere, "SkyAtmosphere")
-spawn(unreal.ExponentialHeightFog, "Fog").component.set_editor_property("fog_density", 0.01)
+spawn(unreal.ExponentialHeightFog, "Fog").component.set_editor_property("fog_density", 0.004)
+
+ppv = spawn(unreal.PostProcessVolume, "StadiumPostProcess")
+ppv.set_editor_property("unbound", True)
+ps = ppv.get_editor_property("settings")
+ps.set_editor_property("override_bloom_intensity", True)
+ps.set_editor_property("bloom_intensity", 0.45)
+ps.set_editor_property("override_bloom_threshold", True)
+ps.set_editor_property("bloom_threshold", 1.1)
+ps.set_editor_property("override_vignette_intensity", True)
+ps.set_editor_property("vignette_intensity", 0.22)
+ps.set_editor_property("override_auto_exposure_min_brightness", True)
+ps.set_editor_property("auto_exposure_min_brightness", 0.8)
+ps.set_editor_property("override_auto_exposure_max_brightness", True)
+ps.set_editor_property("auto_exposure_max_brightness", 1.4)
+ppv.set_editor_property("settings", ps)
 
 # ---- director and its chase camera, starting behind the grid
-p0, t0 = track.point_at(0.0)
 cam = spawn(
     unreal.CameraActor,
     "RaceCamera",
-    ue(p0[0] - 4.5 * t0[0], p0[1] - 4.5 * t0[1], 1.8),
+    ue(p0[0] - 4.8 * t0[0], p0[1] - 4.8 * t0[1], 1.9),
     (-18, -math.degrees(math.atan2(t0[1], t0[0])), 0),
 )
-cam.camera_component.set_editor_property("field_of_view", 70.0)
+cam.camera_component.set_editor_property("field_of_view", 72.0)
 director = spawn(unreal.RaceDirector, "RaceDirector")
 director.set_editor_property("camera", cam)
 

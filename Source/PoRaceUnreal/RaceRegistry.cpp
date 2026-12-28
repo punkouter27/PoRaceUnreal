@@ -64,7 +64,7 @@ ERacePackageRole RaceRegistry::ClassifySkill(const FString& Skill, const FString
 	{
 		return ERacePackageRole::Spectator;
 	}
-	if (Sk == TEXT("getup") || Sk == TEXT("stand_up") || Sk == TEXT("recover"))
+	if (Sk == TEXT("getup") || Sk == TEXT("get_up") || Sk == TEXT("stand_up") || Sk == TEXT("recover"))
 	{
 		return ERacePackageRole::Getup;
 	}

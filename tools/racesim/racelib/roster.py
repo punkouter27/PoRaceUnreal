@@ -17,7 +17,7 @@ CONTRACT_MAJOR = 4
 REQUIRED_PACKAGE_FILES = ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv")
 
 RACING_SKILLS = frozenset({"walk", "run", "sprint", "walk_slow", "loco", "jog", "trot"})
-GETUP_SKILLS = frozenset({"getup", "stand_up", "recover"})
+GETUP_SKILLS = frozenset({"getup", "get_up", "stand_up", "recover"})
 SPECTATOR_SKILLS = frozenset({"crawl_patrol"})
 
 # Color-blind-safe 8-slot palette (Okabe-Ito-inspired high-contrast RGB floats).

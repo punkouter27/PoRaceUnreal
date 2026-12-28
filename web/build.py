@@ -576,6 +576,14 @@ def build(dist: Path) -> str:
         shutil.copyfile(WEB / name, dist / name)
     replays = build_replays(site, dist)
     web_assets = build_roster_and_contracts(dist, version, commit)
+    # Share headless Blender 5.3 stadium GLBs with the web bundle (Phase 1 stadium parity).
+    stadium_src = ROOT / "Content" / "Art" / "Exports" / "Stadium"
+    if stadium_src.is_dir():
+        stadium_dst = dist / "stadium"
+        stadium_dst.mkdir(parents=True, exist_ok=True)
+        for glb in sorted(stadium_src.glob("*.glb")):
+            shutil.copyfile(glb, stadium_dst / glb.name)
+            web_assets.append(f"stadium/{glb.name}")
     # X-Commit on every response: the workflow (and anyone) can confirm which commit is live.
     swa = json.loads((WEB / "staticwebapp.config.json").read_text(encoding="utf-8"))
     swa.setdefault("globalHeaders", {})["x-commit"] = commit or "unknown"
