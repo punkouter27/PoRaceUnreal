@@ -129,6 +129,40 @@
       "robot_ready": false,
       "morphology_sha256_16": "ccea7b99b8459269",
       "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+    },
+    {
+      "name": "go2_hold_centre_v1",
+      "path": "unite/brains/go2_hold_centre_v1/policy.onnx",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "hold_centre",
+      "tier": "release",
+      "n_obs": 67,
+      "n_action": 12,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "policy_sha256": "f301f65ab3ae4478365b9284dfc72cb76e9636b8bcd67fa48b5f47a91b7b8d76",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+    },
+    {
+      "name": "go2_hop_in_place_v1",
+      "path": "unite/brains/go2_hop_in_place_v1/policy.onnx",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "hop_in_place",
+      "tier": "release",
+      "n_obs": 67,
+      "n_action": 12,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "policy_sha256": "7f6a888db0fea7d330f99dfe6785d89462ff11d2eba516ce930374cd1e2e1c77",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
     }
   ]
 }
