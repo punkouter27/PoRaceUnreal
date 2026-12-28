@@ -55,8 +55,15 @@ namespace
 		return O.TryGetStringField(Key, V) ? V : FString();
 	}
 
-	template <typename TContract>
-	bool VerifyUniteSidecarT(const FString& CreatureId, const FString& OnnxFullPath, FString& OutError)
+	bool VerifyUniteSidecarFields(
+		const FString& CreatureId,
+		int32 ExpectedContractVersion,
+		const char* ExpectedMujocoVersion,
+		int32 ExpectedNObs,
+		int32 ExpectedNAction,
+		bool (*VerifyHashesFn)(const char*, const char*, const char*),
+		const FString& OnnxFullPath,
+		FString& OutError)
 	{
 		// 1. Verify contracts.lock.json matches generated header (R14, R26, R46).
 		const TSharedPtr<FJsonObject> LockJson = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("contracts.lock.json")));
@@ -79,9 +86,9 @@ namespace
 			const FString LM = JsonStr(**H, TEXT("morphology_sha256"));
 			const FString LP = JsonStr(**H, TEXT("physics_sha256"));
 			const FString LMj = JsonStr(*E, TEXT("mujoco"));
-			if (Version == TContract::kContractVersion
-				&& LMj == UTF8_TO_TCHAR(TContract::kMujocoVersion)
-				&& TContract::VerifySidecarHashes(TCHAR_TO_UTF8(*LI), TCHAR_TO_UTF8(*LM), TCHAR_TO_UTF8(*LP)))
+			if (Version == ExpectedContractVersion
+				&& LMj == UTF8_TO_TCHAR(ExpectedMujocoVersion)
+				&& VerifyHashesFn(TCHAR_TO_UTF8(*LI), TCHAR_TO_UTF8(*LM), TCHAR_TO_UTF8(*LP)))
 			{
 				bLocked = true;
 			}
@@ -109,7 +116,7 @@ namespace
 		const FString SM = JsonStr(*Sc, TEXT("morphology_sha256"));
 		const FString SP = JsonStr(*Sc, TEXT("physics_sha256"));
 		if (JsonStr(*Sc, TEXT("creature")) != CreatureId
-			|| !TContract::VerifySidecarHashes(TCHAR_TO_UTF8(*SI), TCHAR_TO_UTF8(*SM), TCHAR_TO_UTF8(*SP)))
+			|| !VerifyHashesFn(TCHAR_TO_UTF8(*SI), TCHAR_TO_UTF8(*SM), TCHAR_TO_UTF8(*SP)))
 		{
 			OutError = FString::Printf(TEXT("sidecar creature or hashes do not match %s contract"), *CreatureId);
 			return false;
@@ -118,17 +125,17 @@ namespace
 		Sc->TryGetNumberField(TEXT("contract_version"), ContractVer);
 		Sc->TryGetNumberField(TEXT("n_obs"), NObs);
 		Sc->TryGetNumberField(TEXT("n_action"), NAct);
-		if (ContractVer != TContract::kContractVersion)
+		if (ContractVer != ExpectedContractVersion)
 		{
-			OutError = FString::Printf(TEXT("contract_version %d != %d"), ContractVer, TContract::kContractVersion);
+			OutError = FString::Printf(TEXT("contract_version %d != %d"), ContractVer, ExpectedContractVersion);
 			return false;
 		}
-		if (NObs != TContract::kNObs || NAct != TContract::kNAction)
+		if (NObs != ExpectedNObs || NAct != ExpectedNAction)
 		{
-			OutError = FString::Printf(TEXT("shape %d->%d != %d->%d"), NObs, NAct, TContract::kNObs, TContract::kNAction);
+			OutError = FString::Printf(TEXT("shape %d->%d != %d->%d"), NObs, NAct, ExpectedNObs, ExpectedNAction);
 			return false;
 		}
-		if (JsonStr(*Sc, TEXT("mujoco")) != UTF8_TO_TCHAR(TContract::kMujocoVersion))
+		if (JsonStr(*Sc, TEXT("mujoco")) != UTF8_TO_TCHAR(ExpectedMujocoVersion))
 		{
 			OutError = TEXT("sidecar mujoco version mismatch");
 			return false;
@@ -152,11 +159,27 @@ namespace
 	{
 		if (CreatureId == UTF8_TO_TCHAR(UniteContract_go2::kCreature))
 		{
-			return VerifyUniteSidecarT<UniteContract_go2>(CreatureId, OnnxFullPath, OutError);
+			return VerifyUniteSidecarFields(
+				CreatureId,
+				UniteContract_go2::kContractVersion,
+				UniteContract_go2::kMujocoVersion,
+				UniteContract_go2::kNObs,
+				UniteContract_go2::kNAction,
+				&UniteContract_go2::VerifySidecarHashes,
+				OnnxFullPath,
+				OutError);
 		}
 		if (CreatureId == UTF8_TO_TCHAR(UniteContract_unitree_r1_a5::kCreature))
 		{
-			return VerifyUniteSidecarT<UniteContract_unitree_r1_a5>(CreatureId, OnnxFullPath, OutError);
+			return VerifyUniteSidecarFields(
+				CreatureId,
+				UniteContract_unitree_r1_a5::kContractVersion,
+				UniteContract_unitree_r1_a5::kMujocoVersion,
+				UniteContract_unitree_r1_a5::kNObs,
+				UniteContract_unitree_r1_a5::kNAction,
+				&UniteContract_unitree_r1_a5::VerifySidecarHashes,
+				OnnxFullPath,
+				OutError);
 		}
 		OutError = FString::Printf(TEXT("unsupported UNITE creature %s"), *CreatureId);
 		return false;
@@ -529,7 +552,7 @@ bool URacerController::BindTestbed(mjModel* m, mjData* d)
 	}
 	Racers.Add(MoveTemp(Racer));
 	UE_LOG(LogRace, Log, TEXT("racer bound: %s, nq %d nv %d nu %d nbody %d, mode %s, command (%.2f, %.2f, %.2f), record %lld steps"),
-		bOk ? TEXT("ok") : TEXT("FAILED"), m->nq, m->nv, m->nu, m->nbody,
+		bOk ? TEXT("ok") : TEXT("FAILED"), (int32)m->nq, (int32)m->nv, (int32)m->nu, (int32)m->nbody,
 		Mode == ERaceControlMode::Replay ? TEXT("Replay") : TEXT("Policy"), Command.X, Command.Y, Command.Z, RecordSteps);
 	return bOk;
 }

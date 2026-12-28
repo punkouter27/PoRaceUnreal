@@ -202,7 +202,7 @@ bool ARaceAudienceWorm::InitMuJoCo(FString& OutError)
 
 	ResetPoseToStart();
 	UE_LOG(LogRace, Display, TEXT("[AudienceWorm] MuJoCo %s loaded audience_worm3 (nbody=%d ngeom=%d nu=%d timestep=%.4f)"),
-		UTF8_TO_TCHAR(mj_versionString()), Model->nbody, Model->ngeom, Model->nu, Model->opt.timestep);
+		UTF8_TO_TCHAR(mj_versionString()), (int32)Model->nbody, (int32)Model->ngeom, (int32)Model->nu, Model->opt.timestep);
 	return true;
 }
 
