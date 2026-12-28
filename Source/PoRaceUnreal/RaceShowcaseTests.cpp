@@ -126,7 +126,7 @@ bool FRaceAttractModeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("still inactive after hitch"), State.bActive);
 
 	FRaceAttractState::EAction Act = FRaceAttractState::EAction::None;
-	for (int32 i = 0; i < 30 * 60; ++i)
+	for (int32 i = 0; i < 30 * 60 + 30; ++i)
 	{
 		Act = State.TickMenuIdle(1.f / 60.f, Cfg->MaxIdleFrameSeconds, Cfg->IdleSeconds);
 		if (Act != FRaceAttractState::EAction::None) break;

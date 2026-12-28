@@ -35,7 +35,7 @@ PASCAL = "".join(w.capitalize() for w in TRACK.split("_"))
 LEVEL = f"/Game/Project/Environments/Levels/L_{PASCAL}"
 FOLDER = f"/Game/Project/Environments/Tracks/{PASCAL}"
 BP = f"{FOLDER}/BP_{PASCAL}_Track"
-OPEN_END = 6.0  # m of drawn surface past each end of an open track (as the rails)
+OPEN_END = 8.0  # m of drawn surface past each end of an open track (as the rails)
 SURFACE_TOP = 0.002  # m: the drawn surface sits 2 mm above MuJoCo's floor plane (no z-fighting; the feet hide it)
 
 

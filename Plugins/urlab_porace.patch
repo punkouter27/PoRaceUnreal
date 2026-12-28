@@ -1,7 +1,7 @@
 From 87046f081a90fba75c0205b21f76d44602560c90 Mon Sep 17 00:00:00 2001
 From: PoSlap <punkouter26@gmail.com>
 Date: Wed, 21 Oct 2026 14:28:05 -0400
-Subject: [PATCH 01/14] Pin MuJoCo to 3.10.0 (match PoSlap trainer)
+Subject: [PATCH 01/15] Pin MuJoCo to 3.10.0 (match PoSlap trainer)
 
 ---
  third_party/MuJoCo/src | 2 +-
@@ -21,7 +21,7 @@ index 67a1ea6..28009f9 160000
 From ff9cb5e1551d0e40b9b0b17daad685f55f62b0fc Mon Sep 17 00:00:00 2001
 From: PoSlap <punkouter26@gmail.com>
 Date: Wed, 21 Oct 2026 14:50:39 -0400
-Subject: [PATCH 02/14] UE 5.8: JSON object keys are FSharedString
+Subject: [PATCH 02/15] UE 5.8: JSON object keys are FSharedString
 
 ---
  .../URLab/Private/Bridge/MsgpackHelpers.cpp   |  2 +-
@@ -145,7 +145,7 @@ index 9758d6f..2f812b9 100644
 From 46ecabfc078066311ac521e31feafdcb0c271072 Mon Sep 17 00:00:00 2001
 From: PoSlap <punkouter26@gmail.com>
 Date: Wed, 21 Oct 2026 14:51:00 -0400
-Subject: [PATCH 03/14] UE 5.8: remaining FSharedString keys
+Subject: [PATCH 03/15] UE 5.8: remaining FSharedString keys
 
 ---
  Source/URLab/Private/Bridge/RpcDispatcher.cpp | 4 ++--
@@ -180,7 +180,7 @@ index 2f812b9..a9adf88 100644
 From fba44c2a285b14272ad83e2d7002ccde47bea7c0 Mon Sep 17 00:00:00 2001
 From: punkouter26 <punkouter26@gmail.com>
 Date: Sun, 25 Oct 2026 12:19:00 -0400
-Subject: [PATCH 04/14] feat(android): add Android arm64-v8a build support for
+Subject: [PATCH 04/15] feat(android): add Android arm64-v8a build support for
  MuJoCo 3.10.0
 
 ---
@@ -368,7 +368,7 @@ index 0000000..8ce516f
 From f8ab765f66fdf6103c7ecbee4d9a2a75d7df2844 Mon Sep 17 00:00:00 2001
 From: PoSlap <punkouter26@gmail.com>
 Date: Mon, 26 Oct 2026 04:09:43 -0400
-Subject: [PATCH 05/14] Android: stub libzmq/CoACD headers, package
+Subject: [PATCH 05/15] Android: stub libzmq/CoACD headers, package
  libmujoco.so
 
 The dev bridge (ZMQ) and mesh decomposition (CoACD) have no Android build;
@@ -479,7 +479,7 @@ index 0000000..a152b3f
 From b644adb97887d01dd82c5b0e1e8196402a830a96 Mon Sep 17 00:00:00 2001
 From: PoSlap <punkouter26@gmail.com>
 Date: Mon, 26 Oct 2026 10:14:25 -0400
-Subject: [PATCH 06/14] Android: 16 KB page-aligned libmujoco.so (Android 15+)
+Subject: [PATCH 06/15] Android: 16 KB page-aligned libmujoco.so (Android 15+)
 
 ---
  third_party/MuJoCo/build_android.ps1 | 2 ++
@@ -509,7 +509,7 @@ index 8ce516f..380c80b 100644
 From 8479b73a4d6ffc1205cc84a020457141de0544b8 Mon Sep 17 00:00:00 2001
 From: punko <punko@users.noreply.github.com>
 Date: Fri, 30 Oct 2026 16:59:41 -0400
-Subject: [PATCH 07/14] Twist controller: don't cache input assets in
+Subject: [PATCH 07/15] Twist controller: don't cache input assets in
  GC-invisible statics
 
 AMjArticulation::PostInitializeComponents kept IMC_TwistControl, IA_TwistMove and IA_TwistTurn in
@@ -555,7 +555,7 @@ index 3b9dc2a..bb93761 100644
 From 7497cd08146a89db2a25211505b4ca8ca51352eb Mon Sep 17 00:00:00 2001
 From: punko <punko@users.noreply.github.com>
 Date: Fri, 30 Oct 2026 18:48:06 -0400
-Subject: [PATCH 08/14] Build joints and bodies in Blueprint authoring order
+Subject: [PATCH 08/15] Build joints and bodies in Blueprint authoring order
 
 GetAttachChildren() order is rebuilt at load and differs in cooked builds
 (siblings come back name-sorted), which reorders the joints inside a body
@@ -683,7 +683,7 @@ index 97be0f3..18aba53 100644
 From 26413b7de9780dedd69f56f7634784ae837bb4ae Mon Sep 17 00:00:00 2001
 From: punkouter27 <punkouter27@gmail.com>
 Date: Tue, 10 Nov 2026 10:06:42 -0500
-Subject: [PATCH 09/14] Pin MuJoCo to 4.0.0 (match PoRace trainer)
+Subject: [PATCH 09/15] Pin MuJoCo to 4.0.0 (match PoRace trainer)
 
 ---
  third_party/MuJoCo/src | 2 +-
@@ -703,7 +703,7 @@ index 28009f9..ac60eae 160000
 From 3dc3c436b4a8a29dcedc3c803efd297464c7ddf2 Mon Sep 17 00:00:00 2001
 From: punkouter27 <punkouter27@gmail.com>
 Date: Tue, 10 Nov 2026 10:51:28 -0500
-Subject: [PATCH 10/14] MuJoCo 4.0: limit flags are mjtLimited, active and
+Subject: [PATCH 10/15] MuJoCo 4.0: limit flags are mjtLimited, active and
  actgravcomp are bools
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -794,7 +794,7 @@ index 4e89d8d..e636615 100644
 From e1682e15c1a0aaa12a57996ccdb2c2cf3b903654 Mon Sep 17 00:00:00 2001
 From: punkouter27 <punkouter27@gmail.com>
 Date: Tue, 10 Nov 2026 14:29:07 -0500
-Subject: [PATCH 11/14] MjBody: skip a frame drawn before the first snapshot
+Subject: [PATCH 11/15] MjBody: skip a frame drawn before the first snapshot
  instead of disabling the body
 
 After a level travel the game can draw before the physics thread publishes its
@@ -830,7 +830,7 @@ index 27450df..e700f86 100644
 From f9c161de7a53fc0aca5402bfecb7359613e7b76f Mon Sep 17 00:00:00 2001
 From: setup_urlab <setup_urlab@localhost>
 Date: Wed, 2 Dec 2026 13:09:21 -0500
-Subject: [PATCH 12/14] Pin MuJoCo to 4.1.0 (UNITE v3 contract, R17)
+Subject: [PATCH 12/15] Pin MuJoCo to 4.1.0 (UNITE v3 contract, R17)
 
 ---
  third_party/MuJoCo/src | 2 +-
@@ -850,7 +850,7 @@ index ac60eae..86d5b44 160000
 From 425a328a65c7ac209d84e5180fec1f8b4999ba19 Mon Sep 17 00:00:00 2001
 From: setup_urlab <setup_urlab@localhost>
 Date: Wed, 2 Dec 2026 13:09:21 -0500
-Subject: [PATCH 13/14] MuJoCo 4.1: per-geom and per-flex solmix removed
+Subject: [PATCH 13/15] MuJoCo 4.1: per-geom and per-flex solmix removed
  (mjsGeom.solmix, geom_solmix)
 
 ---
@@ -914,7 +914,7 @@ index 1c782c2..fe26cdd 100644
 From 51244d025bb5e687c0dd388770f34a4266458d28 Mon Sep 17 00:00:00 2001
 From: setup_urlab <setup_urlab@localhost>
 Date: Sun, 27 Dec 2026 20:13:54 -0500
-Subject: [PATCH 14/14] UE 5.9: cast MuJoCo 4.1 64-bit counts to int32 for %d
+Subject: [PATCH 14/15] UE 5.9: cast MuJoCo 4.1 64-bit counts to int32 for %d
  format strings
 
 ---
@@ -1049,6 +1049,120 @@ index 571610e..3fbe273 100644
  
  		TestEqual(TEXT("Should have 3 bodies"), (int32)M->nbody, 3);
  		TestEqual(TEXT("Should have 3 geoms"), (int32)M->ngeom, 3);
+-- 
+2.56.1.windows.2
+
+
+From 28c41f237cd7240c3f2ea8a3ca92637a166f7e62 Mon Sep 17 00:00:00 2001
+From: setup_urlab <setup_urlab@localhost>
+Date: Sun, 27 Dec 2026 20:28:24 -0500
+Subject: [PATCH 15/15] URLab: inherit geom type across nested defaults & bump
+ SHM publish stride to 64 KiB
+
+---
+ .../Public/Transport/ShmPublishTransport.h    |  8 +--
+ .../URLabEditor/Private/MujocoXmlParser.cpp   | 64 +++++++++++--------
+ 2 files changed, 40 insertions(+), 32 deletions(-)
+
+diff --git a/Source/URLab/Public/Transport/ShmPublishTransport.h b/Source/URLab/Public/Transport/ShmPublishTransport.h
+index 6cc1a0e..843f40d 100644
+--- a/Source/URLab/Public/Transport/ShmPublishTransport.h
++++ b/Source/URLab/Public/Transport/ShmPublishTransport.h
+@@ -44,11 +44,11 @@ class URLAB_API UURLabShmPublishTransport : public UURLabPublishTransport
+ public:
+ 	UURLabShmPublishTransport() = default;
+ 
+-	/** Per-buffer slot size, default 16 KiB. State snapshots for normal
+-	 *  scenes are well under 4 KiB; 16 KiB gives generous headroom for
+-	 *  full-observation level + many articulations. */
++	/** Per-buffer slot size, default 64 KiB. State snapshots for normal
++	 *  scenes are well under 4 KiB; 64 KiB gives headroom for
++	 *  full-observation multi-robot (8-slot) scenes. */
+ 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "URLab|SHM")
+-	int32 BufferStride = 16 * 1024;
++	int32 BufferStride = 64 * 1024;
+ 
+ 	/** Optional explicit session id. If empty (default), the publisher
+ 	 *  uses the manager's `StepDispatcher` session id when available, or
+diff --git a/Source/URLabEditor/Private/MujocoXmlParser.cpp b/Source/URLabEditor/Private/MujocoXmlParser.cpp
+index f86f74a..d16c691 100644
+--- a/Source/URLabEditor/Private/MujocoXmlParser.cpp
++++ b/Source/URLabEditor/Private/MujocoXmlParser.cpp
+@@ -448,38 +448,46 @@ void UMujocoGenerationAction::ImportNodeRecursive(const FXmlNode* Node, USCS_Nod
+ 					SearchClass = ParentBody->childclass;
+ 				}
+ 			}
+-			if (!SearchClass.IsEmpty() && CreatedDefaultNodes.Contains(SearchClass))
+-			{
+-				if (USCS_Node* DefNode = CreatedDefaultNodes[SearchClass])
++			TSet<FString> VisitedDefaults;
++			while (!SearchClass.IsEmpty() && !VisitedDefaults.Contains(SearchClass) && TypeStr.IsEmpty())
++			{
++				VisitedDefaults.Add(SearchClass);
++				USCS_Node* const* FoundDef = CreatedDefaultNodes.Find(SearchClass);
++				if (!FoundDef || !*FoundDef)
++					break;
++				USCS_Node* DefNode = *FoundDef;
++				for (USCS_Node* DefChild : DefNode->ChildNodes)
+ 				{
+-					for (USCS_Node* DefChild : DefNode->ChildNodes)
++					UMjGeom* DefGeom = Cast<UMjGeom>(DefChild->ComponentTemplate);
++					if (!DefGeom || !DefGeom->bOverride_Type)
++						continue;
++					switch (DefGeom->Type)
+ 					{
+-						UMjGeom* DefGeom = Cast<UMjGeom>(DefChild->ComponentTemplate);
+-						if (!DefGeom)
+-							continue;
+-						switch (DefGeom->Type)
+-						{
+-							case EMjGeomType::Box:
+-								TypeStr = TEXT("box");
+-								break;
+-							case EMjGeomType::Sphere:
+-								TypeStr = TEXT("sphere");
+-								break;
+-							case EMjGeomType::Capsule:
+-								TypeStr = TEXT("capsule");
+-								break;
+-							case EMjGeomType::Cylinder:
+-								TypeStr = TEXT("cylinder");
+-								break;
+-							case EMjGeomType::Plane:
+-								TypeStr = TEXT("plane");
+-								break;
+-							default:
+-								break;
+-						}
+-						break;
++						case EMjGeomType::Box:
++							TypeStr = TEXT("box");
++							break;
++						case EMjGeomType::Sphere:
++							TypeStr = TEXT("sphere");
++							break;
++						case EMjGeomType::Capsule:
++							TypeStr = TEXT("capsule");
++							break;
++						case EMjGeomType::Cylinder:
++							TypeStr = TEXT("cylinder");
++							break;
++						case EMjGeomType::Ellipsoid:
++							TypeStr = TEXT("ellipsoid");
++							break;
++						case EMjGeomType::Plane:
++							TypeStr = TEXT("plane");
++							break;
++						default:
++							break;
+ 					}
++					break;
+ 				}
++				UMjDefault* DefComp = Cast<UMjDefault>(DefNode->ComponentTemplate);
++				SearchClass = DefComp ? DefComp->ParentClassName : FString();
+ 			}
+ 		}
+ 
 -- 
 2.56.1.windows.2
 

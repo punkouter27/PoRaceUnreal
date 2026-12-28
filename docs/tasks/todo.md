@@ -19,21 +19,21 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 
 ## Slice U2 — 8-Player Staggered Grid, Duplicate Slots & Fall-Recovery (`getup`) Hook
 - [x] U2.1 Update `build_track_model.py` and `racelib/track.py` / `RaceTrack.cpp` for staggered 8-slot grid (`slot0_`..`slot7_`) fitting `planar_sprint` and `flat_oval`
-- [x] U2.2 Support duplicate creature instances (`slot0_`..`slot7_`) and mixed `go2` + `unitree_r1_a5` fields in `race.py`, `RacerController.cpp`, and track XML/fingerprints (`RacerHumanoid.{h,cpp}` added; UE C++ compile pending UE 5.8 workstation)
+- [x] U2.2 Support duplicate creature instances (`slot0_`..`slot7_`) and mixed `go2` + `unitree_r1_a5` fields in `race.py`, `RacerController.cpp`, and track XML/fingerprints (`RacerHumanoid.{h,cpp}` added; compiled and verified in UE 5.9)
 - [x] U2.3 Add optional verified UNITE v4 `getup` brain slot and `Running <-> Recovering` state machine hook in `UniteRacer` / `Go2Racer` / `FGo2Racer` / `FHumanoidRacer` (5 s checkpoint reset fallback when absent)
 - [x] U2.4 Expand live standings & results data structures/UI from 6 rows to 8 rows (`RaceHUDUi.cpp`)
 - [x] U2.5 Run 8-slot mixed `planar_sprint` and `flat_oval` tests + forced-flip fallback & `getup` transition tests
 
 ## Slice U3 — Easy 8-Slot Main Menu, Quick Start & 8-Place Results (Unreal)
-- [x] U3.1 Redesign `RaceHUDUi.cpp` Main Menu with 8 selectable racer slots (duplicates allowed), map picker, lap stepper, **START**, and one-tap **Quick Start** (UE 5.8 compile pending)
+- [x] U3.1 Redesign `RaceHUDUi.cpp` Main Menu with 8 selectable racer slots (duplicates allowed), map picker, lap stepper, **START**, and one-tap **Quick Start**
 - [x] U3.2 Disable **START** and **Quick Start** with clear explanation when 0 eligible racers exist
 - [x] U3.3 Update live race HUD (1st–8th standings, `RECOVERING` status, lap/time, `CAM` mode toggle, pause) and 8-place results card (`Rematch`, `Next Track`, `Main Menu`)
-- [x] U3.4 Update `-RaceUiTest` checks for 8-slot picker, duplicates, Quick Start, 0-racer gate, landscape (`1280×720`) and portrait (`540×1170`) layout (visual run pending UE 5.8 workstation in Slice U7)
+- [x] U3.4 Update `-RaceUiTest` checks for 8-slot picker, duplicates, Quick Start, 0-racer gate, landscape (`1280×720`) and portrait (`540×1170`) layout (both passed in UE 5.9 with 0 check failures)
 
 ## Slice U4 — 30-Second Attract Mode (Unreal)
-- [x] U4.1 Trigger **Quick Start** 8-player race (`?Attract=1`) after 30 s idle on Main Menu in `URaceShowcaseSubsystem` / `ARaceHUD` (UE 5.8 compile pending)
+- [x] U4.1 Trigger **Quick Start** 8-player race (`?Attract=1`) after 30 s idle on Main Menu in `URaceShowcaseSubsystem` / `ARaceHUD`
 - [x] U4.2 Auto-cycle next Quick Start race after 6 s on results card when `Attract=1`; exit to Main Menu on any input
-- [x] U4.3 Add automation test `PoRace.Showcase.AttractMode` verifying idle trigger, 6 s dwell cycle, and input cancellation (run on UE 5.8 workstation in Slice U7)
+- [x] U4.3 Add automation test `PoRace.Showcase.AttractMode` verifying idle trigger, 6 s dwell cycle, and input cancellation (passed in UE 5.9)
 
 ## Slice U5 — Landscape Web App Parity (MuJoCo WASM + ONNX Runtime Web)
 - [x] U5.1 Emit `web/dist/contract.gen.js`, `web/dist/data/roster.gen.json`, and lightweight physics-faithful UNITE model templates (`models/{go2,unitree_r1_a5,audience_worm3}.xml`) from `web/build.py`
@@ -45,11 +45,11 @@ Mark `[x]` when done. Active plan: [`docs/tasks/plan.md`](plan.md). Product requ
 ## Slice U6 — UNITE Stand-Up (`getup`) Brains & R1 Model Deployment Integration
 - [ ] U6.1 *(External in `PoPunkouterSoftware/unite`)* Train, evaluate, verify (`verify_policy.py --check --write --require-card`), and publish `go2_getup` and `r1_getup`
 - [~] U6.2 `unite/models/unitree_r1_a5/` deployed via `brains.py deploy-model` (40 files) and `unitree_r1_a5_walk_slow_v1` fetched; pending `getup` brains from `PoPunkouterSoftware/unite`
-- [x] U6.3 Add `Source/PoRaceUnreal/RacerHumanoid.{h,cpp}` (`unitree_r1_a5`, 131→28, zero Chaos, UE 5.8 compile pending)
+- [x] U6.3 Add `Source/PoRaceUnreal/RacerHumanoid.{h,cpp}` (`unitree_r1_a5`, 131→28, zero Chaos, compiled and verified in UE 5.9)
 - [ ] U6.4 Run forced-flip recovery tests (`>= 9/10`) for `go2` and `unitree_r1_a5` using `tools/racesim/check_getup.py` (selftest green; awaiting trained `getup` brains)
 
-## Slice U7 — UE 5.8 Cooked Levels, Portrait Android Build & E2E Verification
-- [ ] U7.1 Compile `PoRaceUnrealEditor Win64 Development` with 0 errors/warnings on UE 5.8 workstation
-- [ ] U7.2 Run `scripts/build_track.py` to rebuild `L_PlanarSprint`, `L_FlatOval`, `BP_*_Track`, and clear stale `MuJoCoImports`
-- [ ] U7.3 Run `scripts/verify_all.ps1 -Unreal`, `-RaceUiTest` (`1280×720` & `540×1170`), and `Automation RunTests PoRace`
+## Slice U7 — UE 5.9 Cooked Levels, Portrait Android Build & E2E Verification
+- [x] U7.1 Compile `PoRaceUnrealEditor Win64 Development` on UE 5.9 (`Result: Succeeded`, `EXIT=0`)
+- [x] U7.2 Run `scripts/build_track.py` (`OPEN_END = 8.0`) to rebuild `L_PlanarSprint`, `L_FlatOval`, and `BP_*_Track` in UE 5.9 (URLab nested-default geom type fix + 64 KiB SHM stride; `0 names missing`, `0` Chaos-simulating components)
+- [~] U7.3 `-RaceUiTest` (`1280×720` & `540×1170`, 0 check failures, 0.000–0.001 cm marker precision) and `Automation RunTests PoRace` (4/4 pass) verified on UE 5.9; full `scripts/verify_all.ps1 -Unreal` parity/regression optional next
 - [ ] U7.4 Verify Android portrait build and cross-platform seed consistency with Landscape Web

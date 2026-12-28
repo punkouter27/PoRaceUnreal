@@ -31,6 +31,11 @@ Web/dist/
 # URLab's importer converts each .obj it imports to a .glb beside it
 data/assets/**/*.glb
 data/assets/**/*_ue.xml
+unite/models/**/*.glb
+data/assets/tracks/*.obj
+data/assets/tracks/*.STL
+data/assets/tracks/*.stl
+Content/MuJoCoImports/
 
 # Local clone of the URLab plugin (own git repo, ~2.3 GB with build output); not part of this repo
 Plugins/UnrealRoboticsLab/
