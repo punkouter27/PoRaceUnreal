@@ -106,6 +106,20 @@
       "deployed_at": "2026-12-29T21:00:11Z",
       "source_commit": "58a55782a8e254a4db9dfd229c107cb38fa117eb",
       "source_dirty": false
+    },
+    "armored_racing_crab": {
+      "model_sha256": "c1b3889fcc13398e8585f5c75d84e2ad2f886674cdd968ed69cbdff179c1c902",
+      "interface_sha256_16": "44e72a469e502288",
+      "morphology_sha256_16": "5ee9d853a1495a33",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "files": 7,
+      "brains": [
+        "armored_racing_crab_grid_stand_v1",
+        "armored_racing_crab_track_sprint_v1"
+      ],
+      "deployed_at": "2026-12-29T21:02:00Z",
+      "source_commit": "58a55782a8e254a4db9dfd229c107cb38fa117eb",
+      "source_dirty": false
     }
   },
   "data": {

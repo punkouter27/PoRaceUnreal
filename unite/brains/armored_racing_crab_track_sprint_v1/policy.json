@@ -1,0 +1,33 @@
+{
+  "policy_name": "policy",
+  "creature": "armored_racing_crab",
+  "n_obs": 115,
+  "n_action": 24,
+  "opset": 17,
+  "input": "obs[1, 115]",
+  "output": "actions[1, 24]",
+  "interface_sha256": "44e72a469e502288b74e38e690d0c67250459acbf848e82fceb04debc8667fbc",
+  "interface_sha256_16": "44e72a469e502288",
+  "morphology_sha256": "5ee9d853a1495a33716d744f46fcf30cb5cb00d949dbb20781eda6aae7f790d2",
+  "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+  "policy_sha256": "761b6a88bbe1f59d3aaa0e63131a0b63e418978948cc50388413795d32180374",
+  "mujoco": "4.1.0",
+  "contract_version": 4,
+  "unite_version": "v4.0",
+  "contract_path": "PoPunkouterSoftware/unite/creatures/armored_racing_crab/contract.json",
+  "status": "conforming",
+  "training_card": "policy.training.json",
+  "training_card_sha256": "fe33a57a2bbc1bdeefa46acb62aa8132476ecda9d0410aa43f66ac5315a38f11",
+  "envelope_version": 6,
+  "envelope_sha256_16": "e596a4b47a4d360a",
+  "tier": "release",
+  "skill": "walk",
+  "scope": "portable",
+  "ready": true,
+  "not_ready_reasons": [],
+  "portable": true,
+  "robot_ready": false,
+  "not_robot_ready_reasons": [
+    "tier 'release' is not 'robot'; a physical robot needs tier robot (R43)"
+  ]
+}
