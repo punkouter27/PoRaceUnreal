@@ -251,39 +251,122 @@ void ARaceHUD::DrawHUD()
 			Text(TelStr, Pad, TelY, TelColor, 12.f * S, false, false, TEXT("BL"));
 		}
 
-		// top left: translucent frosted backing for >= 4.5:1 contrast over bright stadium barriers
+		// top left: F1-style timing tower (rank arrows, gap to leader, speed, tactical intent)
 		const float RowStep = bPortrait ? 22.f * S : 26.f * S;
-		const float FontSz = bPortrait ? 14.f * S : 16.f * S;
-		const float BoxW = bPortrait ? 310.f * S : 350.f * S;
+		const float FontSz = bPortrait ? 13.f * S : 15.f * S;
+		const float BoxW = bPortrait ? 328.f * S : 386.f * S;
 		const float BoxH = 44.f * S + RowStep * Race.Rows.Num() + 26.f * S;
-		FCanvasTileItem StandBg(FVector2D(Pad - 8.f * S, Pad - 6.f * S), FVector2D(BoxW, BoxH), FLinearColor(0.04f, 0.06f, 0.10f, 0.72f));
+		FCanvasTileItem StandBg(FVector2D(Pad - 8.f * S, Pad - 6.f * S), FVector2D(BoxW, BoxH), FLinearColor(0.04f, 0.06f, 0.10f, 0.76f));
 		StandBg.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(StandBg);
+
+		if (LastRankSampleAt < 0.0 || Now - LastRankSampleAt > 0.6)
+		{
+			LastRankSampleAt = Now;
+			for (int32 i = 0; i < Race.Rows.Num(); ++i)
+			{
+				const FString& Key = Race.Rows[i].Name;
+				if (const int32* Old = PrevRanks.Find(Key); Old && *Old != i) RankDelta.Add(Key, *Old - i);
+				PrevRanks.Add(Key, i);
+			}
+		}
 
 		int32 Lap = 1;
 		for (const FRaceHudRow& R : Race.Rows) if (R.FinishTime < 0.0) { Lap = FMath::Min(R.Lap + 1, Race.Laps); break; }
 		const FString Title = (Race.Laps > 1 ? FString::Printf(TEXT("%s  ·  Lap %d/%d"), *Race.Track, Lap, Race.Laps) : Race.Track) + (Race.bHandicap ? TEXT("  ·  handicap") : TEXT(""));
-		Text(Title, Pad, Pad, FLinearColor::White, 20.f * S, false, false, TEXT("TL"));
-		float Y = Pad + 38.f * S;
+		Text(Title, Pad, Pad, FLinearColor::White, 19.f * S, false, false, TEXT("TL"));
+		const double LeadDist = Race.Rows.Num() > 0 ? Race.Rows[0].Distance : 0.0;
+		float Y = Pad + 36.f * S;
 		for (int32 i = 0; i < Race.Rows.Num(); ++i)
 		{
 			const FRaceHudRow& R = Race.Rows[i];
-			const FString Status = R.FinishTime >= 0.0 ? FString::Printf(TEXT("%.2f s"), R.FinishTime)
-				: FString::Printf(TEXT("%.0f m%s"), R.Distance, R.bGettingUp ? TEXT("  RECOVERING") : R.State == ERacerState::Stumble ? TEXT("  stumble")
-					: R.Intent.IsEmpty() ? TEXT("") : *(TEXT("  ") + R.Intent));
-			Text(FString::Printf(TEXT("%d. %s"), i + 1, *R.Name), Pad, Y, R.Color, FontSz, false, false, TEXT("TL"));
-			Text(Status, Pad + (bPortrait ? 162.f : 186.f) * S, Y, FLinearColor(0.92f, 0.92f, 0.92f), FontSz, false, false, TEXT("TL"));
+			const int32 Delta = RankDelta.FindRef(R.Name);
+			const FString Arrow = Delta > 0 ? TEXT("▲") : Delta < 0 ? TEXT("▼") : TEXT("·");
+			const FLinearColor ArrowCol = Delta > 0 ? FLinearColor(0.25f, 0.90f, 0.55f) : Delta < 0 ? FLinearColor(1.f, 0.35f, 0.30f) : FLinearColor(0.6f, 0.65f, 0.72f);
+			Text(Arrow, Pad, Y, ArrowCol, FontSz * 0.85f, false, false, TEXT("TL"));
+			Text(FString::Printf(TEXT("%d. %s"), i + 1, *R.Name), Pad + 16.f * S, Y, R.Color, FontSz, false, false, TEXT("TL"));
+			const FString GapStr = R.FinishTime >= 0.0 ? FString::Printf(TEXT("%.2fs"), R.FinishTime)
+				: (i == 0 ? TEXT("LEAD") : FString::Printf(TEXT("-%.1fm"), LeadDist - R.Distance));
+			const FString Status = R.FinishTime >= 0.0 ? GapStr
+				: FString::Printf(TEXT("%s  %.1fm/s%s"), *GapStr, R.Speed,
+					R.bGettingUp ? TEXT("  REC") : R.State == ERacerState::Stumble ? TEXT("  ~") : R.Intent.IsEmpty() ? TEXT("") : *(TEXT("  ") + R.Intent));
+			Text(Status, Pad + (bPortrait ? 156.f : 184.f) * S, Y, FLinearColor(0.92f, 0.92f, 0.92f), FontSz * 0.92f, false, false, TEXT("TL"));
 			Y += RowStep;
 		}
-		Text(FString::Printf(TEXT("%.2f s"), Race.RaceTime), Pad, Y + 6.f * S, FLinearColor(0.92f, 0.92f, 0.92f), 16.f * S, false, false, TEXT("TL"));
+		Text(FString::Printf(TEXT("%.2f s"), Race.RaceTime), Pad, Y + 6.f * S, FLinearColor(0.92f, 0.92f, 0.92f), 15.f * S, false, false, TEXT("TL"));
+
+		// Desktop landscape mini live track radar (bottom-right above version stamp)
+		if (!bPortrait && Race.Phase == ERacePhase::Racing && Race.Total > 1.0)
+		{
+			const float RW = 136.f * S, RH = 68.f * S;
+			const float RX = W - Pad - RW, RY = H - Pad - RH - 30.f * S;
+			FCanvasTileItem RadarBg(FVector2D(RX, RY), FVector2D(RW, RH), FLinearColor(0.04f, 0.06f, 0.10f, 0.72f));
+			RadarBg.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(RadarBg);
+			const float BarY = RY + RH * 0.5f;
+			FCanvasTileItem BarLine(FVector2D(RX + 10.f * S, BarY - 1.f), FVector2D(RW - 20.f * S, 2.f), FLinearColor(0.45f, 0.52f, 0.65f, 0.75f));
+			BarLine.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(BarLine);
+			for (int32 i = Race.Rows.Num() - 1; i >= 0; --i)
+			{
+				const float Frac = FMath::Clamp(static_cast<float>(Race.Rows[i].Distance / Race.Total), 0.f, 1.f);
+				const float DX = RX + 10.f * S + Frac * (RW - 20.f * S);
+				const float DY = BarY + (static_cast<float>(i % 2) * 2.f - 1.f) * 8.f * S;
+				FCanvasTileItem Dot(FVector2D(DX - 4.f * S, DY - 4.f * S), FVector2D(8.f * S, 8.f * S), Race.Rows[i].Color);
+				Canvas->DrawItem(Dot);
+			}
+			Text(TEXT("PROGRESS"), RX + RW * 0.5f, RY + 4.f * S, FLinearColor(0.75f, 0.80f, 0.90f), 9.f * S, true, false);
+		}
 	}
 
-	// centre: the racer intro, the countdown, GO (strictly sim-time so GO! never lingers past 1.2 s)
+	// Battle lower-third pill & 0.25x Replay badge
+	if (Race.Phase == ERacePhase::Racing)
+	{
+		if (TActorIterator<ARaceDirector> It(GetWorld()); It)
+		{
+			if (It->IsReplayActive())
+			{
+				const float BY = bPortrait ? H - Pad - 86.f * S : Pad + 32.f * S;
+				FCanvasTileItem RepBg(FVector2D(0.5f * W - 92.f * S, BY - 3.f * S), FVector2D(184.f * S, 24.f * S), FLinearColor(0.72f, 0.12f, 0.14f, 0.88f));
+				RepBg.BlendMode = SE_BLEND_Translucent;
+				Canvas->DrawItem(RepBg);
+				Text(TEXT("0.25x  REPLAY"), 0.5f * W, BY, FLinearColor::White, 13.f * S, true, false);
+			}
+			else if (!It->GetActiveBattleText().IsEmpty())
+			{
+				const float BY = bPortrait ? H - Pad - 86.f * S : Pad + 32.f * S;
+				FCanvasTileItem BatBg(FVector2D(0.5f * W - 185.f * S, BY - 3.f * S), FVector2D(370.f * S, 24.f * S), FLinearColor(0.16f, 0.12f, 0.04f, 0.86f));
+				BatBg.BlendMode = SE_BLEND_Translucent;
+				Canvas->DrawItem(BatBg);
+				Text(It->GetActiveBattleText(), 0.5f * W, BY, FLinearColor(1.f, 0.85f, 0.22f), 12.f * S, true, false);
+			}
+		}
+	}
+
+	// centre: racer intro, F1 5-red-lights countdown sequence, GO! (sim-time)
 	if (Race.IntroLeft > 0.0) DrawIntro(W, H, S);
-	else if (Race.Phase == ERacePhase::Countdown) { Text(FString::FromInt(FMath::Max(1, FMath::CeilToInt(Race.CountdownLeft))), 0.5f * W, 0.26f * H, FLinearColor(1.f, 0.85f, 0.2f), 90.f * S, true, false, TEXT("C")); }
+	else if (Race.Phase == ERacePhase::Countdown)
+	{
+		const int32 Rem = FMath::Max(1, FMath::CeilToInt(Race.CountdownLeft));
+		const int32 Lit = FMath::Clamp(6 - Rem, 1, 5);
+		const float LW = 26.f * S, LGap = 12.f * S;
+		const float TotalW = 5 * LW + 4 * LGap;
+		const float LX0 = 0.5f * W - TotalW * 0.5f;
+		const float LY = 0.16f * H;
+		FCanvasTileItem Bar(FVector2D(LX0 - 14.f * S, LY - 10.f * S), FVector2D(TotalW + 28.f * S, LW + 20.f * S), FLinearColor(0.05f, 0.06f, 0.09f, 0.85f));
+		Bar.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Bar);
+		for (int32 li = 0; li < 5; ++li)
+		{
+			const FLinearColor LCol = li < Lit ? FLinearColor(0.95f, 0.16f, 0.12f, 1.f) : FLinearColor(0.22f, 0.10f, 0.10f, 0.85f);
+			FCanvasTileItem Lamp(FVector2D(LX0 + li * (LW + LGap), LY), FVector2D(LW, LW), LCol);
+			Canvas->DrawItem(Lamp);
+		}
+		Text(FString::FromInt(Rem), 0.5f * W, 0.26f * H, FLinearColor(1.f, 0.85f, 0.2f), 84.f * S, true, false, TEXT("C"));
+	}
 	else if (Race.Phase == ERacePhase::Racing)
 	{
-		if (Race.RaceTime < 1.2) Text(TEXT("GO!"), 0.5f * W, 0.26f * H, FLinearColor(1.f, 0.85f, 0.2f), 90.f * S, true, false, TEXT("C"));
+		if (Race.RaceTime < 1.2) Text(TEXT("GO!"), 0.5f * W, 0.26f * H, FLinearColor(0.22f, 0.96f, 0.52f), 90.f * S, true, false, TEXT("C"));
 		// the yellow flag: two or more racers down, everyone else at 80 % pace for up to 5 s
 		else if (Race.bYellow) Text(TEXT("YELLOW FLAG  ·  80 % pace"), 0.5f * W, 0.2f * H, FLinearColor(1.f, 0.82f, 0.1f), 30.f * S, true, false, TEXT("C"));
 	}

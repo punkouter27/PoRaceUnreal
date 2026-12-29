@@ -422,7 +422,12 @@ void ARaceHUD::BuildMenu()
 void ARaceHUD::BuildRace()
 {
 	TWeakObjectPtr<ARaceHUD> Self(this);
-	auto Finished = [Self] { return Self.IsValid() && Self->Race.bRace && Self->Race.Phase == ERacePhase::Finished; };
+	auto Finished = [Self]
+	{
+		if (!Self.IsValid() || !Self->Race.bRace || Self->Race.Phase != ERacePhase::Finished) return false;
+		if (Self->bUiTest || Self->AutoOk >= 0.0) return true;
+		return Self->ResultsAt >= 0.0 && (FPlatformTime::Seconds() - Self->ResultsAt) >= 3.0; // Podium orbit dwell
+	};
 	auto Paused = [Self, Finished] { return Self.IsValid() && Self->bPaused && !Finished(); };
 
 	// the results card: the classified order, then where to go next
@@ -464,10 +469,15 @@ void ARaceHUD::BuildRace()
 						})]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 					[SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("MENU")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->BackToMenu(); })]
-						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("REPLAY SEED")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->ReplaySameSeed(); })]
-						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("REMATCH")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->Rematch(); })]
-						+ SHorizontalBox::Slot().AutoWidth()[Button(Label(T(TEXT("NEXT TRACK")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->NextTrack(); })]]]];
+						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("MENU")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->BackToMenu(); })]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("HIGHLIGHT")), 13, FSlateColor(Gold)), [Self]
+						{
+							if (Self.IsValid() && Self->GetWorld())
+								if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) It->TriggerIncidentReplay();
+						})]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("REPLAY SEED")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->ReplaySameSeed(); })]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("REMATCH")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->Rematch(); })]
+						+ SHorizontalBox::Slot().AutoWidth()[Button(Label(T(TEXT("NEXT TRACK")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->NextTrack(); })]]]];
 
 	// Collapsible GPU-eased slide-out telemetry & controls drawer with live ON/OFF active state indicators
 	TSharedRef<SWidget> Drawer = SNew(SBorder).BorderImage(&Card()).Padding(FMargin(16.f, 12.f))

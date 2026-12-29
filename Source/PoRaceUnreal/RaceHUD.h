@@ -112,6 +112,9 @@ private:
 	// --- Canvas ---
 	double FpsSmooth = 0.0, HzSmooth = 0.0, LastWall = 0.0;
 	int64 LastSteps = -1;
+	TMap<FString, int32> PrevRanks;
+	TMap<FString, int32> RankDelta;
+	double LastRankSampleAt = -1.0;
 	/** Text at a point size (FCanvasTextItem::Scale is ignored by the engine's runtime fonts); grows the group's box. */
 	FVector2D Text(const FString& S, float X, float Y, const FLinearColor& Color, float Size, bool bCentre = false, bool bRight = false, FName Group = NAME_None);
 	void DrawIntro(float W, float H, float S);

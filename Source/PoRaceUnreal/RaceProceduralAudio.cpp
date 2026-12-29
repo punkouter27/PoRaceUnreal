@@ -51,19 +51,35 @@ void URaceProceduralAudioComponent::PushTelemetry(const FRaceAudioTelemetry& InT
 	AtomicSurface.store(InTelemetry.SurfaceType, std::memory_order_relaxed);
 	AtomicRacing.store(InTelemetry.bRacing, std::memory_order_relaxed);
 
-	const float Crowd = InTelemetry.bRacing ? FMath::Clamp(0.10f + InTelemetry.LeaderSpeed * 0.08f + (InTelemetry.bYellow ? 0.14f : 0.f), 0.05f, 0.42f) : 0.04f;
+	const float CrowdBase = InTelemetry.bRacing ? 0.10f + InTelemetry.LeaderSpeed * 0.08f : 0.05f;
+	const float FinishSwell = InTelemetry.bRacing && InTelemetry.ProgressRatio > 0.78f ? (InTelemetry.ProgressRatio - 0.78f) * 1.1f : 0.f;
+	const float Crowd = FMath::Clamp(
+		CrowdBase + FinishSwell + (InTelemetry.bYellow ? 0.12f : 0.f) + (InTelemetry.bCloseBattle ? 0.18f : 0.f) + (InTelemetry.bFinished ? 0.32f : 0.f),
+		0.04f, 0.65f);
 	AtomicCrowdTarget.store(Crowd, std::memory_order_relaxed);
 
 	if (InTelemetry.CountdownInt > 0 && InTelemetry.CountdownInt != PrevCountdown)
 	{
-		TriggerCue(0);
+		// F1 rising countdown beep (higher pitch closer to lights out)
+		TriggerCue(10 + FMath::Clamp(5 - InTelemetry.CountdownInt, 0, 5));
 	}
-	else if (PrevCountdown == 1 && InTelemetry.CountdownInt == 0 && InTelemetry.bRacing)
+	else if (PrevCountdown >= 1 && InTelemetry.CountdownInt == 0 && InTelemetry.bRacing)
 	{
 		TriggerCue(1);
 		TriggerBark(1.f);
 	}
 	PrevCountdown = InTelemetry.CountdownInt;
+
+	if (InTelemetry.bSlowMo && !bPrevSlowMo) TriggerCue(4);
+	bPrevSlowMo = InTelemetry.bSlowMo;
+
+	if (InTelemetry.bFinished && !bPrevFinished)
+	{
+		TriggerCue(3);
+		TriggerBark(1.f);
+		TriggerChirp();
+	}
+	bPrevFinished = InTelemetry.bFinished;
 
 	if (InTelemetry.bYellow && !bPrevYellow)
 	{
@@ -124,8 +140,9 @@ int32 URaceProceduralAudioComponent::OnGenerateAudio(float* OutAudio, int32 NumS
 	const int32 Cue = PendingCue.exchange(-1, std::memory_order_relaxed);
 	if (Cue >= 0)
 	{
-		CueEnv = 0.85f;
-		CueFreq = (Cue == 0) ? 520.f : (Cue == 1) ? 880.f : (Cue == 2) ? 620.f : 1046.f;
+		CueEnv = (Cue == 1 || Cue == 3) ? 0.95f : (Cue == 4) ? 0.78f : 0.75f;
+		if (Cue >= 10) CueFreq = 440.f + (Cue - 10) * 75.f; // F1 rising pitch ticks
+		else CueFreq = (Cue == 1) ? 960.f : (Cue == 2) ? 620.f : (Cue == 3) ? 1046.f : (Cue == 4) ? 240.f : 520.f;
 	}
 
 	// Trigger footstep impact when crossing threshold.

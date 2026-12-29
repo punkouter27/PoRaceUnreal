@@ -250,6 +250,47 @@ export async function createRenderer3D(canvas, track) {
   const upVec = new THREE.Vector3(0, 1, 0);
   let lastRippleAt = -10;
   let simTime = 0;
+  let shotTimer = 0;
+  let shotIdx = 0;
+  let launchBurstDone = false;
+  let finishBurstDone = false;
+  let podiumAngle = 0;
+  let targetFov = 58;
+
+  // Celebration 3D confetti instanced mesh
+  const maxConfetti = 96;
+  const confettiGeo = new THREE.BoxGeometry(0.11, 0.06, 0.015);
+  const confettiMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+  const confettiMesh = new THREE.InstancedMesh(confettiGeo, confettiMat, maxConfetti);
+  confettiMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(confettiMesh);
+  const confettiState = Array.from({ length: maxConfetti }, () => ({
+    active: false,
+    pos: new THREE.Vector3(),
+    vel: new THREE.Vector3(),
+    rot: new THREE.Euler(),
+    life: 0,
+  }));
+  const spawnConfetti = (x, y, z, n = 64) => {
+    for (let i = 0; i < n && i < maxConfetti; i++) {
+      const c = confettiState[i];
+      const a = Math.random() * Math.PI * 2;
+      const spd = 1.0 + Math.random() * 2.8;
+      c.active = true;
+      c.pos.set(x + (Math.random() - 0.5) * 1.4, z + 1.4 + Math.random() * 0.8, -(y + (Math.random() - 0.5) * 1.4));
+      c.vel.set(Math.cos(a) * spd, 2.2 + Math.random() * 3.0, Math.sin(a) * spd);
+      c.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      c.life = 2.2 + Math.random() * 1.5;
+    }
+  };
+  const stadiumLedMats = [];
+  if (barrierGlass) {
+    barrierGlass.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) if (m.emissiveIntensity !== undefined && m.emissiveIntensity > 0.2) stadiumLedMats.push(m);
+    });
+  }
 
   return {
     resize(w, h) {
@@ -282,13 +323,35 @@ export async function createRenderer3D(canvas, track) {
         return;
       }
 
-      // Animate gantry countdown lamps (Red during Countdown -> Green on GO!)
+      // Animate gantry countdown lamps (Red during Countdown -> Green on GO!) + reactive barrier LEDs + confetti
       const isRacing = snap.phase === "Racing";
-      for (const m of countdownRedMats) {
-        if (m.emissiveIntensity !== undefined) m.emissiveIntensity = isRacing ? 0.1 : 4.5;
+      const isFinished = snap.phase === "Finished";
+      const remCd = isRacing || isFinished ? 0 : Math.ceil(snap.countdownLeft || 0);
+      for (let li = 0; li < countdownRedMats.length; li++) {
+        const m = countdownRedMats[li];
+        if (m.emissiveIntensity !== undefined) m.emissiveIntensity = isRacing || isFinished ? 0.1 : remCd <= 3 ? 6.0 : 3.2;
       }
       for (const m of countdownGreenMats) {
-        if (m.emissiveIntensity !== undefined) m.emissiveIntensity = isRacing ? 6.0 : 0.15;
+        if (m.emissiveIntensity !== undefined) m.emissiveIntensity = isRacing || isFinished ? 6.5 : 0.15;
+      }
+      if (isRacing && !launchBurstDone) {
+        launchBurstDone = true;
+        spawnConfetti(snap.standings[0].root[0], snap.standings[0].root[1], 0.2, 64);
+      }
+      if (isFinished && !finishBurstDone) {
+        finishBurstDone = true;
+        spawnConfetti(snap.standings[0].root[0], snap.standings[0].root[1], 0.2, 96);
+      }
+      if (!isRacing && !isFinished) {
+        launchBurstDone = false;
+        finishBurstDone = false;
+      }
+      if (stadiumLedMats.length > 0 && snap.standings[0]?.color) {
+        const lc = snap.yellow ? [1.0, 0.72, 0.08] : snap.standings[0].color;
+        for (const m of stadiumLedMats) {
+          m.emissive?.setRGB(lc[0], lc[1], lc[2]);
+          m.emissiveIntensity = snap.yellow ? 1.8 + Math.sin(simTime * 10) * 1.1 : 1.4;
+        }
       }
 
       // Render sideline Audience Worm3 spectators using hero Blender mesh (fallback capsule)
@@ -419,22 +482,90 @@ export async function createRenderer3D(canvas, track) {
       }
       dustMesh.instanceMatrix.needsUpdate = true;
 
-      // Smooth camera tracking with hero 3/4 establishing shot during Countdown (shows gantry, trophy, stands, barriers)
+      for (let i = 0; i < maxConfetti; i++) {
+        const c = confettiState[i];
+        if (!c.active) {
+          dummy.scale.set(0, 0, 0);
+        } else {
+          c.life -= dt;
+          if (c.life <= 0 || c.pos.y < 0.02) c.active = false;
+          c.vel.y = Math.max(-1.6, c.vel.y - 3.8 * dt);
+          c.vel.x *= Math.max(0, 1 - 0.9 * dt);
+          c.vel.z *= Math.max(0, 1 - 0.9 * dt);
+          c.pos.addScaledVector(c.vel, dt);
+          c.rot.x += dt * 4.5;
+          c.rot.y += dt * 3.8;
+          dummy.position.copy(c.pos);
+          dummy.rotation.copy(c.rot);
+          dummy.scale.set(1, 1, 1);
+        }
+        dummy.updateMatrix();
+        confettiMesh.setMatrixAt(i, dummy.matrix);
+      }
+      confettiMesh.instanceMatrix.needsUpdate = true;
+
+      // Multi-cam TV broadcast director + Battle Cam zoom + Podium winner orbit
       const lead = snap.standings[0].root;
+      let battleMid = null;
+      if (isRacing && snap.standings.length >= 2) {
+        for (let bi = 0; bi + 1 < snap.standings.length; bi++) {
+          const a = snap.standings[bi];
+          const b = snap.standings[bi + 1];
+          if (a.finishTime >= 0 || b.finishTime >= 0) continue;
+          if (Math.abs(a.distance - b.distance) < 1.35) {
+            battleMid = [(a.root[0] + b.root[0]) * 0.5, (a.root[1] + b.root[1]) * 0.5];
+            break;
+          }
+        }
+      }
+      const focusPt = battleMid || lead;
       const target =
         snap.phase === "Countdown"
           ? to3(g0[0] - 0.8, g0[1] + 0.4, 1.1)
-          : to3(lead[0] + 2.2, lead[1], 0.55);
+          : to3(focusPt[0] + (isFinished ? 0 : 1.6), focusPt[1], 0.55);
+
       if (cameraMode === "overview") {
         camera.position.lerp(to3(lead[0] - 4, lead[1], 14), 0.06);
+        targetFov = 58;
       } else if (cameraMode === "orbit") {
         camera.position.lerp(to3(lead[0] + Math.cos(orbitYaw) * 7.5, lead[1] + Math.sin(orbitYaw) * 7.5, 3.6), 0.08);
+        targetFov = 54;
       } else if (cameraMode === "follow") {
         camera.position.lerp(to3(lead[0] - 4.2, lead[1] - 0.8, 2.2), 0.09);
+        targetFov = 58;
+      } else if (isFinished) {
+        podiumAngle += dt * 0.55;
+        camera.position.lerp(to3(lead[0] + Math.cos(podiumAngle) * 3.2, lead[1] + Math.sin(podiumAngle) * 3.2, 1.35), 0.08);
+        targetFov = 48;
       } else if (snap.phase === "Countdown") {
-        camera.position.lerp(to3(g0[0] - 8.2, g0[1] - 4.8, 3.3), 0.08);
+        camera.position.lerp(to3(g0[0] - 8.2, g0[1] - 4.8 + Math.sin(simTime * 0.8) * 1.4, 3.3), 0.08);
+        targetFov = 56;
+      } else if (battleMid) {
+        camera.position.lerp(to3(battleMid[0] - 4.2, battleMid[1] - 2.6, 1.65), 0.08);
+        targetFov = 41;
       } else {
-        camera.position.lerp(to3(lead[0] - 6.0, lead[1] - 3.6, 2.5), 0.08);
+        shotTimer += dt;
+        if (shotTimer >= 5.0) {
+          shotTimer = 0;
+          shotIdx = (shotIdx + 1) % 4;
+        }
+        if (shotIdx === 0) {
+          camera.position.lerp(to3(lead[0] - 5.2, lead[1] - 3.4, 1.25), 0.07);
+          targetFov = 50;
+        } else if (shotIdx === 1) {
+          camera.position.lerp(to3(lead[0] - 6.0, lead[1] - 3.6, 2.6), 0.07);
+          targetFov = 58;
+        } else if (shotIdx === 2) {
+          camera.position.lerp(to3(lead[0] + 6.4, lead[1] + 2.8, 1.5), 0.07);
+          targetFov = 42;
+        } else {
+          camera.position.lerp(to3(lead[0] - 3.0, lead[1] - 1.5, 9.2), 0.06);
+          targetFov = 56;
+        }
+      }
+      if (Math.abs(camera.fov - targetFov) > 0.1) {
+        camera.fov += (targetFov - camera.fov) * 0.08;
+        camera.updateProjectionMatrix();
       }
       camera.lookAt(target);
       renderer.render(scene, camera);

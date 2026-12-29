@@ -50,6 +50,7 @@ public:
 	float TrackWetness = 0.2f;
 
 	void UpdateFX(float DeltaSeconds, const FRaceHud& Hud, const FRaceReplayFrame* ReplayFrame = nullptr);
+	void SpawnConfettiBurst(const FVector& OriginUE, int32 Count = 90);
 	void ApplyWeather(const FRaceWeatherState& Weather);
 	void ToggleRibbons() { bShowRibbons = !bShowRibbons; }
 	void ToggleTorqueXRay() { bShowTorqueXRay = !bShowTorqueXRay; }
@@ -86,6 +87,9 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> ScuffISM;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UInstancedStaticMeshComponent> ConfettiISM;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UProceduralMeshComponent> RibbonMesh;
 
 	UPROPERTY(Transient)
@@ -101,18 +105,24 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> ScuffMat;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> ConfettiMat;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> RibbonMat;
 
 	static constexpr int32 MaxDust = 96;
 	static constexpr int32 MaxSparks = 48;
 	static constexpr int32 MaxScuffs = 64;
+	static constexpr int32 MaxConfetti = 140;
 
 	TArray<FParticleSlot> DustPool;
 	TArray<FParticleSlot> SparkPool;
+	TArray<FParticleSlot> ConfettiPool;
 	TArray<FTransform> ScuffTransforms;
 	int32 ScuffCursor = 0;
 	int32 DustCursor = 0;
 	int32 SparkCursor = 0;
+	int32 ConfettiCursor = 0;
 	float SimTime = 0.f;
 	int32 LastBumps = 0;
 	float LastRippleTime = 0.f;

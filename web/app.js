@@ -30,6 +30,9 @@ let drawerOpen = false;
 let resultsReported = false;
 let captionTimer = null;
 const standingRowPool = new Map();
+const prevRankBySlot = new Map();
+const rankDeltaBySlot = new Map();
+let lastRankSampleMs = 0;
 const inferHistory = [];
 const stressHistory = [];
 
@@ -340,21 +343,52 @@ function renderHud(snap) {
   $("hud-clock").textContent = `${snap.raceTime.toFixed(2)} s`;
 
   ensureStandingsPool();
+  const leadDist = snap.standings[0]?.distance || 0;
+  const nowMs = performance.now();
+  if (nowMs - lastRankSampleMs > 600) {
+    lastRankSampleMs = nowMs;
+    for (const r of snap.standings) {
+      const old = prevRankBySlot.get(r.slot);
+      if (old !== undefined && old !== r.rank) rankDeltaBySlot.set(r.slot, old - r.rank);
+      prevRankBySlot.set(r.slot, r.rank);
+    }
+  }
   const seenSlots = new Set();
   for (const r of snap.standings) {
     seenSlots.add(r.slot);
     const row = standingRowPool.get(r.slot);
     if (!row) continue;
+    const d = rankDeltaBySlot.get(r.slot) || 0;
+    const arrow = d > 0 ? "▲" : d < 0 ? "▼" : "·";
     row.li.style.opacity = "1";
     row.li.style.transform = `translate3d(0, ${(r.rank - 1) * 26}px, 0)`;
     row.dot.style.background = rgbCss(r.color);
-    row.name.textContent = `${r.rank}. ${r.label}`;
+    row.name.textContent = `${arrow} ${r.rank}. ${r.label}`;
     row.stat.textContent =
       r.finishTime >= 0
         ? `${r.finishTime.toFixed(2)} s`
         : snap.phase === "Finished"
           ? `DNF ${r.distance.toFixed(0)} m`
-          : `${r.distance.toFixed(0)} m${r.recovering ? " REC" : r.intent ? ` ${r.intent}` : r.state === "STUMBLE" ? " ~" : ""}`;
+          : r.rank === 1
+            ? `LEAD${r.recovering ? " REC" : ""}`
+            : `-${(leadDist - r.distance).toFixed(1)}m${r.recovering ? " REC" : r.intent ? ` ${r.intent}` : r.state === "STUMBLE" ? " ~" : ""}`;
+  }
+  const battlePill = $("battle-pill");
+  if (battlePill) {
+    let battleText = "";
+    if (snap.phase === "Racing" && snap.standings.length >= 2) {
+      for (let bi = 0; bi + 1 < snap.standings.length; bi++) {
+        const a = snap.standings[bi];
+        const b = snap.standings[bi + 1];
+        if (a.finishTime >= 0 || b.finishTime >= 0) continue;
+        if (Math.abs(a.distance - b.distance) < 1.35) {
+          battleText = `BATTLE FOR P${a.rank} · ${a.label} vs ${b.label}`;
+          break;
+        }
+      }
+    }
+    battlePill.textContent = battleText;
+    battlePill.dataset.open = battleText ? "true" : "false";
   }
   for (const [slot, row] of standingRowPool) {
     if (!seenSlots.has(slot)) row.li.style.opacity = "0";

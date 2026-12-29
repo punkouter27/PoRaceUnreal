@@ -21,9 +21,13 @@ struct FRaceAudioTelemetry
 	float FootImpulseN = 0.f;
 	float InstabilityScore = 0.f;
 	float LeaderSpeed = 0.f;
+	float ProgressRatio = 0.f;
 	bool bRacing = false;
 	bool bYellow = false;
 	bool bRecovering = false;
+	bool bCloseBattle = false;
+	bool bSlowMo = false;
+	bool bFinished = false;
 	int32 CountdownInt = 0;
 	int32 EventCount = 0;
 	int32 SurfaceType = 0; // 0=track, 1=turf, 2=curb
@@ -97,6 +101,8 @@ private:
 	int32 PrevEventCount = 0;
 	bool bPrevYellow = false;
 	bool bPrevRecovering = false;
+	bool bPrevSlowMo = false;
+	bool bPrevFinished = false;
 
 	inline float NextNoise()
 	{

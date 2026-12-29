@@ -461,14 +461,62 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		ReplayBuffer.Record(RF);
 	}
 
-	// Auto-trigger brief 0.25x incident replay on heavy collision (interactive races only)
-	if (!FParse::Param(FCommandLine::Get(), TEXT("RaceTest")) && Race.Bumps > LastBumpsReplay && Race.LastBumpImpulseN > 85.f && (Race.RaceTime - LastReplayAt) > 12.0)
+	// Auto-trigger brief 0.25x bullet-time replay on photo-finish, top-3 tumble, or heavy collision (interactive only)
+	const bool bIsAutomated = FParse::Param(FCommandLine::Get(), TEXT("RaceTest")) || FParse::Param(FCommandLine::Get(), TEXT("RaceUiTest"));
+	if (!bIsAutomated && Race.Phase == ERacePhase::Racing && Race.Rows.Num() > 0)
 	{
-		LastBumpsReplay = Race.Bumps;
-		LastReplayAt = Race.RaceTime;
-		ReplayBuffer.TriggerReplay(2.5);
+		if (Race.Bumps > LastBumpsReplay && Race.LastBumpImpulseN > 75.f && (Race.RaceTime - LastReplayAt) > 12.0)
+		{
+			LastBumpsReplay = Race.Bumps;
+			LastReplayAt = Race.RaceTime;
+			ShakeEnergy = FMath::Max(ShakeEnergy, 1.0f);
+			ReplayBuffer.TriggerReplay(2.0);
+		}
+		else if (Race.Rows.Num() >= 2 && Race.Total > 5.0 && (Race.Total - Race.Rows[0].Distance) < 3.0
+			&& FMath::Abs(Race.Rows[0].Distance - Race.Rows[1].Distance) < 1.2 && (Race.RaceTime - LastReplayAt) > 10.0)
+		{
+			LastReplayAt = Race.RaceTime;
+			ReplayBuffer.TriggerReplay(2.0);
+			CloudService.RequestCommentary(TEXT("photo_finish"), Race.Rows[0].Name, Race.Track,
+				FOnRaceCommentaryReady::CreateLambda([WeakThis = TWeakObjectPtr<ARaceDirector>(this)](const FString& Cap) { if (WeakThis.IsValid()) WeakThis->LatestCaption = Cap; }));
+		}
+		else if ((Race.RaceTime - LastTumbleReplayAt) > 14.0)
+		{
+			for (int32 ri = 0; ri < FMath::Min(3, Race.Rows.Num()); ++ri)
+			{
+				if (Race.Rows[ri].bGettingUp)
+				{
+					LastTumbleReplayAt = Race.RaceTime;
+					LastReplayAt = Race.RaceTime;
+					ReplayBuffer.TriggerReplay(1.8);
+					break;
+				}
+			}
+		}
 	}
 	const FRaceReplayFrame* ActiveReplay = ReplayBuffer.AdvanceReplay(DeltaSeconds);
+
+	// Detect closest active wheel-to-wheel battle for Battle Cam & lower-third duel pill
+	ActiveBattleText.Reset();
+	int32 BattleIdx = -1;
+	float BestGap = 1.35f;
+	if (Race.Phase == ERacePhase::Racing && Race.Rows.Num() >= 2)
+	{
+		for (int32 i = 0; i + 1 < Race.Rows.Num(); ++i)
+		{
+			if (Race.Rows[i].FinishTime >= 0.0 || Race.Rows[i + 1].FinishTime >= 0.0) continue;
+			const float Gap = static_cast<float>(FMath::Abs(Race.Rows[i].Distance - Race.Rows[i + 1].Distance));
+			if (Gap < BestGap)
+			{
+				BestGap = Gap;
+				BattleIdx = i;
+			}
+		}
+		if (BattleIdx >= 0)
+		{
+			ActiveBattleText = FString::Printf(TEXT("BATTLE FOR P%d  ·  %s vs %s"), BattleIdx + 1, *Race.Rows[BattleIdx].Name, *Race.Rows[BattleIdx + 1].Name);
+		}
+	}
 
 	// Push live telemetry to procedural audio synth
 	if (ProceduralAudio && Race.Rows.Num() > 0)
@@ -483,20 +531,43 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		AT.FootImpulseN = MaxFoot;
 		AT.InstabilityScore = Lead.InstabilityScore;
 		AT.LeaderSpeed = static_cast<float>(Lead.Speed);
+		AT.ProgressRatio = Race.Total > 0.1 ? FMath::Clamp(static_cast<float>(Lead.Distance / Race.Total), 0.f, 1.f) : 0.f;
 		AT.bRacing = Race.Phase == ERacePhase::Racing;
 		AT.bYellow = Race.bYellow;
 		AT.bRecovering = bAnyRecovering;
+		AT.bCloseBattle = BattleIdx >= 0;
+		AT.bSlowMo = ActiveReplay != nullptr;
+		AT.bFinished = Race.Phase == ERacePhase::Finished;
 		AT.CountdownInt = Race.Phase == ERacePhase::Countdown ? FMath::Max(1, FMath::CeilToInt(Race.CountdownLeft)) : 0;
 		AT.EventCount = Race.RecentEvents.Num();
 		ProceduralAudio->PushTelemetry(AT);
 	}
 
-	// Event-gated Azure-first commentary & post-race Steward's Report
+	// Event-gated commentary & celebration confetti bursts
 	if (Race.Phase == ERacePhase::Racing && !bStartCaptionSent)
 	{
 		bStartCaptionSent = true;
+		if (VisualFX && !bLaunchConfettiSent && Race.Rows.Num() > 0)
+		{
+			bLaunchConfettiSent = true;
+			VisualFX->SpawnConfettiBurst(Race.Rows[0].PosUE, 90);
+		}
 		TWeakObjectPtr<ARaceDirector> WeakThis(this);
 		CloudService.RequestCommentary(TEXT("start"), Race.Rows[0].Name, Race.Track,
+			FOnRaceCommentaryReady::CreateLambda([WeakThis](const FString& Cap) { if (WeakThis.IsValid()) WeakThis->LatestCaption = Cap; }));
+	}
+	if (Race.Phase == ERacePhase::Racing && BattleIdx >= 0 && (Race.RaceTime - LastBattleCaptionAt) > 10.0)
+	{
+		LastBattleCaptionAt = Race.RaceTime;
+		TWeakObjectPtr<ARaceDirector> WeakThis(this);
+		CloudService.RequestCommentary(TEXT("battle"), Race.Rows[BattleIdx + 1].Name, Race.Track,
+			FOnRaceCommentaryReady::CreateLambda([WeakThis](const FString& Cap) { if (WeakThis.IsValid()) WeakThis->LatestCaption = Cap; }));
+	}
+	if (Race.Phase == ERacePhase::Racing && !bFinalStretchSent && Race.Total > 5.0 && Race.Rows.Num() > 0 && Race.Rows[0].Distance > Race.Total * 0.80)
+	{
+		bFinalStretchSent = true;
+		TWeakObjectPtr<ARaceDirector> WeakThis(this);
+		CloudService.RequestCommentary(TEXT("final_stretch"), Race.Rows[0].Name, Race.Track,
 			FOnRaceCommentaryReady::CreateLambda([WeakThis](const FString& Cap) { if (WeakThis.IsValid()) WeakThis->LatestCaption = Cap; }));
 	}
 	if (Race.RecentEvents.Num() > 0 && Race.RecentEvents.Num() != LastEventCount)
@@ -511,6 +582,11 @@ void ARaceDirector::Tick(float DeltaSeconds)
 	if (Race.Phase == ERacePhase::Finished && !bTelemetrySubmitted)
 	{
 		bTelemetrySubmitted = true;
+		if (VisualFX && !bFinishConfettiSent && Race.Rows.Num() > 0)
+		{
+			bFinishConfettiSent = true;
+			VisualFX->SpawnConfettiBurst(Race.Rows[0].PosUE, 130);
+		}
 		TWeakObjectPtr<ARaceDirector> WeakThis(this);
 		CloudService.SubmitPostRaceTelemetry(Race.TrackId, Race.Seed, Race.Result, Race.ContactAuditLine, Race.AvgInferMs, Race.NanInfCount,
 			FOnRaceCommentaryReady::CreateLambda([WeakThis](const FString& Report) { if (WeakThis.IsValid()) WeakThis->StewardReport = Report; }));
@@ -590,9 +666,17 @@ void ARaceDirector::Tick(float DeltaSeconds)
 	{
 		Target = ActiveReplay->Racers[ActiveReplay->FocusRacerIdx].PosUE;
 	}
+	else if (Race.Phase == ERacePhase::Finished && Race.Rows.Num() > 0)
+	{
+		Target = Race.Rows[0].PosUE; // Podium winner orbit
+	}
 	else if (FocusIdx >= 0 && InstabilityCutCooldown <= 0.f)
 	{
 		Target = Race.Rows[FocusIdx].PosUE;
+	}
+	else if (BattleIdx >= 0 && CameraMode == ERaceCameraMode::Broadcast && Race.Phase == ERacePhase::Racing)
+	{
+		Target = (Race.Rows[BattleIdx].PosUE + Race.Rows[BattleIdx + 1].PosUE) * 0.5;
 	}
 	else
 	{
@@ -602,7 +686,7 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		Target /= N;
 	}
 
-	const float A = bHaveCamera ? 1.f - FMath::Exp((ActiveReplay || FocusIdx >= 0 ? -5.0f : -2.5f) * DeltaSeconds) : 1.f;
+	const float A = bHaveCamera ? 1.f - FMath::Exp((ActiveReplay || FocusIdx >= 0 ? -5.0f : -2.8f) * DeltaSeconds) : 1.f;
 	CamFwd = FMath::Lerp(CamFwd, Race.TangentUE.GetSafeNormal(), A).GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, CamFwd);
 
@@ -624,28 +708,92 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// Multi-camera TV broadcast cycle (4.5 s shots) + countdown crane sweep + podium winner orbit
+	float WantFov = 68.f;
 	FVector Want;
 	if (CameraMode == ERaceCameraMode::Orbit || ActiveReplay)
 	{
-		OrbitAngleRad += DeltaSeconds * (ActiveReplay ? 0.35f : 0.55f);
-		const double Radius = (ActiveReplay ? 3.2 : Chase.X) * 100.0;
-		Want = Target + FVector(FMath::Cos(OrbitAngleRad) * Radius, FMath::Sin(OrbitAngleRad) * Radius, (ActiveReplay ? 1.8 : Chase.Z) * 100.0);
+		OrbitAngleRad += DeltaSeconds * (ActiveReplay ? 0.42f : 0.55f);
+		const double Radius = (ActiveReplay ? 3.0 : Chase.X) * 100.0;
+		Want = Target + FVector(FMath::Cos(OrbitAngleRad) * Radius, FMath::Sin(OrbitAngleRad) * Radius, (ActiveReplay ? 1.55 : Chase.Z) * 100.0);
+		WantFov = ActiveReplay ? 48.f : 64.f;
+	}
+	else if (Race.Phase == ERacePhase::Finished && Race.Rows.Num() > 0)
+	{
+		FinishOrbitAngle += DeltaSeconds * 0.52;
+		Want = Target + FVector(FMath::Cos(FinishOrbitAngle) * 260.0, FMath::Sin(FinishOrbitAngle) * 260.0, 115.0);
+		WantFov = 52.f;
+	}
+	else if (Race.Phase == ERacePhase::Countdown && CameraMode == ERaceCameraMode::Broadcast)
+	{
+		const float Sweep = FMath::Clamp(1.f - static_cast<float>(Race.CountdownLeft / 3.0), 0.f, 1.f);
+		Want = Target - CamFwd * FMath::Lerp(680.0, 420.0, Sweep) + Side * FMath::Lerp(-320.0, 180.0, Sweep) + FVector::UpVector * FMath::Lerp(145.0, 220.0, Sweep);
+		WantFov = 58.f;
 	}
 	else if (CameraMode == ERaceCameraMode::Follow || FocusIdx >= 0)
 	{
 		Want = Target - CamFwd * (Chase.X * 0.72 * 100.0) + FVector::UpVector * (Chase.Z * 0.85 * 100.0);
+		WantFov = FocusIdx >= 0 ? 50.f : 66.f;
+	}
+	else if (BattleIdx >= 0)
+	{
+		// Battle Cam: tight telephoto framing on the closest wheel-to-wheel duel
+		Want = Target - CamFwd * 380.0 + Side * 220.0 + FVector::UpVector * 140.0;
+		WantFov = 46.f;
 	}
 	else
 	{
-		Want = Target - CamFwd * Chase.X * 100.0 + Side * Chase.Y * 100.0 + FVector::UpVector * Chase.Z * 100.0;
+		ShotTimer += DeltaSeconds;
+		if (ShotTimer >= 4.5f) { ShotTimer = 0.f; ShotIndex = (ShotIndex + 1) % 5; }
+		switch (ShotIndex)
+		{
+		case 0: // Low trackside dolly
+			Want = Target - CamFwd * 420.0 + Side * 290.0 + FVector::UpVector * 85.0;
+			WantFov = 58.f;
+			break;
+		case 1: // Hero 3/4 chase
+			Want = Target - CamFwd * Chase.X * 100.0 + Side * Chase.Y * 100.0 + FVector::UpVector * Chase.Z * 100.0;
+			WantFov = 68.f;
+			break;
+		case 2: // Apex telephoto ahead
+			Want = Target + CamFwd * 520.0 + Side * 260.0 + FVector::UpVector * 120.0;
+			WantFov = 42.f;
+			break;
+		case 3: // Spidercam overhead
+			Want = Target - CamFwd * 240.0 + FVector::UpVector * 720.0;
+			WantFov = 62.f;
+			break;
+		default: // Low front 3/4 hero
+			Want = Target + CamFwd * 360.0 - Side * 240.0 + FVector::UpVector * 95.0;
+			WantFov = 52.f;
+			break;
+		}
 	}
 
+	ShakeEnergy = FMath::Max(0.f, ShakeEnergy - DeltaSeconds * 2.2f);
+	const FVector Shake = ShakeEnergy > 0.01f
+		? FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-0.6f, 0.6f)) * (ShakeEnergy * 10.f)
+		: FVector::ZeroVector;
+
 	CamPos = bHaveCamera ? FMath::Lerp(CamPos, Want, A) : Want;
+	CurrentFov = FMath::Lerp(CurrentFov, WantFov, FMath::Clamp(DeltaSeconds * 3.5f, 0.f, 1.f));
 	bHaveCamera = true;
 	if (Camera)
 	{
 		const FVector Look = Target + FVector::UpVector * LookHeight * 100.0;
-		Camera->SetActorLocationAndRotation(CamPos, (Look - CamPos).Rotation());
+		Camera->SetActorLocationAndRotation(CamPos + Shake, (Look - CamPos).Rotation());
+		if (UCameraComponent* CC = Camera->GetCameraComponent())
+		{
+			CC->SetFieldOfView(CurrentFov);
+			const bool bTelephoto = CurrentFov < 54.f;
+			CC->PostProcessSettings.bOverride_DepthOfFieldFstop = bTelephoto;
+			CC->PostProcessSettings.bOverride_DepthOfFieldFocalDistance = bTelephoto;
+			if (bTelephoto)
+			{
+				CC->PostProcessSettings.DepthOfFieldFstop = 4.0f;
+				CC->PostProcessSettings.DepthOfFieldFocalDistance = static_cast<float>(FVector::Dist(CamPos, Look));
+			}
+		}
 	}
 }
 

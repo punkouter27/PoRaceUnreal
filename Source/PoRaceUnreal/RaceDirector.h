@@ -65,6 +65,7 @@ public:
 	bool IsTorqueXRayVisible() const;
 	void RefreshWeather();
 	const FString& GetLatestCaption() const { return LatestCaption; }
+	const FString& GetActiveBattleText() const { return ActiveBattleText; }
 	const FString& GetStewardReport() const { return StewardReport; }
 	bool IsReplayActive() const { return ReplayBuffer.IsPlaying(); }
 	const FRaceWeatherState& GetWeatherState() const { return WeatherState; }
@@ -91,6 +92,17 @@ private:
 	double LastReplayAt = -10.0;
 	float ReplaySampleAccum = 0.f;
 	float InstabilityCutCooldown = 0.f;
+	float ShotTimer = 0.f;
+	int32 ShotIndex = 0;
+	float CurrentFov = 68.f;
+	float ShakeEnergy = 0.f;
+	double LastBattleCaptionAt = -20.0;
+	double LastTumbleReplayAt = -20.0;
+	double FinishOrbitAngle = 0.0;
+	bool bFinalStretchSent = false;
+	bool bLaunchConfettiSent = false;
+	bool bFinishConfettiSent = false;
+	FString ActiveBattleText;
 	FString LatestCaption;
 	FString StewardReport;
 	FString ShotDir;
