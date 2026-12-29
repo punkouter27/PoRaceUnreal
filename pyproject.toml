@@ -29,7 +29,3 @@ ignore = [
     "E741",  # l / I / O are used as math names (lengths, inertia, origin) in the physics scripts; not a defect
     "E731",  # small named lambdas are the physics scripts' idiom for filters; not a defect
 ]
-
-[tool.ruff.lint.per-file-ignores]
-# watch() is a callback run synchronously inside the same loop iteration, so late binding cannot bite
-"tools/racesim/human_check.py" = ["B023"]

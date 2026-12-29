@@ -4,10 +4,12 @@
 #include "RaceNames.h"
 #include "RaceRegistry.h"
 
-void URaceGameInstance::StartRace(UObject* Context)
+void URaceGameInstance::StartRace(UObject* Context, int32 ExplicitSeed)
 {
 	const FString Level = RaceRegistry::LevelOf(Track);
-	FString Options = FString::Printf(TEXT("Seed=%d"), FMath::RandRange(0, 0xFFFF));
+	const int32 UseSeed = ExplicitSeed >= 0 ? ExplicitSeed : (LockedSeed >= 0 ? LockedSeed : FMath::RandRange(1, 0xFFFF));
+	LastSeed = UseSeed;
+	FString Options = FString::Printf(TEXT("Seed=%d"), UseSeed);
 	if (SlotBrains.Num()) Options += TEXT("?Slots=") + FString::Join(SlotBrains, TEXT(","));
 	else if (Racers.Num()) Options += TEXT("?Racers=") + FString::Join(Racers, TEXT(","));
 	if (Laps > 0) Options += FString::Printf(TEXT("?Laps=%d"), Laps);

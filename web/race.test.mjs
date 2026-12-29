@@ -4,7 +4,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { SLOT_COLORS, buildTrackGeometry, composeRaceXml, gridPoses, lanePoint, quickStartLineup } from "./sim_core.js";
+import {
+  SLOT_COLORS,
+  buildTrackGeometry,
+  composeRaceXml,
+  computeTactic,
+  detectOvertakes,
+  gridPoses,
+  lanePoint,
+  quickStartLineup,
+  safeSpawnLane,
+  createRng,
+} from "./sim_core.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -52,4 +63,59 @@ test("composeRaceXml stamps 8 slots and 2 sideline audience_worm3 spectators", (
   for (let i = 0; i < 8; i++) assert.ok(xml.includes(`slot${i}_`));
   assert.ok(xml.includes("worm0_"));
   assert.ok(xml.includes("worm1_"));
+});
+
+test("computeTactic supports pass, avoid, predictive TTC overtake, and detectOvertakes hysteresis", () => {
+  const mk = (label, distance, lateral, speed, state = "RACING", aggression = 0.2) => ({
+    label,
+    distance,
+    lateral,
+    speed,
+    state,
+    aggression,
+    finishTime: -1,
+    offset: 0,
+    passing: -1,
+    intent: "",
+    width: 0.35,
+  });
+  const passEntries = [mk("A", 10, 0, 1.5), mk("B", 11.5, 0.1, 1.1)];
+  const latPass = computeTactic(passEntries, 0, 0, 1.5, false);
+  assert.equal(passEntries[0].intent, "PASS R");
+  assert.ok(latPass < 0);
+
+  const avoidEntries = [mk("A", 10, 0, 1.5), mk("B", 14, 0.5, 1.6, "FALLEN")];
+  computeTactic(avoidEntries, 0, 0, 1.5, false);
+  assert.equal(avoidEntries[0].intent, "AVOID");
+
+  const ttcEntries = [mk("A", 10, 0, 2.2), mk("B", 13.2, 0.05, 0.2)]; // TTC = 3.2 / 2.0? No, 3.2 > 2.5, TTC = 1.6; put at 11.7 -> 3.0m? Wait 12.8 -> TTC = 0.8s
+  ttcEntries[1].distance = 12.8;
+  ttcEntries[0].speed = 3.8; // ds=2.8 (>2.5 baseline), rel=3.6, TTC=0.77s (<0.9)
+  computeTactic(ttcEntries, 0, 0, 1.8, true);
+  assert.match(ttcEntries[0].intent, /^TTC PASS/);
+
+  const ahead = new Map();
+  const ovEntries = [mk("P1", 10, 0, 1.5), mk("P2", 10.5, 0.8, 1.2)];
+  assert.equal(detectOvertakes(ovEntries, ahead, 1.0).length, 0);
+  ovEntries[0].distance = 11.0;
+  const evs = detectOvertakes(ovEntries, ahead, 2.0);
+  assert.equal(evs.length, 1);
+  assert.equal(evs[0].type, "pass");
+});
+
+test("safeSpawnLane avoids occupied track lanes and createRng is deterministic", () => {
+  const entries = [
+    { lane: 0.0, distance: 10.0, lateral: 0.0, finishTime: -1 },
+    { lane: 0.7, distance: 10.2, lateral: 0.05, finishTime: -1 },
+    { lane: -0.7, distance: 10.1, lateral: 1.0, finishTime: -1 },
+  ];
+  const lane = safeSpawnLane(entries, 0, 10.0, 1.65);
+  assert.ok(lane < -0.5, `expected clear negative lane, got ${lane}`);
+
+  const a = createRng(42);
+  const b = createRng(42);
+  assert.deepEqual(
+    [a.uniform(), a.uniform(), a.uniform()],
+    [b.uniform(), b.uniform(), b.uniform()],
+  );
 });

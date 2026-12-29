@@ -18,7 +18,7 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
-#include "Widgets/Layout/SWrapBox.h"
+#include "Widgets/Layout/SUniformGridPanel.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -30,8 +30,8 @@ namespace
 	const FSlateColorBrush& Backdrop() { static const FSlateColorBrush B(RaceUiTheme::BackdropColor); return B; }
 	const FSlateRoundedBoxBrush& Card() { static const FSlateRoundedBoxBrush B(RaceUiTheme::CardColor, RaceUiTheme::RadiusM); return B; }
 	const FSlateRoundedBoxBrush& Panel() { static const FSlateRoundedBoxBrush B(RaceUiTheme::PanelColor, RaceUiTheme::RadiusM); return B; }
-	const FSlateRoundedBoxBrush& On() { static const FSlateRoundedBoxBrush B(FLinearColor(0.13f, 0.11f, 0.05f, 1.f), 10.f, RaceUiTheme::Gold, 2.f); return B; }	// picked: dark, gold outline (a racer's colour stays readable on it)
-	const FSlateRoundedBoxBrush& Off() { static const FSlateRoundedBoxBrush B(FLinearColor(1.f, 1.f, 1.f, 0.07f), 10.f); return B; }
+	const FSlateRoundedBoxBrush& On() { static const FSlateRoundedBoxBrush B(FLinearColor(0.13f, 0.11f, 0.05f, 0.94f), 10.f, RaceUiTheme::Gold, 2.f); return B; }	// picked: dark, gold outline (a racer's colour stays readable on it)
+	const FSlateRoundedBoxBrush& Off() { static const FSlateRoundedBoxBrush B(FLinearColor(0.05f, 0.07f, 0.12f, 0.78f), 10.f, FLinearColor(1.f, 1.f, 1.f, 0.18f), 1.f); return B; }
 	const FSlateRoundedBoxBrush& Faint() { static const FSlateRoundedBoxBrush B(FLinearColor(1.f, 1.f, 1.f, 0.025f), 10.f); return B; }
 
 	TSharedRef<STextBlock> Label(const TAttribute<FText>& T, int32 Size, const TAttribute<FSlateColor>& C, bool bBold = true)
@@ -90,6 +90,17 @@ void ARaceHUD::FillQuickStartSlots()
 	for (int32 i = 0; i < NumRaceSlots; ++i)
 	{
 		SlotBrains.Add(Eligible[i % Eligible.Num()]->Brain);
+	}
+}
+
+void ARaceHUD::ShuffleSlots()
+{
+	const TArray<const FRaceRacerInfo*> Eligible = EligibleForTrack(Track());
+	if (Eligible.Num() == 0) return;
+	SlotBrains.SetNum(NumRaceSlots);
+	for (int32 i = 0; i < NumRaceSlots; ++i)
+	{
+		SlotBrains[i] = Eligible[FMath::RandRange(0, Eligible.Num() - 1)]->Brain;
 	}
 }
 
@@ -247,44 +258,67 @@ void ARaceHUD::BuildMenu()
 	SelectTrack(SelTrack);
 
 	TWeakObjectPtr<ARaceHUD> Self(this);
+	FVector2D VpSize(0.f, 0.f);
+	if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(VpSize);
+	if (VpSize.X <= 1.f || VpSize.Y <= 1.f) VpSize = FVector2D((float)GSystemResolution.ResX, (float)GSystemResolution.ResY);
+	const bool bPortraitMenu = VpSize.Y > VpSize.X || (GSystemResolution.ResY > GSystemResolution.ResX && GSystemResolution.ResX > 0);
+
 	TSharedRef<SVerticalBox> TrackList = SNew(SVerticalBox);
+	TArray<FString> ComingSoon;
 	for (int32 i = 0; i < Tracks.Num(); ++i)
 	{
 		const FRaceTrackInfo Tr = Tracks[i];
+		if (!Tr.bBuilt)
+		{
+			ComingSoon.Add(Tr.Name);
+			continue;
+		}
 		const FString Line = FString::Printf(TEXT("%s  ·  %.0f m%s  ·  %s"), *Tr.Name, Tr.Length, Tr.bClosed ? TEXT(" lap") : TEXT(""), *Tr.Terrain);
 		TrackList->AddSlot().AutoHeight().Padding(0.f, 3.f)
 			[Button(SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Label(T(Line), 15, FSlateColor(Ink))]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12.f, 0.f, 0.f, 0.f)[Label(T(Tr.bBuilt ? TEXT("") : TEXT("later build")), 12, FSlateColor(Dim), false)],
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Label(T(Line), 15, FSlateColor(Ink))],
 				[Self, i] { if (Self.IsValid()) Self->SelectTrack(i); },
 				[Self, i] { return Self.IsValid() && Self->SelTrack == i; },
-				[Tr] { return Tr.bBuilt; }, 420.f)];
+				[Tr] { return Tr.bBuilt; }, bPortraitMenu ? 340.f : 420.f)];
+	}
+	if (ComingSoon.Num() > 0)
+	{
+		TrackList->AddSlot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+			[Label(T(TEXT("Coming soon: ") + FString::Join(ComingSoon, TEXT(", "))), 11, FSlateColor(Dim), false)];
 	}
 
-	// 8-slot picker (4 x 2 on landscape, scales cleanly via SScaleBox on 540x1170 portrait; duplicates allowed)
-	TSharedRef<SWrapBox> SlotGrid = SNew(SWrapBox).PreferredSize(760.f).InnerSlotPadding(FVector2D(6.f, 6.f));
+	// Responsive 8-slot picker: deterministic 2x4 grid on portrait phones, 4x2 on landscape desktop; crisp non-truncating badges.
+	const int32 GridCols = bPortraitMenu ? 2 : 4;
+	const float GridW = bPortraitMenu ? 390.f : 760.f;
+	TSharedRef<SUniformGridPanel> SlotGrid = SNew(SUniformGridPanel).SlotPadding(FMargin(3.f));
 	for (int32 s = 0; s < NumRaceSlots; ++s)
 	{
 		const FLinearColor SCol = RaceRegistry::SlotColor(s);
 		auto SlotRacerName = [Self, s]() -> FText
 		{
 			if (!Self.IsValid() || !Self->SlotBrains.IsValidIndex(s)) return T(TEXT("none"));
-			if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Self->Roster, Self->SlotBrains[s])) return T(R->Name);
+			if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Self->Roster, Self->SlotBrains[s]))
+				return T(R->Creature == TEXT("unitree_r1_a5") ? TEXT("Unitree R1") : TEXT("Go2"));
 			return T(Self->SlotBrains[s]);
 		};
 		auto SlotSub = [Self, s]() -> FText
 		{
 			if (!Self.IsValid() || !Self->SlotBrains.IsValidIndex(s)) return T(TEXT("no racer"));
 			if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Self->Roster, Self->SlotBrains[s]))
-				return T(R->Skill.IsEmpty() ? R->Brain : FString::Printf(TEXT("%s · %s"), *R->Skill, *R->Creature));
+			{
+				const FString ShortSkill = R->Skill == TEXT("walk_slow") ? TEXT("Slow Walk")
+					: R->Skill == TEXT("run") ? TEXT("Run")
+					: R->Skill == TEXT("walk") ? TEXT("Walk") : R->Skill;
+				return T(ShortSkill);
+			}
 			return T(TEXT("unavailable"));
 		};
 		auto SlotEnabled = [Self]() -> bool
 		{
 			return Self.IsValid() && Self->EligibleForTrack(Self->Track()).Num() > 0;
 		};
-		SlotGrid->AddSlot()
-			[Button(SNew(SBox).WidthOverride(150.f)
+		SlotGrid->AddSlot(s % GridCols, s / GridCols)
+			[Button(SNew(SBox).WidthOverride(bPortraitMenu ? 150.f : 152.f)
 					[SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
 							[SNew(SHorizontalBox)
@@ -294,7 +328,7 @@ void ARaceHUD::BuildMenu()
 							.Text_Lambda([SlotSub] { return SlotSub(); })]],
 				[Self, s] { if (Self.IsValid()) Self->CycleSlot(s, 1); },
 				[SlotEnabled] { return SlotEnabled(); },
-				SlotEnabled, 178.f)];
+				SlotEnabled, bPortraitMenu ? 180.f : 178.f)];
 	}
 
 	// Read-only summary of eligible racers and sidelined/non-racing UNITE packages
@@ -316,45 +350,68 @@ void ARaceHUD::BuildMenu()
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f)
 			[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 20)).ColorAndOpacity(FSlateColor(Ink))
 				.Text_Lambda([Self, Closed] { return T(!Self.IsValid() ? TEXT("") : Closed() ? FString::FromInt(Self->Laps) : TEXT("1 (a sprint)")); })]
-		+ SHorizontalBox::Slot().AutoWidth()[Button(Label(T(TEXT("+")), 18, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->Laps = FMath::Min(5, Self->Laps + 1); }, nullptr, Closed)]
-		// the handicap: slower racers start ahead so everyone is expected home together
-		+ SHorizontalBox::Slot().FillWidth(1.f)
-		+ SHorizontalBox::Slot().AutoWidth()[Button(Label(T(TEXT("HANDICAP")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->bHandicap = !Self->bHandicap; },
-			[Self] { return Self.IsValid() && Self->bHandicap; })];
+		+ SHorizontalBox::Slot().AutoWidth()[Button(Label(T(TEXT("+")), 18, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->Laps = FMath::Min(5, Self->Laps + 1); }, nullptr, Closed)];
 
-	TSharedRef<SWidget> Panel_ = SNew(SBorder).BorderImage(&Panel()).Padding(FMargin(28.f, 22.f))
+	TSharedRef<SWidget> Panel_ = SNew(SBorder).BorderImage(&Panel()).Padding(FMargin(bPortraitMenu ? 18.f : 28.f, 20.f))
 		[SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[Label(T(TEXT("PoRace")), 40, FSlateColor(Gold))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[Label(T(TEXT("8-player UNITE racing. Tap any slot to swap; duplicates allowed.")), 13, FSlateColor(Dim), false)]
+			+ SVerticalBox::Slot().AutoHeight()[Label(T(TEXT("PoRace")), bPortraitMenu ? 32 : 40, FSlateColor(Gold))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 12.f)[Label(T(TEXT("Watch-only 8-player UNITE racing. Tap any slot to swap.")), 13, FSlateColor(Dim), false)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)[Label(T(TEXT("TRACK")), 14, FSlateColor(Dim))]
 			+ SVerticalBox::Slot().AutoHeight()[TrackList]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 4.f)[Label(T(TEXT("8 RACING SLOTS  (TAP TO CYCLE)")), 14, FSlateColor(Dim))]
-			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).WidthOverride(760.f)[SlotGrid]]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
-				[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FSlateColor(Dim)).AutoWrapText(true)
-					.Text(T(RosterNote))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)[LapsRow]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f).HAlign(HAlign_Center)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 4.f)
 				[SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 12.f, 0.f)
-						[Button(Label(T(TEXT("QUICK START")), 20, FSlateColor(Gold)), [Self] { if (Self.IsValid()) Self->QuickStart(); },
-							[Self] { return Self.IsValid() && Self->CanStart(); }, [Self] { return Self.IsValid() && Self->CanStart(); }, 220.f, &QuickStartButton)]
-					+ SHorizontalBox::Slot().AutoWidth()
-						[Button(Label(T(TEXT("START")), 20, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->Start(); },
-							nullptr, [Self] { return Self.IsValid() && Self->CanStart(); }, 200.f, &StartButton)]]
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Label(T(TEXT("8 RACING SLOTS  (TAP TO CYCLE)")), 14, FSlateColor(Dim))]
+					+ SHorizontalBox::Slot().AutoWidth()[Button(Label(T(TEXT("SHUFFLE")), 12, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->ShuffleSlots(); }, nullptr, nullptr, 96.f)]]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).WidthOverride(GridW)[SlotGrid]]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)[LapsRow]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f).HAlign(HAlign_Center)
+				[Button(Label(T(TEXT("START RACE")), 18, FSlateColor(Gold)), [Self] { if (Self.IsValid()) Self->Start(); },
+					[Self] { return Self.IsValid() && Self->CanStart(); }, [Self] { return Self.IsValid() && Self->CanStart(); }, bPortraitMenu ? 220.f : 260.f, &StartButton)]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 6.f, 0.f, 0.f)
 				[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(FSlateColor(Dim))
 					.Text_Lambda([Self] { FString W; if (Self.IsValid()) Self->CanStart(&W); return T(W); })]];
+
+	// Collapsible Settings & roster details overlay (Seed Lock, Handicap, Roster note)
+	TSharedRef<SWidget> MenuSettings = SNew(SBorder).BorderImage(&Card()).Padding(FMargin(18.f, 14.f))
+		.Visibility_Lambda([Self] { return Self.IsValid() && Self->bMenuSettingsOpen ? EVisibility::Visible : EVisibility::Collapsed; })
+		[SNew(SBox).WidthOverride(220.f)
+			[SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)[Label(T(TEXT("SETTINGS")), 14, FSlateColor(Gold))]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[Button(Label(MakeAttributeLambda([Self]
+					{
+						const URaceGameInstance* G = Self.IsValid() ? Self->GetGameInstance<URaceGameInstance>() : nullptr;
+						return T(G && G->LockedSeed >= 0 ? FString::Printf(TEXT("SEED: %d"), G->LockedSeed) : TEXT("SEED: RANDOM"));
+					}), 13, FSlateColor(Ink)), [Self]
+					{
+						if (!Self.IsValid()) return;
+						if (URaceGameInstance* G = Self->GetGameInstance<URaceGameInstance>())
+							G->LockedSeed = G->LockedSeed >= 0 ? -1 : FMath::Max(1, G->LastSeed);
+					}, [Self]
+					{
+						const URaceGameInstance* G = Self.IsValid() ? Self->GetGameInstance<URaceGameInstance>() : nullptr;
+						return G && G->LockedSeed >= 0;
+					}, nullptr, 190.f)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[Button(Label(MakeAttributeLambda([Self]
+					{
+						return T(Self.IsValid() && Self->bHandicap ? TEXT("HANDICAP: ON") : TEXT("HANDICAP: OFF"));
+					}), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->bHandicap = !Self->bHandicap; },
+					[Self] { return Self.IsValid() && Self->bHandicap; }, nullptr, 190.f)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
+					[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 10)).ColorAndOpacity(FSlateColor(Dim)).AutoWrapText(true)
+						.Text(T(RosterNote))]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[Button(Label(T(TEXT("CLOSE")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->bMenuSettingsOpen = false; }, nullptr, nullptr, 190.f)]]];
+
 	Ui = SNew(SOverlay)
 		+ SOverlay::Slot()[SAssignNew(ScreenProbe, SRaceProbe)[SNew(SBorder).BorderImage(&Backdrop())]]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(16.f, 12.f))
-			[Label(T(TEXT("PoRace")), 22, FSlateColor(Gold))]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(16.f, 12.f))
-			[SAssignNew(Gear, SRaceProbe)[Button(Label(T(TEXT("SET")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->bHandicap = !Self->bHandicap; },
-				[Self] { return Self.IsValid() && Self->bHandicap; }, nullptr, Touch)]]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(16.f, 16.f, 16.f, 48.f))
+			[SAssignNew(Gear, SRaceProbe)[Button(Label(T(TEXT("SET")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->bMenuSettingsOpen = !Self->bMenuSettingsOpen; },
+				[Self] { return Self.IsValid() && Self->bMenuSettingsOpen; }, nullptr, Touch)]]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(12.f, 48.f, 12.f, 36.f))
 			[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)[SAssignNew(MenuPanel, SRaceProbe)[Panel_]]]
-		// the build stamp, in Slate here: the Canvas one is drawn under the menu's opaque backdrop
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(16.f, 68.f))[MenuSettings]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(12.f, 8.f))
 			[SAssignNew(MenuStamp, SRaceProbe)[Label(T(BuildStamp()), 11, FSlateColor(FLinearColor(1.f, 1.f, 1.f, 0.7f)), false)]];
 	Mount(Ui, 10);
@@ -397,11 +454,105 @@ void ARaceHUD::BuildRace()
 				+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 24)).ColorAndOpacity(FSlateColor(Ink))
 					.Text_Lambda([Self] { return T(Self.IsValid() ? Self->Race.Track + (Self->Race.bCalled ? TEXT("  ·  called") : TEXT("  ·  results")) : TEXT("")); })]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f)[Rows]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+					[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(FSlateColor(Dim)).AutoWrapText(true)
+						.Text_Lambda([Self]
+						{
+							if (!Self.IsValid() || !Self->GetWorld()) return T(TEXT(""));
+							if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) return T(It->GetStewardReport());
+							return T(TEXT(""));
+						})]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)
 					[SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)[Button(Label(T(TEXT("MENU")), 16, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->BackToMenu(); })]
-						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)[Button(Label(T(TEXT("REMATCH")), 16, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->Rematch(); })]
-						+ SHorizontalBox::Slot().AutoWidth()[Button(Label(T(TEXT("NEXT TRACK")), 16, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->NextTrack(); })]]]];
+						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("MENU")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->BackToMenu(); })]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("REPLAY SEED")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->ReplaySameSeed(); })]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 6.f, 0.f)[Button(Label(T(TEXT("REMATCH")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->Rematch(); })]
+						+ SHorizontalBox::Slot().AutoWidth()[Button(Label(T(TEXT("NEXT TRACK")), 14, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->NextTrack(); })]]]];
+
+	// Collapsible GPU-eased slide-out telemetry & controls drawer with live ON/OFF active state indicators
+	TSharedRef<SWidget> Drawer = SNew(SBorder).BorderImage(&Card()).Padding(FMargin(16.f, 12.f))
+		.Visibility_Lambda([Self] { return Self.IsValid() && (Self->bDrawerOpen || Self->DrawerAnimAlpha > 0.02f) ? EVisibility::Visible : EVisibility::Collapsed; })
+		[SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 6.f)[Label(T(TEXT("TELEMETRY & FX")), 13, FSlateColor(Gold))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+				[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 11)).ColorAndOpacity(FSlateColor(Dim))
+					.Text_Lambda([Self]
+					{
+						if (!Self.IsValid()) return T(TEXT(""));
+						const float LeadStress = Self->Race.Rows.Num() ? Self->Race.Rows[0].TorqueStress : 0.f;
+						return T(FString::Printf(TEXT("Seed %llu · Infer %.2f ms · Bumps %d · NaN %d · Stress %.0f%%"),
+							Self->Race.Seed, Self->Race.AvgInferMs, Self->Race.Bumps, Self->Race.NanInfCount, LeadStress * 100.f));
+					})]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[Button(Label(MakeAttributeLambda([Self]
+				{
+					bool bMuted = true;
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) bMuted = It->IsAudioMuted();
+					return T(bMuted ? TEXT("AUDIO: MUTED") : TEXT("AUDIO: ON"));
+				}), 12, FSlateColor(Ink)), [Self]
+				{
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) It->ToggleAudioMute();
+				}, [Self]
+				{
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) return !It->IsAudioMuted();
+					return false;
+				}, nullptr, 184.f)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[Button(Label(MakeAttributeLambda([Self]
+				{
+					bool bOn = false;
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) bOn = It->AreRibbonsVisible();
+					return T(bOn ? TEXT("RIBBONS: ON") : TEXT("RIBBONS: OFF"));
+				}), 12, FSlateColor(Ink)), [Self]
+				{
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) It->ToggleRibbons();
+				}, [Self]
+				{
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) return It->AreRibbonsVisible();
+					return false;
+				}, nullptr, 184.f)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[Button(Label(MakeAttributeLambda([Self]
+				{
+					bool bOn = false;
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) bOn = It->IsTorqueXRayVisible();
+					return T(bOn ? TEXT("X-RAY: ON") : TEXT("X-RAY: OFF"));
+				}), 12, FSlateColor(Ink)), [Self]
+				{
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) It->ToggleTorqueXRay();
+				}, [Self]
+				{
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) return It->IsTorqueXRayVisible();
+					return false;
+				}, nullptr, 184.f)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f)[Button(Label(T(TEXT("0.25x REPLAY")), 12, FSlateColor(Ink)), [Self]
+				{
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) It->TriggerIncidentReplay();
+				}, [Self]
+				{
+					if (Self.IsValid() && Self->GetWorld())
+						if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) return It->IsReplayActive();
+					return false;
+				}, nullptr, 184.f)]];
+	DrawerWidget = Drawer;
+
+	TSharedRef<SWidget> CaptionPill = SNew(SBorder).BorderImage(&Card()).Padding(FMargin(14.f, 6.f))
+		.Visibility_Lambda([Self] { return Self.IsValid() && Self->CaptionAnimAlpha > 0.02f ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+		[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)).ColorAndOpacity(FSlateColor(Ink))
+			.Text_Lambda([Self]
+			{
+				if (!Self.IsValid() || !Self->GetWorld()) return T(TEXT(""));
+				if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) return T(It->GetLatestCaption());
+				return T(TEXT(""));
+			})];
+	CaptionWidget = CaptionPill;
 
 	// the pause sheet
 	TSharedRef<SWidget> Sheet = SNew(SBorder).BorderImage(&Card()).Padding(FMargin(26.f, 20.f))
@@ -417,6 +568,9 @@ void ARaceHUD::BuildRace()
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(12.f))
 			[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
+					[Button(Label(T(TEXT("FX")), 13, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->bDrawerOpen = !Self->bDrawerOpen; },
+						[Self] { return Self.IsValid() && Self->bDrawerOpen; }, [Finished] { return !Finished(); }, Touch)]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
 					[SAssignNew(CameraBtn, SRaceProbe)[Button(Label(T(TEXT("CAM")), 14, FSlateColor(Ink)), [Self]
 					{
 						if (!Self.IsValid() || !Self->GetWorld()) return;
@@ -425,6 +579,8 @@ void ARaceHUD::BuildRace()
 				+ SHorizontalBox::Slot().AutoWidth()
 					[SAssignNew(Gear, SRaceProbe)[Button(Label(T(TEXT("II")), 18, FSlateColor(Ink)), [Self] { if (Self.IsValid()) Self->TogglePause(); },
 						[Paused] { return Paused(); }, [Finished] { return !Finished(); }, Touch)]]]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(FMargin(12.f, 68.f, 12.f, 12.f))[Drawer]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(16.f, 0.f, 16.f, 44.f))[CaptionPill]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[Sheet]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(16.f))
 			[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)

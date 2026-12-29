@@ -9,8 +9,8 @@ public class PoRaceUnreal : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "URLab", "DeveloperSettings" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "NNE", "Json", "Slate", "SlateCore", "InputCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "URLab", "DeveloperSettings", "AudioMixer", "SignalProcessing", "ProceduralMeshComponent" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "NNE", "Json", "JsonUtilities", "HTTP", "RenderCore", "RHI", "Slate", "SlateCore", "InputCore" });
 
 		// One version stamp (Po Game Standard): UTC yyMMdd of the HEAD commit (the web build uses the same rule), else today (UTC).
 		string Stamp = DateTime.UtcNow.ToString("yyMMdd");
@@ -29,7 +29,7 @@ public class PoRaceUnreal : ModuleRules
 		// which packaging never stages: on Android the menu came up with no tracks or racers. Stage it into the pak (UFS)
 		// at the same project-relative path so the ProjectDir() reads work unchanged on every platform.
 		string ProjectRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
-		string[] StagedExts = new[] { "*.json", "*.onnx", "*.xml", "*.csv" };
+		string[] StagedExts = new[] { "*.json", "*.onnx", "*.xml" };
 		Action<string> StageDir = (string Rel) =>
 		{
 			string NormRel = Rel.Replace('\\', '/');

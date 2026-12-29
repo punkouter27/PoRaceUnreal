@@ -14,14 +14,9 @@
   <a class="bar__title" href="/">%%TITLE%%</a>
   <nav class="bar__actions" aria-label="Site">
     <a href="/">Home</a>
+    <a href="/viewer">Viewer</a>
     <a href="/diag">Status</a>
-    <details style="position:relative;display:inline-block;">
-      <summary aria-label="Settings" title="Settings" style="cursor:pointer;list-style:none;padding:2px 6px;">⚙</summary>
-      <div style="position:absolute;right:0;top:100%;min-width:170px;background:#171c26;border:1px solid #2b3446;border-radius:8px;padding:10px;display:grid;gap:6px;z-index:50;font-size:0.85rem;">
-        <div>Theme: Device</div>
-        <a href="/diag">Diagnostics (/diag)</a>
-      </div>
-    </details>
+    <a href="%%REPO%%" rel="noopener">Source</a>
   </nav>
 </header>
 <main class="viewer" id="stage">
@@ -39,12 +34,15 @@
       <dt>Curriculum stage</dt><dd id="ov-stage">–</dd>
       <dt>Mode</dt><dd id="ov-mode">–</dd>
     </dl>
-    <p>What is measured: FPS = frames this page draws per second. Inference latency = the brain's ONNX run by
-      onnxruntime-web (WASM, 1 thread) on this device's CPU, mean of the last 60 control steps, fed the recorded
-      observation; "policy vs recorded" = max |action &minus; recorded action|. Reward: the recordings store none, so
-      this is a proxy, metres travelled since the start. No physics runs here: the bodies replay a CPU MuJoCo 4.0.0
-      rollout (Python reference sim, not the Unreal game, not a real robot). Training is not done in this app: brains
-      are trained centrally with UNITE and only loaded here.</p>
+    <details class="overlay-details">
+      <summary>About measurements</summary>
+      <p>What is measured: FPS = frames this page draws per second. Inference latency = the brain's ONNX run by
+        onnxruntime-web (WASM, 1 thread) on this device's CPU, mean of the last 60 control steps, fed the recorded
+        observation; "policy vs recorded" = max |action &minus; recorded action|. Reward: the recordings store none, so
+        this is a proxy, metres travelled since the start. No physics runs here: the bodies replay a CPU MuJoCo 4.1.0
+        rollout (Python reference sim, not the Unreal game, not a real robot). Training is not done in this app: brains
+        are trained centrally with UNITE and only loaded here.</p>
+    </details>
   </section>
   <div class="viewer__controls">
     <label class="sr-only" for="replay">Recorded race</label>

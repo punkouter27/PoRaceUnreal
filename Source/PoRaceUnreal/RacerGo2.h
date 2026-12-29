@@ -41,6 +41,8 @@ public:
 	virtual double CmdX() const override { return (double)Cmd[0]; }
 	virtual bool Locomoting() const override { return !bRecoveringMode; }
 	virtual bool Recovering() const override { return bRecoveringMode || State == ERacerState::Fallen; }
+	virtual float MeanJointVelocity(const mjData* d) const override;
+	virtual float TorqueStress(const mjModel* m, const mjData* d) const override;
 
 	double UpZ(const mjData* d) const
 	{

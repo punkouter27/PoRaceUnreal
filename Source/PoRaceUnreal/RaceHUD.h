@@ -64,12 +64,14 @@ private:
 	TArray<FString> SlotBrains;				// ordered 8-slot UNITE brain package IDs (duplicates allowed)
 	int32 Laps = 0;
 	bool bHandicap = false;					// head starts that equalise expected finish times
+	bool bMenuSettingsOpen = false;			// collapsible SET overlay (Seed lock, Handicap)
 	TSharedPtr<SRaceProbe> MenuPanel, MenuStamp;
-	TSharedPtr<SWidget> StartButton, QuickStartButton;
+	TSharedPtr<SWidget> StartButton;
 	void BuildMenu();
 	const FRaceTrackInfo* Track() const { return Tracks.IsValidIndex(SelTrack) ? &Tracks[SelTrack] : nullptr; }
 	TArray<const FRaceRacerInfo*> EligibleForTrack(const FRaceTrackInfo* Tr) const;
 	void FillQuickStartSlots();
+	void ShuffleSlots();
 	void CycleSlot(int32 SlotIndex, int32 Delta);
 	bool CanStart(FString* Why = nullptr) const;
 	void SelectTrack(int32 i);
@@ -82,14 +84,19 @@ private:
 	FRaceHud Race;
 	TWeakObjectPtr<URacerController> Controller;
 	bool bPaused = false;
-	bool bTelemetryVisible = true;
-	int32 AppModeIndex = 0;	// 0 = Watch, 1 = Play, 2 = Testbed
+	bool bTelemetryVisible = false;
+	bool bDrawerOpen = false;
+	float DrawerAnimAlpha = 0.f;
+	float CaptionAnimAlpha = 0.f;
+	FString LastShownCaption;
 	double ResultsAt = -1.0;
 	bool bCounted = false;
 	TSharedPtr<SRaceProbe> Gear, CameraBtn;
+	TSharedPtr<SWidget> DrawerWidget, CaptionWidget;
 	void BuildRace();
 	void TogglePause();
 	void Rematch();
+	void ReplaySameSeed();
 	void NextTrack();
 	void BackToMenu();
 	void CountLoop();
@@ -97,7 +104,6 @@ private:
 	// --- idle demo mode + diagnostics overlay (RaceShowcase) ---
 	bool bDemo = false;
 	bool bAttract = false;
-	int32 PreDemoAppMode = 0;
 	EVisibility PreDemoUiVisibility = EVisibility::Visible;
 	void HandleDemoMode(bool bActive);
 	void HandleDemoCamera(FName CameraName, int32 Index);
@@ -106,7 +112,6 @@ private:
 	// --- Canvas ---
 	double FpsSmooth = 0.0, HzSmooth = 0.0, LastWall = 0.0;
 	int64 LastSteps = -1;
-	double GoUntil = -1.0;
 	/** Text at a point size (FCanvasTextItem::Scale is ignored by the engine's runtime fonts); grows the group's box. */
 	FVector2D Text(const FString& S, float X, float Y, const FLinearColor& Color, float Size, bool bCentre = false, bool bRight = false, FName Group = NAME_None);
 	void DrawIntro(float W, float H, float S);

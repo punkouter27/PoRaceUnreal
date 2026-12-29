@@ -20,11 +20,13 @@ public:
 	int32 Laps = 0;					// 0 = the track's default
 	bool bHandicap = false;			// head starts (?Handicap=1)
 	bool bAttract = false;			// idle attract mode (?Attract=1)
+	int32 LockedSeed = -1;			// < 0 = random seed each race; >= 0 = deterministic seed
+	int32 LastSeed = 1;				// seed used by the most recent race (for REPLAY SEED)
 	int32 Loops = 0;				// races completed this session (the loop test counts them)
 	double FirstLoopMB = 0.0;		// memory at the end of the first loop (the leak check)
 	bool bDemo = false;				// idle demo mode (RaceShowcase) started this race: the next level keeps showing it
 
-	/** Opens the track's level with these choices and a fresh seed: ?Slots=b0,b1,...?Laps=2?Seed=<n>[?Handicap=1][?Attract=1]. */
-	void StartRace(UObject* Context);
+	/** Opens the track's level with these choices and a fresh (or locked) seed: ?Slots=b0,b1,...?Laps=2?Seed=<n>[?Handicap=1][?Attract=1]. */
+	void StartRace(UObject* Context, int32 ExplicitSeed = -1);
 	void OpenMenu(UObject* Context);
 };

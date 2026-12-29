@@ -30,7 +30,19 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 sys.path.insert(0, str(ROOT / "tools" / "racesim"))
-STATIC = ["style.css", "diag.js", "viewer.js", "idle.js", "app.js", "sim_core.js", "sim_worker.js", "favicon.svg"]
+STATIC = [
+    "style.css",
+    "diag.js",
+    "viewer.js",
+    "idle.js",
+    "app.js",
+    "sim_core.js",
+    "sim_worker.js",
+    "renderer3d.js",
+    "audio_engine.js",
+    "cloud_ai.js",
+    "favicon.svg",
+]
 GROUPS = ("api", "data", "service")
 KINDS = ("files", "version", "none", "inference")
 ORT_URL = "https://unpkg.com/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs"  # the viewer's import (viewer.js)

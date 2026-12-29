@@ -292,6 +292,7 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 	// (Unity kept regression races without it); the handicap from the menu (?Handicap=1) or -Handicap; the contact audit
 	// always (it only reads), failing the test (exit 4) with -ContactGate
 	Rules.bTactics = !FParse::Param(Cmd, TEXT("NoTactics"));
+	Rules.bPredictiveTactics = bTest ? FParse::Param(Cmd, TEXT("PredictiveTactics")) : true;
 	Rules.Yellow.bEnabled = bTest ? FParse::Param(Cmd, TEXT("YellowFlag")) : true;
 	Rules.bHandicap = FParse::Param(Cmd, TEXT("Handicap")) || (Opt(TEXT("Handicap"), S) && S != TEXT("0"));
 	Rules.FlipCount = Opt(TEXT("RaceFlipCount"), S) ? FMath::Max(1, FCString::Atoi(*S)) : 1;
@@ -349,6 +350,10 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		const FString GetupName = JsonStr(R, TEXT("getupBrain"));
 		auto LoadVerifiedBrain = [&](const FString& Name, FRaceBrain& OutBrain) -> bool
 		{
+			if (const FRaceBrain* Cached = BrainCache.Find(Name))
+			{
+				return OutBrain.ShareFrom(*Cached);
+			}
 			const FString Rel = FString::Printf(TEXT("unite/brains/%s/policy.onnx"), *Name);
 			const FString Full = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Rel));
 			FString PolicyErr;
@@ -366,7 +371,9 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			UNNEModelData* Data = NewObject<UNNEModelData>(this, FName(*Name));
 			Data->Init(TEXT("onnx"), Bytes);
 			LoadedBrains.Add(Data);
-			return OutBrain.LoadFromBytes(Name, Bytes, Data);
+			if (!OutBrain.LoadFromBytes(Name, Bytes, Data)) return false;
+			BrainCache.Add(Name, OutBrain);
+			return true;
 		};
 		const FString Kind = Card->GetStringField(TEXT("kind"));
 		TUniquePtr<FRacer> Racer;
@@ -391,6 +398,13 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			bOk &= H->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
 			bOk &= LoadVerifiedBrain(LocoName, H->Loco);
 			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, H->Getup);
+			auto LoadOptionalBrain = [&](const TCHAR* OptName, FRaceBrain& OutBrain)
+			{
+				const FString OptFull = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.onnx"), OptName)));
+				if (FPaths::FileExists(OptFull)) LoadVerifiedBrain(OptName, OutBrain);
+			};
+			if (LocoName != TEXT("r1_walk_v12_portable")) LoadOptionalBrain(TEXT("r1_walk_v12_portable"), H->WalkBrain);
+			LoadOptionalBrain(TEXT("r1_stand_v5_portable"), H->HoldPose);
 			Racer = MoveTemp(H);
 		}
 		else
@@ -440,7 +454,7 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 	return bOk && Missing == 0 && Rules.Entries.Num() > 0;
 }
 
-void URacerController::PublishHud(const mjData* d)
+void URacerController::PublishHud(const mjModel* M, const mjData* d)
 {
 	FScopeLock L(&HudLock);
 	Hud.bRace = true;
@@ -459,6 +473,22 @@ void URacerController::PublishHud(const mjData* d)
 	Hud.RaceTime = Rules.RaceTime();
 	Hud.Steps = StepCount.load(std::memory_order_relaxed);
 	Hud.NanInfCount = FRaceBrain::NanInfCount.load(std::memory_order_relaxed);
+	const int32 InfCalls = FRaceBrain::InferenceCalls.exchange(0, std::memory_order_relaxed);
+	const uint64 InfCycles = FRaceBrain::InferenceCycles.exchange(0, std::memory_order_relaxed);
+	if (InfCalls > 0)
+	{
+		Hud.AvgInferMs = static_cast<float>((static_cast<double>(InfCycles) * FPlatformTime::GetSecondsPerCycle64() * 1000.0) / InfCalls);
+	}
+	Hud.Bumps = Rules.Bumps;
+	const double BumpMj[3] = { Rules.LastBumpPosMj.X, Rules.LastBumpPosMj.Y, Rules.LastBumpPosMj.Z };
+	Hud.LastBumpPosUE = MjUtils::MjToUEPosition(BumpMj);
+	Hud.LastBumpImpulseN = Rules.LastBumpImpulseN;
+	Hud.ContactAuditLine = Rules.Audit.Line();
+	Hud.RecentEvents.Reset();
+	const int32 EvStart = FMath::Max(0, Rules.Events.Num() - 6);
+	for (int32 ei = EvStart; ei < Rules.Events.Num(); ++ei) Hud.RecentEvents.Add(Rules.Events[ei]);
+
+	// Sample per-racer contact impulses & slip speed from current mjData (zero allocs).
 	Hud.Rows.SetNum(Rules.Entries.Num());
 	double Mean = 0.0;
 	int32 Running = 0;
@@ -480,6 +510,50 @@ void URacerController::PublishHud(const mjData* d)
 		Row.HeadStart = E.HeadStart;
 		Row.BaseBody = E.Racer->BaseBody();
 		Row.PosUE = MjUtils::MjToUEPosition(d->qpos + E.Racer->RootQpos());
+		Row.YawRad = static_cast<float>(E.Racer->Yaw(d));
+		Row.TargetCmd = FVector(E.Racer->Target[0], E.Racer->Target[1], E.Racer->Target[2]);
+		Row.MeanJointVel = E.Racer->MeanJointVelocity(d);
+		Row.TorqueStress = M ? E.Racer->TorqueStress(M, d) : 0.f;
+
+		// Pre-fall ZMP / angular-velocity instability score [0..1]
+		const int32 RootV = E.Racer->RootDof();
+		const double Up = E.Racer->UpZBase(d);
+		const double Wx = d->qvel[RootV + 3], Wy = d->qvel[RootV + 4];
+		const double TiltScore = FMath::Clamp((0.92 - Up) / 0.45, 0.0, 1.0);
+		const double AngScore = FMath::Clamp(std::sqrt(Wx * Wx + Wy * Wy) / 3.5, 0.0, 1.0);
+		Row.InstabilityScore = static_cast<float>(FMath::Max(TiltScore, AngScore * 0.85));
+
+		// Extrapolated capture point: r_com + v_com / sqrt(g / z_home)
+		const double ZHome = FMath::Max(E.Racer->HomeHeight, 0.15);
+		const double Omega0 = std::sqrt(9.81 / ZHome);
+		const double CpMj[3] = {
+			d->qpos[E.Racer->RootQpos() + 0] + d->qvel[RootV + 0] / Omega0,
+			d->qpos[E.Racer->RootQpos() + 1] + d->qvel[RootV + 1] / Omega0,
+			0.02
+		};
+		Row.CapturePointUE = MjUtils::MjToUEPosition(CpMj);
+
+		// Max foot contact normal force & tangential slip speed
+		Row.FootImpulseN = 0.f;
+		Row.FootSlipSpeed = 0.f;
+		if (M)
+		{
+			const int32 RootId = M->body_rootid[Row.BaseBody];
+			for (int32 ci = 0; ci < d->ncon; ++ci)
+			{
+				const mjContact& C = d->contact[ci];
+				const int32 R0 = M->body_rootid[M->geom_bodyid[C.geom[0]]];
+				const int32 R1 = M->body_rootid[M->geom_bodyid[C.geom[1]]];
+				if (R0 != RootId && R1 != RootId) continue;
+				const int32 Other = (R0 == RootId) ? R1 : R0;
+				if (Other != 0) continue; // ground contact
+				mjtNum Wrench[6] = {};
+				mj_contactForce(M, d, ci, Wrench);
+				Row.FootImpulseN = FMath::Max(Row.FootImpulseN, static_cast<float>(std::abs(Wrench[0])));
+				const double Slip = std::sqrt(d->qvel[RootV] * d->qvel[RootV] + d->qvel[RootV + 1] * d->qvel[RootV + 1]);
+				Row.FootSlipSpeed = FMath::Max(Row.FootSlipSpeed, static_cast<float>(Slip));
+			}
+		}
 		if (E.FinishTime < 0.0) { Mean += E.Distance; ++Running; }
 	}
 	FVector2D T;
@@ -660,7 +734,7 @@ void URacerController::ComputeAndApply(mjModel* m, mjData* d, uint8 Source)
 			if (!bReported) Finish();
 		}
 		++StepCount;
-		if (Step % 5 == 0 || Rules.Over()) PublishHud(d);
+		if (Step % 5 == 0 || Rules.Over()) PublishHud(m, d);
 		return;
 	}
 

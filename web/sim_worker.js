@@ -2,6 +2,7 @@
 // plus optional sideline Audience Worm3 spectators. Zero Chaos, zero main-thread blocking.
 import { CONTRACTS, buildRoleObs, mapRoleAction } from "./contract.gen.js";
 import {
+  BACKOFF_STEPS,
   CMD_SLEW_STEP,
   COUNTDOWN_STEPS,
   CTRL_DT,
@@ -9,8 +10,13 @@ import {
   DT,
   FALLEN_HEIGHT_FRAC,
   FALLEN_STEPS,
+  OFF_TRACK,
   SPEED_SPREAD,
+  STALL_SPEED,
+  STALL_STEPS,
   STEER_GAIN,
+  STUCK_SPEED,
+  STUCK_STEPS,
   STUMBLE_Z,
   UPRIGHT_RECOVERY_DECISIONS,
   UPRIGHT_RECOVERY_HEIGHT_FRAC,
@@ -20,11 +26,15 @@ import {
   YELLOW_STEPS,
   buildTrackGeometry,
   composeRaceXml,
+  computeTactic,
   createRng,
+  detectOvertakes,
   gridPoses,
   lanePoint,
   leftOf,
   progress,
+  safeSpawnLane,
+  stepOffset,
   yawRemainder,
 } from "./sim_core.js";
 
@@ -138,6 +148,9 @@ function resolveActor(creatureId, prefix, tpl) {
     segments: tpl.segments || [],
     homeHeight: tpl.homeHeight,
     nAction: Number(contract.action.n_action),
+    qBuf: new Float32Array(qadr.length),
+    dqBuf: new Float32Array(vadr.length),
+    obsBuf: new Float32Array(Number(contract.observation?.n_obs || 67)),
     lastAction: new Float32Array(Number(contract.action.n_action)),
     cmd: [0, 0, 0],
     target: [0, 0, 0],
@@ -147,6 +160,10 @@ function resolveActor(creatureId, prefix, tpl) {
     uprightDecisions: 0,
     mode: "loco",
     state: "RACING",
+    torqueStress: 0,
+    instability: 0,
+    footImpulseN: 0,
+    meanJointVel: 0,
     resets: 0,
   };
 }
@@ -192,14 +209,20 @@ function yawOf(actor) {
   return Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
 }
 
-async function decideActor(actor, session, cmdOverride = null) {
+function fillObs(actor, cmdOverride = null) {
   const c = cmdOverride || actor.cmd;
-  const q = new Float32Array(actor.qadr.length);
-  const dq = new Float32Array(actor.vadr.length);
+  const q = actor.qBuf;
+  const dq = actor.dqBuf;
+  let velSum = 0;
+  let errSum = 0;
   for (let i = 0; i < actor.qadr.length; i++) {
     q[i] = data.qpos[actor.qadr[i]];
     dq[i] = data.qvel[actor.vadr[i]];
+    velSum += Math.abs(dq[i]);
+    errSum += Math.abs(data.ctrl[actor.actIds[i]] - q[i]);
   }
+  actor.meanJointVel = actor.qadr.length > 0 ? velSum / actor.qadr.length : 0;
+  actor.torqueStress = Math.min(1, actor.qadr.length > 0 ? (errSum / actor.qadr.length) * 1.4 : 0);
   const imuQuat = [
     data.qpos[actor.rootQ + 3],
     data.qpos[actor.rootQ + 4],
@@ -207,17 +230,20 @@ async function decideActor(actor, session, cmdOverride = null) {
     data.qpos[actor.rootQ + 6],
   ];
   const gyro = [data.qvel[actor.rootV + 3], data.qvel[actor.rootV + 4], data.qvel[actor.rootV + 5]];
-  const obs = buildRoleObs(actor.contract, { q, dq, imuQuat, gyro }, actor.lastAction, c, actor.decisions * CTRL_DT);
-  const t0 = performance.now();
-  const out = await session.run({ [session.inputNames[0]]: new ort.Tensor("float32", obs, [1, obs.length]) });
-  const ms = performance.now() - t0;
-  const raw = out[session.outputNames[0]].data;
+  const up = 1.0 - 2.0 * (imuQuat[1] * imuQuat[1] + imuQuat[2] * imuQuat[2]);
+  const wMag = Math.hypot(gyro[0], gyro[1]);
+  actor.instability = Math.max(Math.min(1, Math.max(0, (0.92 - up) / 0.45)), Math.min(1, (wMag / 3.5) * 0.85));
+  return buildRoleObs(actor.contract, { q, dq, imuQuat, gyro }, actor.lastAction, c, actor.decisions * CTRL_DT);
+}
+
+function applyAction(actor, raw, offset = 0) {
   for (let i = 0; i < actor.nAction; i++) {
-    if (!Number.isFinite(raw[i])) {
+    const val = raw[offset + i];
+    if (!Number.isFinite(val)) {
       state.nanInf++;
       actor.lastAction[i] = 0;
     } else {
-      actor.lastAction[i] = raw[i];
+      actor.lastAction[i] = val;
     }
   }
   const targets = mapRoleAction(actor.contract, actor.lastAction);
@@ -225,7 +251,39 @@ async function decideActor(actor, session, cmdOverride = null) {
     data.ctrl[actor.actIds[i]] = targets[i];
   }
   actor.decisions++;
-  return ms;
+}
+
+async function decideBatch(url, items) {
+  if (items.length === 0) return 0;
+  const session = await getSession(url);
+  const obsList = items.map((it) => fillObs(it.actor, it.cmd));
+  const B = items.length;
+  const nObs = obsList[0].length;
+  const t0 = performance.now();
+  if (B > 1 && !state.batchDisabled.has(url)) {
+    try {
+      const key = `${url}:${B}:${nObs}`;
+      let packed = state.batchBufs.get(key);
+      if (!packed) {
+        packed = new Float32Array(B * nObs);
+        state.batchBufs.set(key, packed);
+      }
+      for (let i = 0; i < B; i++) packed.set(obsList[i], i * nObs);
+      const out = await session.run({ [session.inputNames[0]]: new ort.Tensor("float32", packed, [B, nObs]) });
+      const raw = out[session.outputNames[0]].data;
+      const ms = (performance.now() - t0) / B;
+      for (let i = 0; i < B; i++) applyAction(items[i].actor, raw, i * items[i].actor.nAction);
+      return ms;
+    } catch {
+      // Model exported with static batch=1; disable batching for this session URL only.
+      state.batchDisabled.add(url);
+    }
+  }
+  for (let i = 0; i < B; i++) {
+    const out = await session.run({ [session.inputNames[0]]: new ort.Tensor("float32", obsList[i], [1, nObs]) });
+    applyAction(items[i].actor, out[session.outputNames[0]].data, 0);
+  }
+  return (performance.now() - t0) / B;
 }
 
 function packBodies(actors) {
@@ -275,8 +333,16 @@ function postSnapshot() {
       state: e.actor.state,
       recovering: e.actor.mode === "getup" || e.actor.state === "FALLEN",
       resets: e.actor.resets,
+      intent: e.intent || "",
+      torqueStress: e.actor.torqueStress || 0,
+      instability: e.actor.instability || 0,
+      meanJointVel: e.actor.meanJointVel || 0,
+      cmd: [e.actor.cmd[0], e.actor.cmd[1], e.actor.cmd[2]],
+      yaw: yawOf(e.actor),
       root: [data.qpos[e.actor.rootQ], data.qpos[e.actor.rootQ + 1], data.qpos[e.actor.rootQ + 2]],
     }));
+
+  const pendingEvents = state.events.splice(0, state.events.length);
 
   const avgInfer = state.inferSamples.length
     ? state.inferSamples.reduce((a, b) => a + b, 0) / state.inferSamples.length
@@ -296,6 +362,8 @@ function postSnapshot() {
     simHz: state.simHz,
     inferMs: avgInfer,
     nanInf: state.nanInf,
+    maxPenCm: state.maxPenCm || 0,
+    events: pendingEvents,
     standings,
     racerBodies: packBodies(state.entries.map((e) => e.actor)),
     wormBodies: packBodies(state.worms.map((w) => w.actor)),
@@ -337,7 +405,9 @@ async function startRace(cfg) {
   mujoco.mj_resetData(model, data);
 
   const rng = createRng(seed);
-  const poses = rng.shuffle(gridPoses(track, slots.length));
+  // Interactive realism: widen staggered rows (1.5 m -> 2.2 m) and put faster cruise racers up front.
+  const rawPoses = gridPoses(track, slots.length).map(([sOff, lane]) => [sOff * (2.2 / 1.5), lane]);
+  rawPoses.sort((a, b) => (a[0] !== b[0] ? b[0] - a[0] : b[1] - a[1]));
   const useLaps = g.closed ? Math.min(5, Math.max(1, laps || g.defaultLaps)) : 1;
   const total = g.length * useLaps;
 
@@ -345,7 +415,6 @@ async function startRace(cfg) {
   const entries = slots.map((s, i) => {
     const tpl = models[s.creature];
     const actor = resolveActor(s.creature, `slot${i}_`, tpl);
-    const [sOff, lane] = poses[i];
     const speed = tpl.cruise * (1.0 - SPEED_SPREAD * rng.uniform());
     fastest = Math.max(fastest, speed);
     return {
@@ -358,19 +427,44 @@ async function startRace(cfg) {
       getupUrl: s.getupBrain && pkgByName.has(s.getupBrain) ? pkgByName.get(s.getupBrain).policyUrl : null,
       maxYaw: tpl.maxYawRate,
       actor,
-      sOff,
-      lane,
+      sOff: 0,
+      lane: 0,
       speed,
+      aggression: rng.uniform(),
+      width: s.creature === "unitree_r1_a5" ? 0.45 : 0.35,
+      offset: 0,
+      intent: "",
+      passing: -1,
+      passes: 0,
+      wasDown: false,
+      state: "RACING",
+      tacticHoldUntil: 0,
+      heldLat: 0,
+      stalledSteps: 0,
+      stuckSteps: 0,
+      unstickChain: 0,
+      unstickDist: 0,
+      backoffSteps: 0,
+      postResetSteps: 0,
       headStart: 0,
       spawnS: 0,
       spawnPose: [0, 0, tpl.homeHeight, 0],
       distance: 0,
-      lateral: lane,
+      lateral: 0,
       segment: 0,
       lap: 0,
       checkpoint: 0,
       finishTime: -1,
     };
+  });
+
+  // Assign faster entries to front rows
+  const orderBySpeed = entries.slice().sort((a, b) => b.speed - a.speed);
+  orderBySpeed.forEach((e, rank) => {
+    e.sOff = rawPoses[rank][0];
+    e.lane = rawPoses[rank][1];
+    e.lateral = e.lane;
+    e.heldLat = e.lane;
   });
 
   for (const e of entries) {
@@ -416,7 +510,12 @@ async function startRace(cfg) {
     yellowSince: -1,
     yellowEnd: -100000,
     nanInf: 0,
+    maxPenCm: 0,
     inferSamples: [],
+    ahead: new Map(),
+    events: [],
+    batchDisabled: new Set(),
+    batchBufs: new Map(),
     simHz: 0,
     hzSteps: 0,
     hzT0: performance.now(),
@@ -496,12 +595,24 @@ async function stepOnce() {
     if (a.state === "FALLEN" || a.mode === "getup") a.fallenSteps++;
     else if (a.state === "RACING" && a.mode === "loco") a.fallenSteps = 0;
 
-    if (!Number.isFinite(z) || a.fallenSteps > FALLEN_STEPS) {
+    const vxBody = data.qvel[a.rootV];
+    const vyBody = data.qvel[a.rootV + 1];
+    const spd2 = vxBody * vxBody + vyBody * vyBody;
+    const wantsMove = Math.abs(a.target[0]) + Math.abs(a.target[1]) + Math.abs(a.target[2]) > 0.1;
+    e.stalledSteps = state.phase === "Racing" && e.finishTime < 0 && wantsMove && spd2 < STALL_SPEED * STALL_SPEED ? e.stalledSteps + 1 : 0;
+
+    if (!Number.isFinite(z) || a.fallenSteps > FALLEN_STEPS || e.stalledSteps > STALL_STEPS) {
       if (!Number.isFinite(z)) state.nanInf++;
-      const [sx, sy, sz, syaw] = e.spawnPose;
-      resetActorToSpawn(a, sx, sy, sz, syaw);
+      const sCp = e.checkpoint * g.checkpointSpacing;
+      const clearLane = safeSpawnLane(state.entries, state.entries.indexOf(e), sCp, g.halfWidth);
+      const { p, t } = lanePoint(g, sCp, clearLane);
+      e.spawnS = sCp;
+      e.spawnPose = [p[0], p[1], a.homeHeight, Math.atan2(t[1], t[0])];
+      resetActorToSpawn(a, p[0], p[1], a.homeHeight, Math.atan2(t[1], t[0]));
       a.resets++;
-      if (e.spawnS < 0) {
+      e.stalledSteps = 0;
+      e.postResetSteps = 250;
+      if (e.spawnS <= 0) {
         e.segment = 0;
         e.lap = 0;
       }
@@ -531,16 +642,91 @@ async function stepOnce() {
       e.spawnS = sCp;
       e.spawnPose = [p[0], p[1], a.homeHeight, Math.atan2(t[1], t[0])];
     }
+    const latErrBase = e.lane + e.offset;
+    e.state = a.state;
+    const idxE = state.entries.indexOf(e);
+    let tgtLat = e.lane;
+    if (state.step < e.tacticHoldUntil && e.intent) {
+      tgtLat = e.heldLat;
+    } else {
+      tgtLat = computeTactic(state.entries, idxE, e.lane, g.halfWidth, true);
+      if (e.intent) {
+        e.heldLat = tgtLat;
+        e.tacticHoldUntil = state.step + 150; // 0.6 s commitment hysteresis
+      }
+    }
+    e.offset = stepOffset(e.offset, tgtLat - e.lane);
     const look = lanePoint(g, pr.distance + g.lookAhead, e.lane);
-    const err = yawRemainder(Math.atan2(look.p[1] - pos[1], look.p[0] - pos[0]) - yawOf(a));
-    const wz = Math.max(-e.maxYaw, Math.min(e.maxYaw, STEER_GAIN * err));
-    const vx = e.speed * (state.yellowOut ? YELLOW_SCALE : 1.0) * Math.max(0.3, Math.cos(err));
-    const latErr = e.lane - pr.lateral;
-    const vy = Math.abs(latErr) > 0.1 && Math.abs(err) < 0.5 ? Math.max(-0.25, Math.min(0.25, latErr)) : 0;
+    const lVec = leftOf(look.t);
+    const tx = look.p[0] + lVec[0] * e.offset;
+    const ty = look.p[1] + lVec[1] * e.offset;
+    const err = yawRemainder(Math.atan2(ty - pos[1], tx - pos[0]) - yawOf(a));
+    const tiltDamp = Math.min(1.0, Math.max(0.25, (up - 0.55) / 0.3));
+    const wz = Math.max(-e.maxYaw, Math.min(e.maxYaw, STEER_GAIN * err)) * tiltDamp;
+    let resetScale = 1.0;
+    if (e.postResetSteps > 0) {
+      e.postResetSteps--;
+      resetScale = 0.4 + 0.6 * (1.0 - e.postResetSteps / 250);
+    }
+    let vx = e.speed * resetScale * (state.yellowOut ? YELLOW_SCALE : 1.0) * Math.max(0.3, Math.cos(err));
+    if (!state.yellowOut && e.passing < 0) {
+      for (const o of state.entries) {
+        if (o === e || o.finishTime >= 0) continue;
+        const ds = o.distance - e.distance;
+        if (ds > 0.6 && ds < 2.2 && Math.abs(o.lateral - e.lateral) < 0.45) {
+          vx = Math.min(e.speed, vx * 1.04);
+          if (!e.intent) e.intent = "DRAFT";
+          break;
+        }
+      }
+    }
+    const latErr = latErrBase - pr.lateral;
+    let vy = Math.abs(latErr) > 0.1 && Math.abs(err) < 0.5 ? Math.max(-0.25, Math.min(0.25, latErr)) * tiltDamp : 0;
+    // Unstick/backoff recovery matching RaceRules.cpp
+    const stuck = a.mode === "loco" && a.cmd[0] > 0.5 && spd2 < STUCK_SPEED * STUCK_SPEED;
+    e.stuckSteps = stuck ? e.stuckSteps + 1 : 0;
+    if (e.stuckSteps > STUCK_STEPS) {
+      a.cmd = [0, 0, 0];
+      e.stuckSteps = 0;
+      e.unstickChain = pr.distance - e.unstickDist < 0.3 ? e.unstickChain + 1 : 1;
+      e.unstickDist = pr.distance;
+      if (e.unstickChain >= 6) {
+        e.backoffSteps = BACKOFF_STEPS;
+        e.unstickChain = 0;
+      }
+    }
+    if (e.backoffSteps > 0) {
+      e.backoffSteps--;
+      vx = -0.35;
+      vy = 0;
+    }
     a.target = [vx, vy, wz];
+    if (Math.abs(pr.lateral) > g.halfWidth + OFF_TRACK) {
+      const sCp = e.checkpoint * g.checkpointSpacing;
+      const clearLane = safeSpawnLane(state.entries, idxE, sCp, g.halfWidth);
+      const { p, t } = lanePoint(g, sCp, clearLane);
+      resetActorToSpawn(a, p[0], p[1], a.homeHeight, Math.atan2(t[1], t[0]));
+      a.resets++;
+      e.postResetSteps = 250;
+      e.segment = sCp <= 0 ? 0 : Math.floor(sCp / Math.max(1e-6, g.length)) % g.n;
+      e.lap = g.closed ? Math.floor(sCp / g.length) : 0;
+    }
+    if (a.state === "FALLEN" && !e.wasDown) {
+      e.wasDown = true;
+      state.events.push({ type: "fall", time: rt, text: `${e.label} went down!`, actor: e.label });
+    } else if (a.state === "RACING" && e.wasDown) {
+      e.wasDown = false;
+    }
+  }
+
+  if (state.phase === "Racing") {
+    for (const ev of detectOvertakes(state.entries, state.ahead, rt)) {
+      state.events.push(ev);
+    }
   }
 
   // Yellow flag
+  const prevYellow = state.yellowOut;
   const wantYellow = state.phase === "Racing" && state.entries.length >= 3 && nDown >= 2;
   if (!state.yellowOut && wantYellow && state.step - state.yellowEnd > YELLOW_COOLDOWN) {
     state.yellowOut = true;
@@ -549,14 +735,26 @@ async function stepOnce() {
     state.yellowOut = false;
     state.yellowEnd = state.step;
   }
+  if (state.yellowOut !== prevYellow) {
+    state.events.push({
+      type: state.yellowOut ? "yellow" : "green",
+      time: rt,
+      text: state.yellowOut ? "Yellow Flag! Field slowed to 80% pace." : "Green Flag — back to racing!",
+    });
+  }
 
-  // Run 50 Hz brain decisions.
+  // Group 50 Hz brain decisions by policy URL for batched ONNX execution.
+  const batches = new Map();
+  const pushBatch = (url, actor, cmd = null) => {
+    if (!batches.has(url)) batches.set(url, []);
+    batches.get(url).push({ actor, cmd });
+  };
+
   for (const e of state.entries) {
     const a = e.actor;
     if (a.phase % DECIMATION === 0) {
       if (a.mode === "getup" && e.getupUrl) {
-        const ms = await decideActor(a, await getSession(e.getupUrl), [0, 0, 0]);
-        state.inferSamples.push(ms);
+        pushBatch(e.getupUrl, a, [0, 0, 0]);
         if (upZ(a) > UPRIGHT_RECOVERY_Z && data.qpos[a.rootQ + 2] >= UPRIGHT_RECOVERY_HEIGHT_FRAC * a.homeHeight) {
           a.uprightDecisions++;
           if (a.uprightDecisions >= UPRIGHT_RECOVERY_DECISIONS) {
@@ -573,10 +771,8 @@ async function stepOnce() {
           const d = Math.max(-CMD_SLEW_STEP, Math.min(CMD_SLEW_STEP, a.target[k] - a.cmd[k]));
           a.cmd[k] += d;
         }
-        const ms = await decideActor(a, await getSession(e.locoUrl));
-        state.inferSamples.push(ms);
+        pushBatch(e.locoUrl, a, null);
       }
-      if (state.inferSamples.length > 60) state.inferSamples.shift();
     }
     a.phase++;
   }
@@ -588,15 +784,44 @@ async function stepOnce() {
       const wx = data.qpos[a.rootQ];
       if (wx > w.centerX + 4) w.dir = -1;
       else if (wx < w.centerX - 4) w.dir = 1;
-      await decideActor(a, await getSession(w.url), [0.12 * w.dir, 0, 0]);
+      pushBatch(w.url, a, [0.12 * w.dir, 0, 0]);
     }
     a.phase++;
   }
 
+  for (const [url, items] of batches) {
+    const ms = await decideBatch(url, items);
+    state.inferSamples.push(ms);
+    if (state.inferSamples.length > 60) state.inferSamples.shift();
+  }
+
   mujoco.mj_step(model, data);
+  // Live ContactAudit max penetration depth (cm) sampled at 25 Hz; free Emscripten vector/element wrappers to prevent WASM heap leak.
+  if (state.step % 10 === 0 && data.ncon > 0) {
+    const contacts = data.contact;
+    if (contacts) {
+      try {
+        const n = typeof contacts.size === "function" ? contacts.size() : Math.min(data.ncon, contacts.length || 0);
+        let deepM = 0;
+        for (let ci = 0; ci < n; ci++) {
+          const c = typeof contacts.get === "function" ? contacts.get(ci) : contacts[ci];
+          const dist = c?.dist ?? 0;
+          if (dist < 0 && -dist > deepM) deepM = -dist;
+          c?.delete?.();
+        }
+        state.maxPenCm = Math.max(state.maxPenCm || 0, deepM * 100);
+      } finally {
+        contacts.delete?.();
+      }
+    }
+  }
   state.step++;
   if (state.phase === "Racing" && state.finished === state.entries.length) {
     state.phase = "Finished";
+    const winner = state.entries.find((e) => e.finishTime >= 0);
+    if (winner) {
+      state.events.push({ type: "finish", time: rt, text: `Checkered flag! ${winner.label} takes P1!` });
+    }
   }
 }
 

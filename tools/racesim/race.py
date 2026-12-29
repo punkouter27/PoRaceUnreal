@@ -53,6 +53,11 @@ def main():
         "--flip-count", type=int, default=1, help="racers knocked over at --flip-at: the leader, then the next"
     )
     ap.add_argument("--no-tactics", action="store_true", help="fixed lanes (Unity -noTactics)")
+    ap.add_argument(
+        "--predictive-tactics",
+        action="store_true",
+        help="interactive realism mode: speed-sorted 2.2 m grid, TTC passing, hysteresis, tilt damping, safe respawn",
+    )
     ap.add_argument("--handicap", action="store_true", help="head starts that equalise expected finish times")
     ap.add_argument(
         "--yellow-flag", action="store_true", help="the yellow flag (on in interactive races, off in tests)"
@@ -129,6 +134,7 @@ def main():
         flip_count=a.flip_count,
         parked=parked,
         tactics=not a.no_tactics,
+        predictive_tactics=a.predictive_tactics,
         handicap=a.handicap,
         yellow_flag=a.yellow_flag,
         audit=a.audit or a.contact_gate,

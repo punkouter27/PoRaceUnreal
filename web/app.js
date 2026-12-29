@@ -1,7 +1,10 @@
 // Landscape 8-player UNITE web app (Option A: in-browser MuJoCo WASM + onnxruntime-web).
 // Mirrors the Unreal portrait mobile app: dynamic roster discovery, 8 selectable slots (duplicates allowed),
 // Quick Start, sideline Audience Worm3 spectators, live 1st-8th standings, 8-place results, and 30 s Attract Mode.
+import { createAudioEngine } from "./audio_engine.js";
+import { createCloudAi } from "./cloud_ai.js";
 import { createIdleClock } from "./idle.js";
+import { createRenderer3D } from "./renderer3d.js";
 import {
   ATTRACT_RESULTS_DWELL_S,
   SLOT_COLORS,
@@ -13,7 +16,22 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("race-canvas");
+const canvas3d = $("race-canvas-3d");
 const ctx = canvas.getContext("2d");
+const sparkCanvas = $("sparkline-canvas");
+const sparkCtx = sparkCanvas ? sparkCanvas.getContext("2d") : null;
+const audio = createAudioEngine();
+const cloudAi = createCloudAi();
+let renderer3d = null;
+let use3D = true;
+let showRibbons = true;
+let showXRay = true;
+let drawerOpen = false;
+let resultsReported = false;
+let captionTimer = null;
+const standingRowPool = new Map();
+const inferHistory = [];
+const stressHistory = [];
 
 let rosterData = null;
 let tracks = [];
@@ -106,7 +124,7 @@ function renderSlotGrid() {
     grid.append(card);
   }
 
-  $("btn-quick-start").disabled = !canPick;
+  $("btn-shuffle").disabled = !canPick;
   $("btn-start-race").disabled = !canPick;
   if (!canPick) {
     setMenuError("No eligible UNITE locomotion agents deployed. Deploy a walk/run brain first.");
@@ -133,7 +151,7 @@ function buildSelectedSlots() {
 
 function ensureWorker() {
   if (!worker) {
-    worker = new Worker("./sim_worker.js?v=2", { type: "module" });
+    worker = new Worker("./sim_worker.js?v=3", { type: "module" });
     worker.onmessage = (ev) => {
       const msg = ev.data;
       if (!msg) return;
@@ -157,10 +175,68 @@ function ensureWorker() {
 
 function resizeCanvas() {
   if ($("race-view").hidden) return;
-  const rect = canvas.getBoundingClientRect();
+  const stage = $("race-view");
+  const rect = stage.getBoundingClientRect();
   const dpr = Math.max(1, window.devicePixelRatio || 1);
   canvas.width = Math.max(1, Math.round(rect.width * dpr));
   canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas3d) {
+    canvas3d.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas3d.height = Math.max(1, Math.round(rect.height * dpr));
+    renderer3d?.resize(rect.width, rect.height);
+  }
+}
+
+function showCaption(text) {
+  const pill = $("commentary-pill");
+  if (!pill || !text) return;
+  pill.textContent = text;
+  pill.dataset.open = "true";
+  clearTimeout(captionTimer);
+  captionTimer = setTimeout(() => {
+    pill.dataset.open = "false";
+  }, 4200);
+}
+
+function drawSparklines() {
+  if (!sparkCtx || !drawerOpen) return;
+  const w = sparkCanvas.width;
+  const h = sparkCanvas.height;
+  sparkCtx.clearRect(0, 0, w, h);
+  const drawSeries = (arr, color, maxVal) => {
+    if (arr.length < 2) return;
+    sparkCtx.strokeStyle = color;
+    sparkCtx.lineWidth = 1.6;
+    sparkCtx.beginPath();
+    for (let i = 0; i < arr.length; i++) {
+      const x = (i / 59) * w;
+      const y = h - 4 - Math.min(1, arr[i] / maxVal) * (h - 8);
+      if (i === 0) sparkCtx.moveTo(x, y);
+      else sparkCtx.lineTo(x, y);
+    }
+    sparkCtx.stroke();
+  };
+  drawSeries(inferHistory, "#38bdf8", 25);
+  drawSeries(stressHistory, "#fbbf24", 1.0);
+}
+
+function ensureStandingsPool() {
+  const list = $("hud-standings");
+  if (standingRowPool.size === 8) return;
+  list.innerHTML = "";
+  for (let slot = 0; slot < 8; slot++) {
+    const li = document.createElement("li");
+    li.style.transform = `translate3d(0, ${slot * 26}px, 0)`;
+    const dot = document.createElement("span");
+    dot.className = "slot-dot";
+    const name = document.createElement("span");
+    name.className = "standings__name";
+    const stat = document.createElement("span");
+    stat.className = "standings__stat";
+    li.append(dot, name, stat);
+    list.append(li);
+    standingRowPool.set(slot, { li, dot, name, stat });
+  }
 }
 
 function startRace({ useQuickStart = false, advanceTrack = false, isAttract = false, randomizeSeed = false } = {}) {
@@ -190,14 +266,44 @@ function startRace({ useQuickStart = false, advanceTrack = false, isAttract = fa
   paused = false;
   attract = isAttract;
   resultsAt = -1;
+  resultsReported = false;
   lastSnap = null;
+  inferHistory.length = 0;
+  stressHistory.length = 0;
+  cloudAi.resetRace();
+  ensureStandingsPool();
   $("btn-pause").textContent = "Pause";
   $("menu-view").hidden = true;
   $("race-view").hidden = false;
-  $("results-card").hidden = true;
+  $("results-card").dataset.open = "false";
+  $("results-report").textContent = "";
+  $("hud-banner").dataset.open = "false";
+  $("commentary-pill").dataset.open = "false";
   $("attract-banner").hidden = !attract;
-  $("race-status").textContent = "Initializing MuJoCo WASM & ONNX brains…";
+  $("race-status").textContent = "Initializing MuJoCo WASM & batched ONNX brains…";
   resizeCanvas();
+
+  if (use3D && canvas3d) {
+    renderer3d?.dispose();
+    renderer3d = null;
+    canvas3d.hidden = true;
+    canvas.hidden = false;
+    createRenderer3D(canvas3d, tr).then((r3) => {
+      if (!inRace) return;
+      if (!r3) {
+        use3D = false;
+        canvas3d.hidden = true;
+        canvas.hidden = false;
+        return;
+      }
+      renderer3d = r3;
+      const rect = $("race-view").getBoundingClientRect();
+      renderer3d.resize(rect.width, rect.height);
+      canvas3d.hidden = false;
+      canvas.hidden = true;
+      cloudAi.fetchWeather().then((w) => renderer3d?.setWeather(w));
+    });
+  }
 
   ensureWorker().postMessage({
     type: "start",
@@ -221,59 +327,73 @@ function returnToMenu() {
   lastSnap = null;
   $("race-view").hidden = true;
   $("menu-view").hidden = false;
-  $("results-card").hidden = true;
+  $("results-card").dataset.open = "false";
   $("attract-banner").hidden = true;
-  $("race-overlay").hidden = true;
+  drawerOpen = false;
+  $("race-overlay").dataset.open = "false";
+  renderer3d?.dispose();
+  renderer3d = null;
 }
 
 function renderHud(snap) {
   $("hud-track").textContent = snap.laps > 1 ? `${snap.trackName} · ${snap.laps} laps` : snap.trackName;
   $("hud-clock").textContent = `${snap.raceTime.toFixed(2)} s`;
 
-  const list = $("hud-standings");
-  list.innerHTML = "";
+  ensureStandingsPool();
+  const seenSlots = new Set();
   for (const r of snap.standings) {
-    const li = document.createElement("li");
-    const status =
+    seenSlots.add(r.slot);
+    const row = standingRowPool.get(r.slot);
+    if (!row) continue;
+    row.li.style.opacity = "1";
+    row.li.style.transform = `translate3d(0, ${(r.rank - 1) * 26}px, 0)`;
+    row.dot.style.background = rgbCss(r.color);
+    row.name.textContent = `${r.rank}. ${r.label}`;
+    row.stat.textContent =
       r.finishTime >= 0
         ? `${r.finishTime.toFixed(2)} s`
         : snap.phase === "Finished"
           ? `DNF ${r.distance.toFixed(0)} m`
-          : `${r.distance.toFixed(0)} m${r.recovering ? " RECOVERING" : r.state === "STUMBLE" ? " stumble" : ""}`;
-    const dot = document.createElement("span");
-    dot.className = "slot-dot";
-    dot.style.background = rgbCss(r.color);
-    const name = document.createElement("span");
-    name.className = "standings__name";
-    name.textContent = `${r.rank}. ${r.label}`;
-    const stat = document.createElement("span");
-    stat.className = "standings__stat";
-    stat.textContent = status;
-    li.append(dot, name, stat);
-    list.append(li);
+          : `${r.distance.toFixed(0)} m${r.recovering ? " REC" : r.intent ? ` ${r.intent}` : r.state === "STUMBLE" ? " ~" : ""}`;
   }
+  for (const [slot, row] of standingRowPool) {
+    if (!seenSlots.has(slot)) row.li.style.opacity = "0";
+  }
+
+  audio.updateFromSnapshot(snap, 0.033);
+  for (const ev of snap.events || []) {
+    cloudAi.commentate(ev).then((res) => {
+      if (res?.caption) showCaption(res.caption);
+      if (res?.audioBase64) audio.playTtsBase64(res.audioBase64);
+    });
+  }
+
+  inferHistory.push(snap.inferMs || 0);
+  if (inferHistory.length > 60) inferHistory.shift();
+  stressHistory.push(snap.standings?.[0]?.torqueStress || 0);
+  if (stressHistory.length > 60) stressHistory.shift();
 
   const banner = $("hud-banner");
   if (snap.phase === "Countdown") {
-    banner.hidden = false;
     banner.textContent = String(Math.max(1, Math.ceil(snap.countdownLeft)));
-    banner.className = "race-banner race-banner--countdown";
+    banner.className = "race-banner race-banner--countdown gpu-pop";
+    banner.dataset.open = "true";
   } else if (snap.phase === "Racing" && snap.raceTime < 1.0) {
-    banner.hidden = false;
     banner.textContent = "GO!";
-    banner.className = "race-banner race-banner--go";
+    banner.className = "race-banner race-banner--go gpu-pop";
+    banner.dataset.open = "true";
   } else if (snap.yellow) {
-    banner.hidden = false;
     banner.textContent = "YELLOW FLAG · 80% pace";
-    banner.className = "race-banner race-banner--yellow";
+    banner.className = "race-banner race-banner--yellow gpu-pop";
+    banner.dataset.open = "true";
   } else {
-    banner.hidden = true;
+    banner.dataset.open = "false";
   }
 
   if (snap.phase === "Finished") {
     if (resultsAt < 0) resultsAt = performance.now();
     const card = $("results-card");
-    if (card.hidden) {
+    if (card.dataset.open !== "true") {
       $("results-title").textContent = `${snap.trackName} · Results`;
       const ol = $("results-list");
       ol.innerHTML = "";
@@ -282,23 +402,46 @@ function renderHud(snap) {
         li.innerHTML = `<span class="slot-dot" style="background:${rgbCss(r.color)}"></span><strong>${r.rank}. ${r.label}</strong><span>${r.finishTime >= 0 ? r.finishTime.toFixed(2) + " s" : "DNF " + r.distance.toFixed(0) + " m"}</span>`;
         ol.append(li);
       }
-      card.hidden = false;
+      card.dataset.open = "true";
+      if (!resultsReported) {
+        resultsReported = true;
+        cloudAi
+          .submitTelemetry({
+            trackId: snap.trackId,
+            trackName: snap.trackName,
+            seed: snap.seed,
+            raceTime: snap.raceTime,
+            winner: snap.standings?.[0]?.label || "–",
+            inferMs: snap.inferMs,
+            nanInf: snap.nanInf,
+          })
+          .then((report) => {
+            $("results-report").textContent = report;
+          });
+      }
     }
   } else {
-    $("results-card").hidden = true;
+    $("results-card").dataset.open = "false";
   }
 
-  if (!$("race-overlay").hidden) {
+  if (drawerOpen) {
     $("rov-fps").textContent = fps.toFixed(0);
     $("rov-hz").textContent = `${snap.simHz.toFixed(0)} Hz`;
     $("rov-infer").textContent = `${snap.inferMs.toFixed(2)} ms`;
     $("rov-nan").textContent = String(snap.nanInf);
+    const penEl = $("rov-pen");
+    if (penEl) penEl.textContent = `${Number(snap.maxPenCm || 0).toFixed(2)} cm`;
     $("rov-mode").textContent = attract ? "Attract (30 s idle)" : "Manual";
+    drawSparklines();
   }
 }
 
 function drawFrame() {
   if ($("race-view").hidden) return;
+  if (use3D && renderer3d) {
+    renderer3d.render(lastSnap, { cameraMode, orbitYaw, showRibbons, showXRay, dt: 0.016 });
+    return;
+  }
   const w = canvas.width;
   const h = canvas.height;
   ctx.fillStyle = "#0b0f17";
@@ -630,9 +773,11 @@ function drawFrame() {
 }
 
 function toggleOverlay() {
+  drawerOpen = !drawerOpen;
   const ov = $("race-overlay");
-  ov.hidden = !ov.hidden;
-  $("btn-diag").setAttribute("aria-expanded", String(!ov.hidden));
+  ov.dataset.open = String(drawerOpen);
+  $("btn-diag").setAttribute("aria-expanded", String(drawerOpen));
+  if (drawerOpen) drawSparklines();
 }
 
 function onUserInput() {
@@ -645,9 +790,24 @@ for (const ev of ["keydown", "pointerdown", "wheel", "touchstart"]) {
   addEventListener(ev, onUserInput, { capture: true, passive: true });
 }
 addEventListener("keydown", (e) => {
+  const tag = (e.target?.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "select" || tag === "textarea") return;
   if (e.code === "Tab" && inRace && !e.shiftKey && !e.altKey && !e.ctrlKey) {
     e.preventDefault();
     toggleOverlay();
+  } else if (!inRace) {
+    return;
+  } else if (e.code === "Space") {
+    e.preventDefault();
+    $("btn-pause").click();
+  } else if (e.code === "KeyC") {
+    const sel = $("sel-camera");
+    sel.selectedIndex = (sel.selectedIndex + 1) % sel.options.length;
+    sel.dispatchEvent(new Event("change"));
+  } else if (e.code === "KeyM") {
+    $("btn-audio").click();
+  } else if (e.code === "KeyR") {
+    startRace({ randomizeSeed: true });
   }
 });
 addEventListener("resize", resizeCanvas);
@@ -720,7 +880,12 @@ async function boot() {
     (sidelined.length ? ` · not in slots: ${sidelined.map((p) => `${p.name} (${p.reason})`).join(", ")}` : "");
   renderSlotGrid();
 
-  $("btn-quick-start").onclick = () => startRace({ useQuickStart: true, randomizeSeed: true });
+  $("btn-shuffle").onclick = () => {
+    if (eligible.length > 0) {
+      slotBrains = quickStartLineup(packages, 8).map((s) => s.brain);
+      renderSlotGrid();
+    }
+  };
   $("btn-start-race").onclick = () => startRace({ useQuickStart: false, randomizeSeed: false });
   $("btn-rematch").onclick = () => startRace({ randomizeSeed: true });
   $("btn-res-rematch").onclick = () => startRace({ randomizeSeed: true });
@@ -737,6 +902,18 @@ async function boot() {
     if (cameraMode !== "orbit") orbitYaw = -Math.PI * 0.5;
   };
   $("btn-diag").onclick = toggleOverlay;
+  $("btn-audio").onclick = () => {
+    const nextMuted = !audio.isMuted();
+    audio.setMuted(nextMuted);
+    $("btn-audio").textContent = nextMuted ? "Muted" : "Audio On";
+  };
+  $("rng-volume").oninput = (e) => audio.setVolume(e.target.value);
+  $("chk-ribbons").onchange = (e) => {
+    showRibbons = e.target.checked;
+  };
+  $("chk-xray").onchange = (e) => {
+    showXRay = e.target.checked;
+  };
 
   requestAnimationFrame(tick);
 }

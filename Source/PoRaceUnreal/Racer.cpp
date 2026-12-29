@@ -24,11 +24,10 @@ void FRaceBrain::AppendZeroInitInputs(TArray<float>& Obs, int32 ExtraCount)
 bool FRaceBrain::Load(UNNEModelData* Data)
 {
 	Net.Reset();
-	MlpFallback = FRaceOnnxMlp();
+	MlpShared.Reset();
 	bUsingFallback = false;
 	NumIn = 0;
 	if (!Data) return false;
-	// ORT on desktop (bit-exact with training's onnxruntime). Android has no ORT in UE 5.9: callers should prefer LoadFromBytes().
 	TWeakInterfacePtr<INNERuntimeCPU> Runtime = UE::NNE::GetRuntime<INNERuntimeCPU>(TEXT("NNERuntimeORTCpu"));
 	TSharedPtr<UE::NNE::IModelCPU> Model = Runtime.IsValid() ? Runtime->CreateModelCPU(Data) : nullptr;
 	Net = Model ? Model->CreateModelInstanceCPU() : nullptr;
@@ -53,20 +52,32 @@ bool FRaceBrain::LoadFromBytes(const FString& InLabel, TArrayView<const uint8> O
 		return true;
 	}
 	Net.Reset();
-	MlpFallback = FRaceOnnxMlp();
+	MlpShared = MakeShared<FRaceOnnxMlp>();
 	bUsingFallback = false;
 	NumIn = 0;
 	FString Err;
-	if (!MlpFallback.Load(OnnxBytes, &Err))
+	if (!MlpShared->Load(OnnxBytes, &Err))
 	{
+		MlpShared.Reset();
 		UE_LOG(LogRace, Error, TEXT("brain %s: ONNX MLP fallback failed: %s"), *InLabel, *Err);
 		return false;
 	}
-	NumIn = MlpFallback.GetInputSize();
+	NumIn = MlpShared->GetInputSize();
 	Label = InLabel;
 	bUsingFallback = true;
-	UE_LOG(LogRace, Display, TEXT("brain %s: loaded via FRaceOnnxMlp fallback (%d->%d)"), *InLabel, NumIn, MlpFallback.GetOutputSize());
+	UE_LOG(LogRace, Display, TEXT("brain %s: loaded via shared SIMD FRaceOnnxMlp (%d->%d)"), *InLabel, NumIn, MlpShared->GetOutputSize());
 	return NumIn > 0;
+}
+
+bool FRaceBrain::ShareFrom(const FRaceBrain& Other)
+{
+	if (!Other.IsValid()) return false;
+	Net = Other.Net;
+	MlpShared = Other.MlpShared;
+	bUsingFallback = Other.bUsingFallback;
+	NumIn = Other.NumIn;
+	Label = Other.Label;
+	return true;
 }
 
 bool FRaceBrain::Run(const float* InObs, float* OutAction, int32 NumAction) const
@@ -79,9 +90,9 @@ bool FRaceBrain::Run(const float* InObs, float* OutAction, int32 NumAction) cons
 		const UE::NNE::FTensorBindingCPU Out{ OutAction, (uint64)NumAction * sizeof(float) };
 		bOk = Net->RunSync({ In }, { Out }) == UE::NNE::EResultStatus::Ok;
 	}
-	else if (bUsingFallback && MlpFallback.IsValid())
+	else if (bUsingFallback && MlpShared.IsValid() && MlpShared->IsValid())
 	{
-		bOk = MlpFallback.Run(InObs, OutAction, NumAction);
+		bOk = MlpShared->Run(InObs, OutAction, NumAction);
 	}
 	InferenceCycles.fetch_add(FPlatformTime::Cycles64() - T0, std::memory_order_relaxed);
 	InferenceCalls.fetch_add(1, std::memory_order_relaxed);
@@ -93,6 +104,42 @@ bool FRaceBrain::Run(const float* InObs, float* OutAction, int32 NumAction) cons
 			{
 				NanInfCount.fetch_add(1, std::memory_order_relaxed);
 				OutAction[i] = 0.f;
+			}
+		}
+	}
+	return bOk;
+}
+
+bool FRaceBrain::RunBatch(const float* ObsBatch, float* ActionBatch, int32 BatchSize, int32 NumAction) const
+{
+	if (BatchSize <= 0) return false;
+	const uint64 T0 = FPlatformTime::Cycles64();
+	bool bOk = false;
+	if (bUsingFallback && MlpShared.IsValid() && MlpShared->IsValid())
+	{
+		bOk = MlpShared->RunBatch(ObsBatch, ActionBatch, BatchSize, NumAction);
+	}
+	else if (Net.IsValid())
+	{
+		bOk = true;
+		for (int32 b = 0; b < BatchSize; ++b)
+		{
+			const UE::NNE::FTensorBindingCPU In{ (void*)(ObsBatch + static_cast<int64>(b) * NumIn), (uint64)NumIn * sizeof(float) };
+			const UE::NNE::FTensorBindingCPU Out{ ActionBatch + static_cast<int64>(b) * NumAction, (uint64)NumAction * sizeof(float) };
+			bOk &= Net->RunSync({ In }, { Out }) == UE::NNE::EResultStatus::Ok;
+		}
+	}
+	InferenceCycles.fetch_add(FPlatformTime::Cycles64() - T0, std::memory_order_relaxed);
+	InferenceCalls.fetch_add(BatchSize, std::memory_order_relaxed);
+	if (bOk && ActionBatch)
+	{
+		const int32 Total = BatchSize * NumAction;
+		for (int32 i = 0; i < Total; ++i)
+		{
+			if (!std::isfinite(ActionBatch[i]))
+			{
+				NanInfCount.fetch_add(1, std::memory_order_relaxed);
+				ActionBatch[i] = 0.f;
 			}
 		}
 	}

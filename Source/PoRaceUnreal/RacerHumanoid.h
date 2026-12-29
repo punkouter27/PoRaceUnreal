@@ -21,10 +21,14 @@ public:
 	static constexpr int32 UprightRecoveryDecisions = 25;
 
 	FRaceBrain Loco;
+	FRaceBrain WalkBrain;	// optional adaptive downshift gait (yellow flag / sharp corners)
+	FRaceBrain HoldPose;	// optional post-finish stand pose (r1_stand_v5_portable)
 	FRaceBrain Getup;	// optional verified UNITE v4 fall-recovery brain
 	float Cmd[3] = {};
 	float LastAction[NRoles] = {};
 	float Obs[NObs] = {};
+
+	const FRaceBrain& SelectActiveBrain() const;
 
 	/** Resolves this humanoid's role-indexed model addresses (Prefix + contract names). False when any active role is missing. */
 	bool Bind(const mjModel* m, const FString& InPrefix, double InHomeHeight);
@@ -35,8 +39,10 @@ public:
 	virtual void KnockOver(const mjModel* m, mjData* d) override;
 	virtual void RestartCommandRamp() override { Cmd[0] = Cmd[1] = Cmd[2] = 0.f; }
 	virtual double CmdX() const override { return (double)Cmd[0]; }
-	virtual bool Locomoting() const override { return !bRecoveringMode; }
+	virtual bool Locomoting() const override { return !bRecoveringMode && PostFinishMode == ERacePostFinishMode::None; }
 	virtual bool Recovering() const override { return bRecoveringMode || State == ERacerState::Fallen; }
+	virtual float MeanJointVelocity(const mjData* d) const override;
+	virtual float TorqueStress(const mjModel* m, const mjData* d) const override;
 
 	double UpZ(const mjData* d) const
 	{

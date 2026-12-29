@@ -31,6 +31,14 @@ struct FRaceHudRow
 	FString Intent;							// tactics: "PASS L" / "PASS R" / "AVOID" / "BLOCK" / ""
 	double HeadStart = 0.0;					// the handicap's head start (m)
 	FVector PosUE = FVector::ZeroVector;	// base body, Unreal cm
+	FVector CapturePointUE = FVector::ZeroVector;	// extrapolated capture point, UE cm
+	FVector TargetCmd = FVector::ZeroVector;		// (vx, vy, wz) for 1.5 s intent ribbon
+	float TorqueStress = 0.f;				// [0..1] normalized actuator strain
+	float InstabilityScore = 0.f;			// [0..1] pre-fall ZMP / tilt score
+	float FootImpulseN = 0.f;				// max foot contact normal force (N)
+	float FootSlipSpeed = 0.f;				// tangential slip speed at contact (m/s)
+	float MeanJointVel = 0.f;				// rad/s for procedural audio grain player
+	float YawRad = 0.f;						// MuJoCo yaw for ribbon forward-integration
 };
 
 struct FRaceHud
@@ -49,9 +57,15 @@ struct FRaceHud
 	FString TrackId;
 	int64 Steps = 0;
 	int32 NanInfCount = 0;
+	float AvgInferMs = 0.f;
+	int32 Bumps = 0;
+	FVector LastBumpPosUE = FVector::ZeroVector;
+	float LastBumpImpulseN = 0.f;
 	FVector TangentUE = FVector::ForwardVector;	// track direction at the pack's mean distance
 	TArray<FRaceHudRow> Rows;					// standings order
+	TArray<FString> RecentEvents;				// latest discrete race events (commentary / audio)
 	FString Result;								// the result line once the race is over
+	FString ContactAuditLine;
 };
 
 /**
@@ -149,6 +163,7 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UNNEModelData>> LoadedBrains;	// brains loaded from files, kept alive here
+	TMap<FString, FRaceBrain> BrainCache;			// deduplicated ONNX weights shared across duplicate slots
 	UNNEModelData* LoadBrainFile(const FString& Path);
 
 	bool BindRace(mjModel* m, mjData* d);
@@ -166,7 +181,7 @@ private:
 
 	mutable FCriticalSection HudLock;
 	FRaceHud Hud;
-	void PublishHud(const mjData* d);
+	void PublishHud(const mjModel* m, const mjData* d);
 	void Finish();
 
 	std::atomic<int64> StepCount = 0;

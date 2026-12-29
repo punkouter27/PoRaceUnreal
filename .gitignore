@@ -23,8 +23,8 @@ MUJOCO_LOG.TXT
 *.blend1
 
 # Web
-Web/node_modules/
-Web/dist/
+web/node_modules/
+web/dist/
 
 # Parity replays (tools/racesim/parity_check.py make) are written under Saved/PoRace/replays (ignored above)
 

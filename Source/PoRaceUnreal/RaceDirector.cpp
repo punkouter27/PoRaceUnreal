@@ -1,27 +1,38 @@
 #include "RaceDirector.h"
 
 #include "Camera/CameraActor.h"
-#include "Engine/Engine.h"
-#include "Engine/GameViewportClient.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/Engine.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
 #include "EngineUtils.h"
+#include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "RaceAudienceWorm.h"
+#include "RaceNames.h"
+#include "RaceProceduralAudio.h"
+#include "RaceRegistry.h"
 #include "RaceThirdParty.h"
+#include "RaceTrack.h"
+#include "RaceVisualFX.h"
+#include "UnrealClient.h"
 RACE_MUJOCO_INCLUDES_START
 #include "MuJoCo/Components/Bodies/MjBody.h"
+#include "MuJoCo/Components/Sensors/MjCamera.h"
 #include "MuJoCo/Core/AMjManager.h"
 #include "MuJoCo/Core/MjPhysicsEngine.h"
 #include "MuJoCo/Utils/MjUtils.h"
 RACE_MUJOCO_INCLUDES_END
-#include "RaceNames.h"
-#include "RaceAudienceWorm.h"
-#include "RaceRegistry.h"
-#include "RaceTrack.h"
-#include "InputCoreTypes.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
-#include "UnrealClient.h"
 #include <cmath>
 
 ARaceDirector::ARaceDirector()
@@ -29,7 +40,13 @@ ARaceDirector::ARaceDirector()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = true;
 	PrimaryActorTick.bTickEvenWhenPaused = true;
-	PrimaryActorTick.TickGroup = TG_PostPhysics;	// after URLab has moved the bodies this frame
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
+
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent = Root;
+	VisualFX = CreateDefaultSubobject<URaceVisualFXComponent>(TEXT("VisualFX"));
+	ProceduralAudio = CreateDefaultSubobject<URaceProceduralAudioComponent>(TEXT("ProceduralAudio"));
+	ProceduralAudio->SetupAttachment(RootComponent);
 }
 
 void ARaceDirector::BeginPlay()
@@ -37,23 +54,228 @@ void ARaceDirector::BeginPlay()
 	Super::BeginPlay();
 	UE_LOG(LogRace, Log, TEXT("director: BeginPlay (camera %s, tick %s)"), Camera ? *Camera->GetName() : TEXT("none"),
 		IsActorTickEnabled() ? TEXT("on") : TEXT("off"));
+
+	const FRaceRenderingPreset RenderPreset = RaceUnitePresets::LoadRenderingPreset();
+	RaceUnitePresets::ApplyRenderingCVars(RenderPreset, true);
+	const FRaceMetaSoundsPreset AudioPreset = RaceUnitePresets::LoadMetaSoundsPreset();
+	if (ProceduralAudio)
+	{
+		ProceduralAudio->ConfigurePreset(AudioPreset);
+		if (FParse::Param(FCommandLine::Get(), TEXT("nosound")) || FParse::Param(FCommandLine::Get(), TEXT("RaceTest")))
+		{
+			ProceduralAudio->SetMuted(true);
+		}
+	}
+
 	if (FParse::Value(FCommandLine::Get(), TEXT("RaceShots="), ShotDir)) ShotDir = FPaths::ConvertRelativePathToFull(ShotDir);
 	FParse::Value(FCommandLine::Get(), TEXT("RaceQuitAt="), QuitAt);
 	if (Camera)
 	{
-		// a chase camera swings hard when the pack turns or a racer flips: no motion blur
 		UCameraComponent* Cam = Camera->GetCameraComponent();
 		FPostProcessSettings& PP = Cam->PostProcessSettings;
 		PP.bOverride_MotionBlurAmount = true;
 		PP.MotionBlurAmount = 0.f;
-		// any screen shape: fill it (no letterbox on a phone) and keep the vertical field of view (a portrait screen
-		// sees more above and below, not a stretched wide angle)
 		Cam->SetConstraintAspectRatio(false);
 		Cam->bOverrideAspectRatioAxisConstraint = true;
 		Cam->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
-	}
-	if (Camera)
 		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->SetViewTarget(Camera);
+	}
+	EnhanceBroadcastLighting();
+	RefreshWeather();
+}
+
+void ARaceDirector::EnhanceBroadcastLighting()
+{
+	UWorld* World = GetWorld();
+	if (!World) return;
+
+	// 1. Elevate & brighten key Sun so robots aren't backlit into silhouette; check for existing FillSun.
+	bool bHasFill = false;
+	for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+	{
+		ADirectionalLight* DL = *It;
+		if (!DL) continue;
+		if (DL->ActorHasTag(TEXT("PoRaceFillSun")) || DL->GetName().Contains(TEXT("FillSun")))
+		{
+			bHasFill = true;
+			if (UDirectionalLightComponent* FC = Cast<UDirectionalLightComponent>(DL->GetLightComponent()))
+			{
+				FC->SetMobility(EComponentMobility::Movable);
+				DL->SetActorRotation(FRotator(-32.f, -138.f, 0.f));
+				FC->SetIntensity(2.4f);
+				FC->SetLightColor(FColor(200, 224, 255));
+				FC->SetCastShadows(false);
+				FC->SetAtmosphereSunLight(false);
+				FC->ForwardShadingPriority = 0;
+				FC->bAffectTranslucentLighting = false;
+				FC->MarkRenderStateDirty();
+			}
+		}
+		else if (UDirectionalLightComponent* SC = Cast<UDirectionalLightComponent>(DL->GetLightComponent()))
+		{
+			SC->SetMobility(EComponentMobility::Movable);
+			DL->SetActorRotation(FRotator(-48.f, 42.f, 0.f));
+			SC->SetIntensity(9.0f);
+			SC->SetLightColor(FColor(255, 246, 230));
+			SC->ForwardShadingPriority = 1;
+			SC->MarkRenderStateDirty();
+		}
+	}
+
+	// 2. Shadowless opposite-azimuth fill light lifts dark robot undersides/faces without extra shadow cost.
+	if (!bHasFill)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ADirectionalLight* Fill = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector::ZeroVector, FRotator(-32.f, -138.f, 0.f), Params))
+		{
+			Fill->Tags.Add(TEXT("PoRaceFillSun"));
+			if (UDirectionalLightComponent* FC = Cast<UDirectionalLightComponent>(Fill->GetLightComponent()))
+			{
+				FC->SetMobility(EComponentMobility::Movable);
+				FC->SetIntensity(2.4f);
+				FC->SetLightColor(FColor(200, 224, 255));
+				FC->SetCastShadows(false);
+				FC->SetAtmosphereSunLight(false);
+				FC->ForwardShadingPriority = 0;
+				FC->bAffectTranslucentLighting = false;
+				FC->MarkRenderStateDirty();
+			}
+		}
+	}
+
+	// 3. Upgrade SkyLight with bright ground-bounce lower hemisphere (prevents crushed black silhouettes).
+	for (TActorIterator<ASkyLight> It(World); It; ++It)
+	{
+		if (USkyLightComponent* SLC = It->GetLightComponent())
+		{
+			SLC->SetMobility(EComponentMobility::Movable);
+			SLC->SetRealTimeCapture(true);
+			SLC->SetIntensity(2.2f);
+			SLC->bLowerHemisphereIsBlack = false;
+			SLC->LowerHemisphereColor = FLinearColor(0.28f, 0.31f, 0.36f, 1.f);
+			SLC->MarkRenderStateDirty();
+			SLC->RecaptureSky();
+		}
+	}
+
+	// 4. Lift exposure & shadow gain so dark Go2/Unitree R1 armor reads clearly against bright sky.
+	auto ApplyExposure = [](FPostProcessSettings& PP)
+	{
+		PP.bOverride_AutoExposureBias = true;
+		PP.AutoExposureBias = 0.45f;
+		PP.bOverride_AutoExposureMinBrightness = true;
+		PP.AutoExposureMinBrightness = 0.40f;
+		PP.bOverride_AutoExposureMaxBrightness = true;
+		PP.AutoExposureMaxBrightness = 1.25f;
+		PP.bOverride_VignetteIntensity = true;
+		PP.VignetteIntensity = 0.14f;
+		PP.bOverride_ColorGainShadows = true;
+		PP.ColorGainShadows = FVector4(1.16, 1.16, 1.20, 1.0);
+	};
+
+	for (TActorIterator<APostProcessVolume> It(World); It; ++It)
+	{
+		if (It->bUnbound) ApplyExposure(It->Settings);
+	}
+	if (Camera && Camera->GetCameraComponent())
+	{
+		ApplyExposure(Camera->GetCameraComponent()->PostProcessSettings);
+	}
+	UE_LOG(LogRace, Display, TEXT("[Director] applied broadcast 3-point stadium lighting (key=9.0, fill=2.4, sky=2.2, EV+0.45)"));
+}
+
+void ARaceDirector::RefreshWeather()
+{
+	if (FParse::Param(FCommandLine::Get(), TEXT("RaceTest"))) return;
+	TWeakObjectPtr<ARaceDirector> WeakThis(this);
+	CloudService.FetchWeather(FOnRaceWeatherReady::CreateLambda([WeakThis](const FRaceWeatherState& W)
+	{
+		if (!WeakThis.IsValid()) return;
+		WeakThis->WeatherState = W;
+		if (WeakThis->VisualFX) WeakThis->VisualFX->ApplyWeather(W);
+		for (TActorIterator<AExponentialHeightFog> It(WeakThis->GetWorld()); It; ++It)
+		{
+			if (UExponentialHeightFogComponent* Fog = It->GetComponent()) Fog->SetFogDensity(W.FogDensity);
+		}
+	}));
+}
+
+void ARaceDirector::TriggerIncidentReplay()
+{
+	ReplayBuffer.TriggerReplay(4.0);
+}
+
+void ARaceDirector::ToggleAudioMute()
+{
+	if (ProceduralAudio) ProceduralAudio->SetMuted(!ProceduralAudio->IsMuted());
+}
+
+bool ARaceDirector::IsAudioMuted() const
+{
+	return !ProceduralAudio || ProceduralAudio->IsMuted();
+}
+
+void ARaceDirector::ToggleRibbons()
+{
+	if (VisualFX) VisualFX->ToggleRibbons();
+}
+
+void ARaceDirector::ToggleTorqueXRay()
+{
+	if (VisualFX) VisualFX->ToggleTorqueXRay();
+}
+
+bool ARaceDirector::AreRibbonsVisible() const
+{
+	return VisualFX && VisualFX->AreRibbonsVisible();
+}
+
+bool ARaceDirector::IsTorqueXRayVisible() const
+{
+	return VisualFX && VisualFX->IsTorqueXRayVisible();
+}
+
+void ARaceDirector::DisableUnusedRgbdCameras()
+{
+	bRgbdDisabled = true;
+	if (FParse::Param(FCommandLine::Get(), TEXT("KeepRgbdCameras"))) return;
+	int32 Disabled = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		TInlineComponentArray<UMjCamera*> MjCams(*It);
+		for (UMjCamera* Cam : MjCams)
+		{
+			if (!Cam) continue;
+			const FString Name = Cam->GetName();
+			if (Name.Contains(TEXT("rgbd"), ESearchCase::IgnoreCase) || Cam->MjName.Contains(TEXT("rgbd"), ESearchCase::IgnoreCase))
+			{
+				Cam->bEnableZmqBroadcast = false;
+				Cam->bEnableShmBroadcast = false;
+				Cam->SetStreamingEnabled(false);
+				if (Cam->CaptureComponent)
+				{
+					Cam->CaptureComponent->bCaptureEveryFrame = false;
+					Cam->CaptureComponent->bCaptureOnMovement = false;
+					Cam->CaptureComponent->SetComponentTickEnabled(false);
+				}
+				++Disabled;
+			}
+		}
+		TInlineComponentArray<USceneCaptureComponent2D*> Caps(*It);
+		for (USceneCaptureComponent2D* Cap : Caps)
+		{
+			if (!Cap) continue;
+			if (Cap->GetName().Contains(TEXT("rgbd"), ESearchCase::IgnoreCase))
+			{
+				Cap->bCaptureEveryFrame = false;
+				Cap->bCaptureOnMovement = false;
+				Cap->SetComponentTickEnabled(false);
+				++Disabled;
+			}
+		}
+	}
+	UE_LOG(LogRace, Display, TEXT("[Director] disabled %d unused RGBD cameras (pass -KeepRgbdCameras to retain)"), Disabled);
 }
 
 void ARaceDirector::Fail(const FString& What)
@@ -127,14 +349,12 @@ void ARaceDirector::CheckChaos()
 void ARaceDirector::CheckMarkers(float DeltaSeconds)
 {
 	bMarkerChecked = true;
-	// 1. URLab's conversion on three reference points
 	const double P0[3] = { 0, 0, 0 }, PX[3] = { 1, 0, 0 }, PY[3] = { 0, 1, 0 }, PZ[3] = { 0, 0, 1 };
 	const FVector U0 = MjUtils::MjToUEPosition(P0), UX = MjUtils::MjToUEPosition(PX), UY = MjUtils::MjToUEPosition(PY), UZ = MjUtils::MjToUEPosition(PZ);
 	const bool bPts = U0.Equals(FVector(0, 0, 0), 1e-6) && UX.Equals(FVector(100, 0, 0), 1e-6) && UY.Equals(FVector(0, -100, 0), 1e-6) && UZ.Equals(FVector(0, 0, 100), 1e-6);
 	if (!bPts) Fail(FString::Printf(TEXT("marker points: (1,0,0)->%s (0,1,0)->%s (0,0,1)->%s, want (100,0,0) (0,-100,0) (0,0,100)"), *UX.ToString(), *UY.ToString(), *UZ.ToString()));
 	else UE_LOG(LogRace, Display, TEXT("[Check] marker points: origin, 1 m along x, y, z land at (0,0,0) (100,0,0) (0,-100,0) (0,0,100) cm OK"));
 
-	// 2. every racer's drawn base body against MuJoCo's position, from the same render snapshot
 	AAMjManager* Mgr = AAMjManager::Instance;
 	if (!Mgr || !Mgr->PhysicsEngine) { Fail(TEXT("marker bodies: no MuJoCo manager")); return; }
 	TMap<int32, UMjBody*> Bodies;
@@ -152,9 +372,6 @@ void ARaceDirector::CheckMarkers(float DeltaSeconds)
 			const FVector Want = MjUtils::MjToUEPosition(&Snap.XPos[3 * R.BaseBody]);
 			const FVector Drawn = (*Body)->GetComponentLocation();
 			const double Gap = FVector::Dist(Want, Drawn);
-			// URLab draws the snapshot it took earlier this frame; the physics thread may have stepped since. Standing on
-			// the grid that lag is nothing (0.5 cm); running, allow two frames at the racer's cruise speed. A wrong axis
-			// or scale is metres off either way.
 			const double Allowed = Race.Phase == ERacePhase::Countdown ? 0.5 : 0.5 + 2.0 * R.Speed * 100.0 * FMath::Max(DeltaSeconds, 1.f / 250.f);
 			if (Gap > Allowed) Fail(FString::Printf(TEXT("marker body %s: drawn at %s, MuJoCo says %s (%.2f cm apart, %.2f allowed)"), *R.Name, *Drawn.ToString(), *Want.ToString(), Gap, Allowed));
 			else UE_LOG(LogRace, Display, TEXT("[Check] marker body %s: drawn %.3f cm from MuJoCo's base position %s (%s, %.2f cm allowed) OK"),
@@ -177,8 +394,6 @@ void ARaceDirector::Tick(float DeltaSeconds)
 	Controller->GetHud(Race);
 	if (!Race.bRace || Race.Rows.Num() == 0)
 	{
-		// the race never started: the model failed to compile or the controller failed to bind (both log why). A race
-		// test exits instead of waiting for ever (Slice 3: three parallel launches broke URLab's mesh cache and hung).
 		WaitedSeconds += DeltaSeconds;
 		if (!bGaveUp && WaitedSeconds > 240.0 && FParse::Param(FCommandLine::Get(), TEXT("RaceTest")))
 		{
@@ -191,13 +406,16 @@ void ARaceDirector::Tick(float DeltaSeconds)
 	if (!bSawRace)
 	{
 		bSawRace = true;
+		CloudService.ResetRaceBudget();
+		ReplayBuffer.Reset();
 		UE_LOG(LogRace, Log, TEXT("director: tick %d sees the race (%s, %.2f s of countdown left, step %lld)"),
 			Ticks, Race.Phase == ERacePhase::Countdown ? TEXT("countdown") : TEXT("racing"), Race.CountdownLeft, Race.Steps);
 	}
 
 	if (!bAudienceSpawned) SpawnAudienceWorm();
+	if (!bRgbdDisabled) DisableUnusedRgbdCameras();
 	if (!bChaosChecked) CheckChaos();
-	if (!bParkedHidden)	// racers parked off the grid are not drawn (they float still 40 m off the track)
+	if (!bParkedHidden)
 	{
 		bParkedHidden = true;
 		const mjModel* m = AAMjManager::Instance && AAMjManager::Instance->PhysicsEngine ? AAMjManager::Instance->PhysicsEngine->GetModel() : nullptr;
@@ -214,11 +432,97 @@ void ARaceDirector::Tick(float DeltaSeconds)
 			}
 		UE_LOG(LogRace, Log, TEXT("director: %d parked racers, %d drawn bodies hidden"), Controller->ParkedRoots().Num(), Hidden);
 	}
-	// standing on the grid 1 s into the countdown: the reset that put them there has long been drawn. (Right after the
-	// reset the drawn pose is a frame behind the teleport: a 25 cm "gap" that is not a coordinate error.)
 	if (!bMarkerChecked && (Race.Phase != ERacePhase::Countdown || Race.CountdownLeft < 2.0)) CheckMarkers(DeltaSeconds);
 
-	// -RaceQuitAt=<s>: leave once the race clock passes s seconds (quick visual checks)
+	// Record 30 Hz ring buffer for 0.25x incident replay
+	ReplaySampleAccum += DeltaSeconds;
+	if (ReplaySampleAccum >= 1.f / 30.f && Race.Phase == ERacePhase::Racing)
+	{
+		ReplaySampleAccum = 0.f;
+		FRaceReplayFrame RF;
+		RF.RaceTime = Race.RaceTime;
+		RF.BumpPosUE = Race.LastBumpPosUE;
+		RF.BumpImpulseN = Race.LastBumpImpulseN;
+		RF.Racers.Reserve(Race.Rows.Num());
+		for (int32 i = 0; i < Race.Rows.Num(); ++i)
+		{
+			const FRaceHudRow& R = Race.Rows[i];
+			FRaceReplayRacerSample S;
+			S.PosUE = R.PosUE;
+			S.CapturePointUE = R.CapturePointUE;
+			S.Color = R.Color;
+			S.TorqueStress = R.TorqueStress;
+			S.InstabilityScore = R.InstabilityScore;
+			S.FootImpulseN = R.FootImpulseN;
+			S.bRecovering = R.bGettingUp;
+			if (R.InstabilityScore > RF.PeakInstability) { RF.PeakInstability = R.InstabilityScore; RF.FocusRacerIdx = i; }
+			RF.Racers.Add(S);
+		}
+		ReplayBuffer.Record(RF);
+	}
+
+	// Auto-trigger brief 0.25x incident replay on heavy collision (interactive races only)
+	if (!FParse::Param(FCommandLine::Get(), TEXT("RaceTest")) && Race.Bumps > LastBumpsReplay && Race.LastBumpImpulseN > 85.f && (Race.RaceTime - LastReplayAt) > 12.0)
+	{
+		LastBumpsReplay = Race.Bumps;
+		LastReplayAt = Race.RaceTime;
+		ReplayBuffer.TriggerReplay(2.5);
+	}
+	const FRaceReplayFrame* ActiveReplay = ReplayBuffer.AdvanceReplay(DeltaSeconds);
+
+	// Push live telemetry to procedural audio synth
+	if (ProceduralAudio && Race.Rows.Num() > 0)
+	{
+		const FRaceHudRow& Lead = Race.Rows[0];
+		bool bAnyRecovering = false;
+		float MaxFoot = 0.f;
+		for (const FRaceHudRow& R : Race.Rows) { bAnyRecovering |= R.bGettingUp; MaxFoot = FMath::Max(MaxFoot, R.FootImpulseN); }
+		FRaceAudioTelemetry AT;
+		AT.MeanJointVel = Lead.MeanJointVel;
+		AT.TorqueStress = Lead.TorqueStress;
+		AT.FootImpulseN = MaxFoot;
+		AT.InstabilityScore = Lead.InstabilityScore;
+		AT.LeaderSpeed = static_cast<float>(Lead.Speed);
+		AT.bRacing = Race.Phase == ERacePhase::Racing;
+		AT.bYellow = Race.bYellow;
+		AT.bRecovering = bAnyRecovering;
+		AT.CountdownInt = Race.Phase == ERacePhase::Countdown ? FMath::Max(1, FMath::CeilToInt(Race.CountdownLeft)) : 0;
+		AT.EventCount = Race.RecentEvents.Num();
+		ProceduralAudio->PushTelemetry(AT);
+	}
+
+	// Event-gated Azure-first commentary & post-race Steward's Report
+	if (Race.Phase == ERacePhase::Racing && !bStartCaptionSent)
+	{
+		bStartCaptionSent = true;
+		TWeakObjectPtr<ARaceDirector> WeakThis(this);
+		CloudService.RequestCommentary(TEXT("start"), Race.Rows[0].Name, Race.Track,
+			FOnRaceCommentaryReady::CreateLambda([WeakThis](const FString& Cap) { if (WeakThis.IsValid()) WeakThis->LatestCaption = Cap; }));
+	}
+	if (Race.RecentEvents.Num() > 0 && Race.RecentEvents.Num() != LastEventCount)
+	{
+		LastEventCount = Race.RecentEvents.Num();
+		const FString& LatestEv = Race.RecentEvents.Last();
+		TWeakObjectPtr<ARaceDirector> WeakThis(this);
+		const FString EvType = LatestEv.Contains(TEXT("yellow")) ? TEXT("yellow") : LatestEv.Contains(TEXT("green")) ? TEXT("green") : TEXT("pass");
+		CloudService.RequestCommentary(EvType, Race.Rows[0].Name, LatestEv,
+			FOnRaceCommentaryReady::CreateLambda([WeakThis](const FString& Cap) { if (WeakThis.IsValid()) WeakThis->LatestCaption = Cap; }));
+	}
+	if (Race.Phase == ERacePhase::Finished && !bTelemetrySubmitted)
+	{
+		bTelemetrySubmitted = true;
+		TWeakObjectPtr<ARaceDirector> WeakThis(this);
+		CloudService.SubmitPostRaceTelemetry(Race.TrackId, Race.Seed, Race.Result, Race.ContactAuditLine, Race.AvgInferMs, Race.NanInfCount,
+			FOnRaceCommentaryReady::CreateLambda([WeakThis](const FString& Report) { if (WeakThis.IsValid()) WeakThis->StewardReport = Report; }));
+		CloudService.RequestCommentary(TEXT("finish"), Race.Rows.Num() ? Race.Rows[0].Name : TEXT("Leader"), Race.Track,
+			FOnRaceCommentaryReady::CreateLambda([WeakThis](const FString& Cap) { if (WeakThis.IsValid()) WeakThis->LatestCaption = Cap; }));
+	}
+
+	if (VisualFX)
+	{
+		VisualFX->UpdateFX(DeltaSeconds, Race, ActiveReplay);
+	}
+
 	if (QuitAt >= 0.0 && Race.Phase != ERacePhase::Countdown && Race.RaceTime >= QuitAt)
 	{
 		QuitAt = -1.0;
@@ -226,7 +530,6 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		FPlatformMisc::RequestExit(false);
 	}
 
-	// -RaceShots=<dir>: screenshots with the HUD on the grid, mid-race, after a flip and at the finish (UI reports)
 	if (!ShotDir.IsEmpty())
 	{
 		auto Shot = [&](int32 Bit, const TCHAR* Name)
@@ -245,7 +548,7 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		if (Race.Phase == ERacePhase::Racing && Race.Rows.Num() && Race.Rows[0].Distance > Race.Total - 3.0) Shot(8, TEXT("4_finish"));
 	}
 
-	// racer intro: in front of the racer being introduced, at its height, looking back at it
+	// Intro camera
 	if (Race.IntroLeft > 0.0 && Race.Rows.Num())
 	{
 		if (Roster.Num() == 0) Roster = RaceRegistry::Racers();
@@ -266,13 +569,40 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// chase / follow / orbit / free camera on pack mean
+	// Pre-fall ZMP instability whip-pan in Broadcast mode
+	InstabilityCutCooldown = FMath::Max(0.f, InstabilityCutCooldown - DeltaSeconds);
+	int32 FocusIdx = -1;
+	float BestInstab = 0.68f;
+	if (CameraMode == ERaceCameraMode::Broadcast && Race.Phase == ERacePhase::Racing && !ActiveReplay)
+	{
+		for (int32 i = 0; i < Race.Rows.Num(); ++i)
+		{
+			if (Race.Rows[i].FinishTime < 0.0 && Race.Rows[i].InstabilityScore > BestInstab)
+			{
+				BestInstab = Race.Rows[i].InstabilityScore;
+				FocusIdx = i;
+			}
+		}
+	}
+
 	FVector Target = FVector::ZeroVector;
-	int32 N = 0;
-	for (const FRaceHudRow& R : Race.Rows) if (R.FinishTime < 0.0) { Target += R.PosUE; ++N; }
-	if (!N) { for (const FRaceHudRow& R : Race.Rows) Target += R.PosUE; N = Race.Rows.Num(); }
-	Target /= N;
-	const float A = bHaveCamera ? 1.f - FMath::Exp(-2.5f * DeltaSeconds) : 1.f;
+	if (ActiveReplay && ActiveReplay->Racers.IsValidIndex(ActiveReplay->FocusRacerIdx))
+	{
+		Target = ActiveReplay->Racers[ActiveReplay->FocusRacerIdx].PosUE;
+	}
+	else if (FocusIdx >= 0 && InstabilityCutCooldown <= 0.f)
+	{
+		Target = Race.Rows[FocusIdx].PosUE;
+	}
+	else
+	{
+		int32 N = 0;
+		for (const FRaceHudRow& R : Race.Rows) if (R.FinishTime < 0.0) { Target += R.PosUE; ++N; }
+		if (!N) { for (const FRaceHudRow& R : Race.Rows) Target += R.PosUE; N = Race.Rows.Num(); }
+		Target /= N;
+	}
+
+	const float A = bHaveCamera ? 1.f - FMath::Exp((ActiveReplay || FocusIdx >= 0 ? -5.0f : -2.5f) * DeltaSeconds) : 1.f;
 	CamFwd = FMath::Lerp(CamFwd, Race.TangentUE.GetSafeNormal(), A).GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, CamFwd);
 
@@ -295,13 +625,13 @@ void ARaceDirector::Tick(float DeltaSeconds)
 	}
 
 	FVector Want;
-	if (CameraMode == ERaceCameraMode::Orbit)
+	if (CameraMode == ERaceCameraMode::Orbit || ActiveReplay)
 	{
-		OrbitAngleRad += DeltaSeconds * 0.55f;
-		const double Radius = Chase.X * 100.0;
-		Want = Target + FVector(FMath::Cos(OrbitAngleRad) * Radius, FMath::Sin(OrbitAngleRad) * Radius, Chase.Z * 100.0);
+		OrbitAngleRad += DeltaSeconds * (ActiveReplay ? 0.35f : 0.55f);
+		const double Radius = (ActiveReplay ? 3.2 : Chase.X) * 100.0;
+		Want = Target + FVector(FMath::Cos(OrbitAngleRad) * Radius, FMath::Sin(OrbitAngleRad) * Radius, (ActiveReplay ? 1.8 : Chase.Z) * 100.0);
 	}
-	else if (CameraMode == ERaceCameraMode::Follow)
+	else if (CameraMode == ERaceCameraMode::Follow || FocusIdx >= 0)
 	{
 		Want = Target - CamFwd * (Chase.X * 0.72 * 100.0) + FVector::UpVector * (Chase.Z * 0.85 * 100.0);
 	}

@@ -26,6 +26,9 @@ namespace
 	constexpr const char* kWormRoleJoints[4] = { "seg1_pitch", "seg1_yaw", "seg2_pitch", "seg2_yaw" };
 	constexpr const char* kWormRoleActuators[4] = { "act_seg1_pitch", "act_seg1_yaw", "act_seg2_pitch", "act_seg2_yaw" };
 
+	static TMap<FString, TWeakObjectPtr<UNNEModelData>> GSharedWormModelData;
+	static TMap<FString, FRaceBrain> GSharedWormBrains;
+
 	FString WormFullPath(const FString& Rel)
 	{
 		return FPaths::IsRelative(Rel) ? FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Rel)) : Rel;
@@ -341,14 +344,23 @@ bool ARaceAudienceWorm::VerifyAndLoadPolicy(const FString& OnnxFullPath, FString
 	BrainName = FPaths::GetCleanFilename(FPaths::GetPath(OnnxFullPath));
 	if (BrainName.IsEmpty()) BrainName = FPaths::GetBaseFilename(OnnxFullPath);
 
-	// 3. Load ONNX graph via FRaceBrain (NNERuntimeORTCpu on desktop, FRaceOnnxMlp fallback on Android).
+	// 3. Reuse cached ONNX brain across all 4 sideline audience worms to save RAM & load time.
+	if (const FRaceBrain* CachedBrain = GSharedWormBrains.Find(OnnxFullPath); CachedBrain && CachedBrain->IsValid())
+	{
+		if (TWeakObjectPtr<UNNEModelData>* CachedData = GSharedWormModelData.Find(OnnxFullPath); CachedData && CachedData->IsValid())
+		{
+			ModelData = CachedData->Get();
+		}
+		Brain.ShareFrom(*CachedBrain);
+		return true;
+	}
 	TArray<uint8> Bytes;
 	if (!FFileHelper::LoadFileToArray(Bytes, *OnnxFullPath))
 	{
 		OutError = TEXT("failed to read ONNX file");
 		return false;
 	}
-	ModelData = NewObject<UNNEModelData>(this, FName(*FString::Printf(TEXT("AudienceWorm3_%s"), *BrainName)));
+	ModelData = NewObject<UNNEModelData>(GetTransientPackage(), FName(*FString::Printf(TEXT("AudienceWorm3_%s"), *BrainName)));
 	ModelData->Init(TEXT("onnx"), Bytes);
 	if (!Brain.LoadFromBytes(BrainName, Bytes, ModelData))
 	{
@@ -361,16 +373,21 @@ bool ARaceAudienceWorm::VerifyAndLoadPolicy(const FString& OnnxFullPath, FString
 		OutError = TEXT("unexpected audience_worm3 input tensor size");
 		return false;
 	}
+	GSharedWormModelData.Add(OnnxFullPath, ModelData);
+	GSharedWormBrains.Add(OnnxFullPath, Brain);
 	return true;
 }
 
 void ARaceAudienceWorm::BuildVisuals()
 {
-	UStaticMesh* CylinderMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	UStaticMesh* SphereMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UStaticMesh* HeroMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Project/Environments/Stadium/audience_worm3_hero/audience_worm3_hero/StaticMeshes/audience_worm3_hero.audience_worm3_hero"));
+	if (!HeroMesh) HeroMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Project/Environments/Stadium/audience_worm3_hero/StaticMeshes/audience_worm3_hero.audience_worm3_hero"));
+	UStaticMesh* CylinderMesh = HeroMesh ? HeroMesh : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UStaticMesh* SphereMesh = HeroMesh ? HeroMesh : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UMaterialInterface* TintMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	const bool bUsingHero = HeroMesh != nullptr;
 
-	auto MakePart = [&](const FString& CompName, UStaticMesh* Mesh, const FLinearColor& Color) -> UStaticMeshComponent*
+	auto MakePart = [&](const FString& CompName, UStaticMesh* Mesh, const FLinearColor& Color, bool bOverrideMat) -> UStaticMeshComponent*
 	{
 		UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this, FName(*CompName));
 		Comp->SetupAttachment(RootComponent);
@@ -378,7 +395,7 @@ void ARaceAudienceWorm::BuildVisuals()
 		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);	// Chaos stays out: MuJoCo owns all physics
 		Comp->SetSimulatePhysics(false);
 		Comp->SetCastShadow(true);
-		if (TintMat)
+		if (bOverrideMat && TintMat)
 		{
 			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(TintMat, this);
 			Mid->SetVectorParameterValue(TEXT("Color"), Color);
@@ -407,19 +424,19 @@ void ARaceAudienceWorm::BuildVisuals()
 		Vis.RadiusM = Model->geom_size[3 * g + 0];
 		Vis.HalfLenM = Model->geom_size[3 * g + 1];
 
-		if (Type == mjGEOM_CAPSULE)
+		if (Type == mjGEOM_CAPSULE && !bUsingHero)
 		{
-			Vis.BodyComp = MakePart(GName + TEXT("_cyl"), CylinderMesh, Col);
-			Vis.CapA = MakePart(GName + TEXT("_capA"), SphereMesh, Col);
-			Vis.CapB = MakePart(GName + TEXT("_capB"), SphereMesh, Col);
+			Vis.BodyComp = MakePart(GName + TEXT("_cyl"), CylinderMesh, Col, true);
+			Vis.CapA = MakePart(GName + TEXT("_capA"), SphereMesh, Col, true);
+			Vis.CapB = MakePart(GName + TEXT("_capB"), SphereMesh, Col, true);
 		}
 		else
 		{
-			Vis.BodyComp = MakePart(GName + TEXT("_sph"), SphereMesh, Col);
+			Vis.BodyComp = MakePart(GName + TEXT("_mesh"), bUsingHero ? HeroMesh : SphereMesh, Col, !bUsingHero);
 		}
 		GeomVisuals.Add(Vis);
 	}
-	UE_LOG(LogRace, Display, TEXT("[AudienceWorm] created Chaos-free visuals for %d MuJoCo geoms"), GeomVisuals.Num());
+	UE_LOG(LogRace, Display, TEXT("[AudienceWorm] created Chaos-free %s visuals for %d MuJoCo geoms"), bUsingHero ? TEXT("hero Blender") : TEXT("primitive"), GeomVisuals.Num());
 }
 
 void ARaceAudienceWorm::StepOnePhysicsTick()

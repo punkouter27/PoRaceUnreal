@@ -90,6 +90,9 @@ class Entry:
     backoffs: int = 0
     off_track: int = 0
     passes: int = 0
+    tactic_hold_until_step: int = 0
+    held_target_lat: float = 0.0
+    post_reset_steps: int = 0
 
 
 def move_towards(cur, target, delta):
@@ -136,10 +139,11 @@ def side_gap(a, b, base):
     return max(base, 0.5 * (a.width + b.width) + CLEARANCE)
 
 
-def tactic(entries, i, line, half_width):
+def tactic(entries, i, line, half_width, predictive=False):
     """Where racer i wants to be across the track (lateral, + left). Pass a slower or fallen racer up to 2.5 m (5 m if it
     is down) ahead and in the way, on the side with more room; an aggressive racer with an attacker within 1.5 m behind
-    moves across to cover that line. Otherwise hold the racing line. Sets intent and passing."""
+    moves across to cover that line. When predictive=True, also trigger anticipatory TTC (< 0.9 s) lane shifts.
+    Otherwise hold the racing line. Sets intent and passing."""
     r = entries[i]
     edge, me = half_width - MARGIN, line + r.offset
     if r.state != RACING:
@@ -175,6 +179,32 @@ def tactic(entries, i, line, half_width):
             r.passing = block
             r.intent = "AVOID" if b.state != RACING else "PASS L" if go_left else "PASS R"
             return lft if go_left else rgt
+    if predictive and block < 0:
+        best_ttc, ttc_target = 0.9, -1
+        for k, o in enumerate(entries):
+            if k == i or o.finish_time >= 0:
+                continue
+            ds = o.distance - r.distance
+            rel_speed = (r.speed * r.pace) - (o.speed * o.pace)
+            if ds <= 0.0 or ds > 4.5 or rel_speed <= 0.05:
+                continue
+            window = max(0.60, 0.5 * (r.width + o.width) + 0.15)
+            if abs(o.lateral - me) > window:
+                continue
+            ttc = ds / rel_speed
+            if ttc < best_ttc:
+                best_ttc, ttc_target = ttc, k
+        if ttc_target >= 0:
+            b = entries[ttc_target]
+            gap = side_gap(r, b, PASS_GAP)
+            lft, rgt = b.lateral + gap, b.lateral - gap
+            room_l = room(entries, i, lft) if lft <= edge else -1.0
+            room_r = room(entries, i, rgt) if rgt >= -edge else -1.0
+            if room_l >= 0.0 or room_r >= 0.0:
+                go_left = room_l > room_r or (approx(room_l, room_r) and me >= b.lateral)
+                r.passing = ttc_target
+                r.intent = "TTC PASS L" if go_left else "TTC PASS R"
+                return lft if go_left else rgt
     r.passing = -1
     if r.aggression > 0.5:
         for k, p in enumerate(entries):
@@ -273,6 +303,7 @@ class Race:
     flip_count: int = 1  # racers knocked over at flip_at: the leader, then the next in the standings
     randomize_grid: bool = True
     tactics: bool = True
+    predictive_tactics: bool = False
     handicap: bool = False
     yellow_flag: bool = False  # off in tests unless asked (Unity: -yellowFlag); on in interactive races
     audit: bool = False
@@ -311,26 +342,52 @@ class Race:
         m.opt.impratio = min(e.impratio for e in self.entries)
         rng = SplitMix64(self.seed)
         poses = self.track.grid_poses(len(self.entries))
-        if self.randomize_grid:
-            poses = rng.shuffle(poses)
-        fastest = 0.0
-        for e, (_s_off, lane) in zip(self.entries, poses, strict=False):
-            e.lane = lane
-            e.speed = e.cruise * (1.0 - SPEED_SPREAD * rng.uniform())
-            fastest = max(fastest, e.speed * e.pace)
-        for e, (s_off, _lane) in zip(self.entries, poses, strict=False):
-            e.aggression = rng.uniform()
-            # a head start that makes every expected finish time equal (Unity's, with the speed it actually holds); at most
-            # half the race
-            e.head_start = (
-                min(0.5 * self.total, self.total * (1.0 - e.speed * e.pace / fastest)) if self.handicap else 0.0
-            )
-            e.distance = max(0.0, e.head_start)
-            e.segment = 0 if e.head_start <= 0.0 and s_off < 0.0 else self.track.segment_at(e.head_start)
-            e.lap = int(e.head_start / self.track.length) if self.track.closed else 0
-            e.lateral = e.lane
-            self.spawn(e, e.head_start + s_off)
-            e.racer.reset_to_spawn()
+        if self.predictive_tactics and len(self.entries) > 4:
+            # Widen staggered rows (1.5 m -> 2.2 m) and put faster cruise racers up front to eliminate pile-ups.
+            poses = sorted([(s_off * (2.2 / 1.5), lane) for s_off, lane in poses], key=lambda p: (-p[0], -p[1]))
+            for e in self.entries:
+                e.speed = e.cruise * (1.0 - SPEED_SPREAD * rng.uniform())
+            ordered = sorted(self.entries, key=lambda e: -(e.speed * e.pace))
+            fastest = max(e.speed * e.pace for e in ordered)
+            for e, (s_off, lane) in zip(ordered, poses, strict=False):
+                e.lane = lane
+                e.aggression = rng.uniform()
+                e.head_start = (
+                    min(0.5 * self.total, self.total * (1.0 - e.speed * e.pace / fastest)) if self.handicap else 0.0
+                )
+                e.distance = max(0.0, e.head_start)
+                e.segment = 0 if e.head_start <= 0.0 and s_off < 0.0 else self.track.segment_at(e.head_start)
+                e.lap = int(e.head_start / self.track.length) if self.track.closed else 0
+                e.lateral = e.lane
+                e.tactic_hold_until_step = 0
+                e.held_target_lat = e.lane
+                e.post_reset_steps = 0
+                self.spawn(e, e.head_start + s_off)
+                e.racer.reset_to_spawn()
+        else:
+            if self.randomize_grid:
+                poses = rng.shuffle(poses)
+            fastest = 0.0
+            for e, (_s_off, lane) in zip(self.entries, poses, strict=False):
+                e.lane = lane
+                e.speed = e.cruise * (1.0 - SPEED_SPREAD * rng.uniform())
+                fastest = max(fastest, e.speed * e.pace)
+            for e, (s_off, _lane) in zip(self.entries, poses, strict=False):
+                e.aggression = rng.uniform()
+                # a head start that makes every expected finish time equal (Unity's, with the speed it actually holds); at most
+                # half the race
+                e.head_start = (
+                    min(0.5 * self.total, self.total * (1.0 - e.speed * e.pace / fastest)) if self.handicap else 0.0
+                )
+                e.distance = max(0.0, e.head_start)
+                e.segment = 0 if e.head_start <= 0.0 and s_off < 0.0 else self.track.segment_at(e.head_start)
+                e.lap = int(e.head_start / self.track.length) if self.track.closed else 0
+                e.lateral = e.lane
+                e.tactic_hold_until_step = 0
+                e.held_target_lat = e.lane
+                e.post_reset_steps = 0
+                self.spawn(e, e.head_start + s_off)
+                e.racer.reset_to_spawn()
         x0 = min(p[0] for p in self.track.points) - 40.0
         y0 = min(p[1] for p in self.track.points) - 40.0
         for k, r in enumerate(self.parked):
@@ -346,6 +403,24 @@ class Race:
             d.qpos[r.root_q : r.root_q + 7] = [x, y, z, 1.0, 0.0, 0.0, 0.0]
             d.qvel[r.root_v : r.root_v + 6] = 0
             d.qvel[r.vadr] = 0
+
+    def safe_spawn(self, entry_idx, s):
+        """Pick the clearest candidate lane within +-2.5 m along track before respawning, plus 1.0 s launch ramp."""
+        e = self.entries[entry_idx]
+        edge = max(0.35, self.track.half_width - MARGIN)
+        best_lane, best_clear = e.lane, -1.0
+        for cand in (e.lane, edge, -edge, 0.0):
+            clear = 5.0
+            for k, o in enumerate(self.entries):
+                if k != entry_idx and o.finish_time < 0 and abs(o.distance - s) < 2.5:
+                    clear = min(clear, abs(o.lateral - cand))
+            if clear > best_clear:
+                best_clear, best_lane = clear, cand
+        orig = e.lane
+        e.lane = best_lane
+        self.spawn(e, s)
+        e.lane = orig
+        e.post_reset_steps = 250
 
     def spawn(self, e, s):
         """Where a reset puts this racer: its lane at arc length s, facing along the track."""
@@ -500,23 +575,37 @@ class Race:
             line = e.lane * tr.lane_scale(dist)
             banked = abs(tr.bank_at(dist)) > 0.5 or abs(tr.bank_at(dist + tr.look_ahead)) > 0.5
             if self.tactics:
-                e.offset = move_towards(
-                    e.offset, 0.0 if banked else tactic(self.entries, i, line, tr.half_width) - line, OFFSET_SLEW
-                )
+                if banked:
+                    desired_lat = line
+                    e.tactic_hold_until_step = 0
+                elif self.predictive_tactics and self.step < e.tactic_hold_until_step and e.intent:
+                    desired_lat = e.held_target_lat
+                else:
+                    desired_lat = tactic(self.entries, i, line, tr.half_width, predictive=self.predictive_tactics)
+                    if self.predictive_tactics and e.intent:
+                        e.held_target_lat = desired_lat
+                        e.tactic_hold_until_step = self.step + 150
+                e.offset = move_towards(e.offset, 0.0 if banked else desired_lat - line, OFFSET_SLEW)
             if banked:
                 e.intent, e.passing = "", -1
             tp, tan = tr.lane_point(dist + tr.look_ahead, e.lane)
             lt = left(tan)
             tx, ty = tp[0] + lt[0] * e.offset, tp[1] + lt[1] * e.offset
             err = math.remainder(math.atan2(ty - pos[1], tx - pos[0]) - r.yaw(), 2.0 * math.pi)
-            yaw_rate = min(max(STEER_GAIN * err, -e.max_yaw), e.max_yaw)
+            tilt_up = r.up_z() if (self.predictive_tactics and hasattr(r, "up_z")) else 1.0
+            tilt_damp = min(max((tilt_up - 0.55) / 0.30, 0.25), 1.0) if self.predictive_tactics else 1.0
+            yaw_rate = min(max(STEER_GAIN * err, -e.max_yaw), e.max_yaw) * tilt_damp
             lat_err = line + e.offset - lateral
             vy = (
-                min(max(lat_err, -MAX_LATERAL), MAX_LATERAL)
+                min(max(lat_err, -MAX_LATERAL), MAX_LATERAL) * tilt_damp
                 if self.tactics and not banked and abs(lat_err) > 0.1 and abs(err) < 0.5
                 else 0.0
             )
-            vx = e.speed * (YELLOW_SCALE if self.yellow.out else 1.0) * max(0.3, math.cos(err))
+            reset_scale = 1.0
+            if e.post_reset_steps > 0:
+                e.post_reset_steps -= 1
+                reset_scale = 0.4 + 0.6 * (1.0 - e.post_reset_steps / 250.0)
+            vx = e.speed * reset_scale * (YELLOW_SCALE if self.yellow.out else 1.0) * max(0.3, math.cos(err))
             stuck = (
                 e.uses_unstick
                 and r.locomoting
@@ -538,6 +627,8 @@ class Race:
                 vx, vy = -0.5, 0.0
             r.target[:] = (vx, vy, yaw_rate)
             if abs(lateral) > self.track.half_width + OFF_TRACK:
+                if self.predictive_tactics:
+                    self.safe_spawn(i, e.checkpoint * self.track.checkpoint_spacing)
                 r.reset_to_spawn()
                 self.resync(e)
                 e.off_track += 1

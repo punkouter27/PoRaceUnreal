@@ -1,10 +1,52 @@
 #include "RaceOnnxMlp.h"
 
+#include "Misc/ScopeLock.h"
 #include <cmath>
 #include <cstring>
 
+#if defined(_M_X64) || defined(__x86_64__)
+#include <immintrin.h>
+#define PORACE_HAS_SSE2 1
+#elif defined(__ARM_NEON) || defined(_M_ARM64)
+#include <arm_neon.h>
+#define PORACE_HAS_NEON 1
+#endif
+
 namespace
 {
+	inline float DotProductSimd(const float* A, const float* B, int32 K)
+	{
+		int32 i = 0;
+#if defined(PORACE_HAS_SSE2)
+		__m128 Acc = _mm_setzero_ps();
+		for (; i + 4 <= K; i += 4)
+		{
+			Acc = _mm_add_ps(Acc, _mm_mul_ps(_mm_loadu_ps(A + i), _mm_loadu_ps(B + i)));
+		}
+		__m128 Shuf = _mm_movehl_ps(Acc, Acc);
+		__m128 Sums = _mm_add_ps(Acc, Shuf);
+		Shuf = _mm_shuffle_ps(Sums, Sums, 1);
+		float Sum = _mm_cvtss_f32(_mm_add_ss(Sums, Shuf));
+#elif defined(PORACE_HAS_NEON)
+		float32x4_t Acc = vdupq_n_f32(0.f);
+		for (; i + 4 <= K; i += 4)
+		{
+			Acc = vmlaq_f32(Acc, vld1q_f32(A + i), vld1q_f32(B + i));
+		}
+		float Sum = vaddvq_f32(Acc);
+#else
+		float Sum = 0.f;
+#endif
+		for (; i < K; ++i) Sum += A[i] * B[i];
+		return Sum;
+	}
+
+	inline float GeluApprox(float X)
+	{
+		constexpr float kInvSqrt2 = 0.70710678118654752440f;
+		return 0.5f * X * (1.f + std::erf(X * kInvSqrt2));
+	}
+
 	struct FProtoReader
 	{
 		const uint8* Data = nullptr;
@@ -99,7 +141,7 @@ namespace
 		{
 			uint32 Field = 0, Wire = 0;
 			if (!R.ReadTag(Field, Wire)) return false;
-			if (Field == 1 && Wire == 2) // dim
+			if (Field == 1 && Wire == 2)
 			{
 				const uint8* DimPtr = nullptr;
 				int64 DimLen = 0;
@@ -133,7 +175,7 @@ namespace
 			uint32 Field = 0, Wire = 0;
 			if (!R.ReadTag(Field, Wire)) return false;
 			if (Field == 1 && Wire == 2) { if (!R.ReadString(OutName)) return false; }
-			else if (Field == 2 && Wire == 2) // TypeProto
+			else if (Field == 2 && Wire == 2)
 			{
 				const uint8* TPtr = nullptr;
 				int64 TLen = 0;
@@ -143,7 +185,7 @@ namespace
 				{
 					uint32 TF = 0, TW = 0;
 					if (!TR.ReadTag(TF, TW)) return false;
-					if (TF == 1 && TW == 2) // tensor_type
+					if (TF == 1 && TW == 2)
 					{
 						const uint8* TTPtr = nullptr;
 						int64 TTLen = 0;
@@ -183,13 +225,13 @@ namespace
 		{
 			uint32 Field = 0, Wire = 0;
 			if (!R.ReadTag(Field, Wire)) return false;
-			if (Field == 1 && Wire == 0) // dims (unpacked)
+			if (Field == 1 && Wire == 0)
 			{
 				uint64 V = 0;
 				if (!R.ReadVarint(V)) return false;
 				OutDims.Add(static_cast<int64>(V));
 			}
-			else if (Field == 1 && Wire == 2) // dims (packed)
+			else if (Field == 1 && Wire == 2)
 			{
 				const uint8* P = nullptr;
 				int64 L = 0;
@@ -208,13 +250,13 @@ namespace
 				if (!R.ReadVarint(V)) return false;
 				DataType = static_cast<int32>(V);
 			}
-			else if (Field == 4 && Wire == 5) // float_data (unpacked)
+			else if (Field == 4 && Wire == 5)
 			{
 				float F = 0.f;
 				if (!R.ReadFloat(F)) return false;
 				FloatData.Add(F);
 			}
-			else if (Field == 4 && Wire == 2) // float_data (packed)
+			else if (Field == 4 && Wire == 2)
 			{
 				const uint8* P = nullptr;
 				int64 L = 0;
@@ -236,7 +278,7 @@ namespace
 			else if (!R.SkipField(Wire)) return false;
 		}
 
-		if (DataType != 1) // ONNX TensorProto::FLOAT == 1
+		if (DataType != 1)
 		{
 			if (OutError) *OutError = FString::Printf(TEXT("initializer %s has unsupported data_type %d (expected float32)"), *OutName, DataType);
 			return false;
@@ -263,6 +305,7 @@ namespace
 		TArray<FString> Outputs;
 		float Alpha = 1.f;
 		float Beta = 1.f;
+		float Epsilon = 1e-5f;
 		bool bTransA = false;
 		bool bTransB = false;
 		float ClipMin = -FLT_MAX;
@@ -280,7 +323,7 @@ namespace
 			if (Field == 1 && Wire == 2) { FString S; if (!R.ReadString(S)) return false; OutNode.Inputs.Add(MoveTemp(S)); }
 			else if (Field == 2 && Wire == 2) { FString S; if (!R.ReadString(S)) return false; OutNode.Outputs.Add(MoveTemp(S)); }
 			else if (Field == 4 && Wire == 2) { if (!R.ReadString(OutNode.OpType)) return false; }
-			else if (Field == 5 && Wire == 2) // AttributeProto
+			else if (Field == 5 && Wire == 2)
 			{
 				const uint8* APtr = nullptr;
 				int64 ALen = 0;
@@ -300,6 +343,7 @@ namespace
 				}
 				if (AName == TEXT("alpha")) { OutNode.Alpha = AF; OutNode.bHasAlpha = true; }
 				else if (AName == TEXT("beta")) { OutNode.Beta = AF; }
+				else if (AName == TEXT("epsilon")) { OutNode.Epsilon = AF; }
 				else if (AName == TEXT("transA")) { OutNode.bTransA = (AI != 0); }
 				else if (AName == TEXT("transB")) { OutNode.bTransB = (AI != 0); }
 				else if (AName == TEXT("min")) { OutNode.ClipMin = AF; }
@@ -321,6 +365,7 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 	SlotSize.Reset();
 	Nodes.Reset();
 	SlotBuffers.Reset();
+	MaxBatchCap = 1;
 
 	if (OnnxBytes.Num() <= 0)
 	{
@@ -328,7 +373,6 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 		return false;
 	}
 
-	// 1. Locate ModelProto.graph (field 7).
 	const uint8* GraphPtr = nullptr;
 	int64 GraphLen = 0;
 	{
@@ -350,7 +394,6 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 		return false;
 	}
 
-	// 2. Parse GraphProto.
 	TMap<FString, int32> NameToSlot;
 	auto GetOrAddSlot = [&](const FString& Name) -> int32
 	{
@@ -372,7 +415,7 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 		{
 			uint32 Field = 0, Wire = 0;
 			if (!GR.ReadTag(Field, Wire)) { if (OutError) *OutError = TEXT("truncated GraphProto tag"); return false; }
-			if (Field == 1 && Wire == 2) // node
+			if (Field == 1 && Wire == 2)
 			{
 				const uint8* NPtr = nullptr;
 				int64 NLen = 0;
@@ -381,7 +424,7 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 				if (!ParseNodeProto(NPtr, NLen, RN)) { if (OutError) *OutError = TEXT("invalid NodeProto"); return false; }
 				RawNodes.Add(MoveTemp(RN));
 			}
-			else if (Field == 5 && Wire == 2) // initializer
+			else if (Field == 5 && Wire == 2)
 			{
 				const uint8* IPtr = nullptr;
 				int64 ILen = 0;
@@ -396,7 +439,7 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 				SlotData[Slot].Values = MoveTemp(TVals);
 				SlotIsConst[Slot] = true;
 			}
-			else if (Field == 11 && Wire == 2) // input
+			else if (Field == 11 && Wire == 2)
 			{
 				const uint8* VPtr = nullptr;
 				int64 VLen = 0;
@@ -410,7 +453,7 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 					InDims = MoveTemp(VD);
 				}
 			}
-			else if (Field == 12 && Wire == 2) // output
+			else if (Field == 12 && Wire == 2)
 			{
 				const uint8* VPtr = nullptr;
 				int64 VLen = 0;
@@ -447,7 +490,9 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 	SlotSize[InputSlot] = NumIn;
 	OutputSlot = GetOrAddSlot(OutName);
 
-	// 3. Compile nodes & infer activation buffer sizes (batch=1).
+	// Track which constant weight slots are already transposed (in case shared).
+	TSet<int32> TransposedSlots;
+
 	Nodes.Reserve(RawNodes.Num());
 	for (const FRawNode& RN : RawNodes)
 	{
@@ -463,6 +508,9 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 		else if (RN.OpType == TEXT("Tanh")) N.Op = EOp::Tanh;
 		else if (RN.OpType == TEXT("Sigmoid")) N.Op = EOp::Sigmoid;
 		else if (RN.OpType == TEXT("Clip")) N.Op = EOp::Clip;
+		else if (RN.OpType == TEXT("Silu")) N.Op = EOp::Silu;
+		else if (RN.OpType == TEXT("Gelu")) N.Op = EOp::Gelu;
+		else if (RN.OpType == TEXT("LayerNormalization")) N.Op = EOp::LayerNormalization;
 		else
 		{
 			if (OutError) *OutError = FString::Printf(TEXT("unsupported ONNX op '%s'"), *RN.OpType);
@@ -487,6 +535,7 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 		N.OutputIdx = GetOrAddSlot(RN.Outputs[0]);
 		N.Alpha = RN.bHasAlpha ? RN.Alpha : 1.f;
 		N.Beta = RN.Beta;
+		N.Epsilon = RN.Epsilon;
 		N.bTransA = RN.bTransA;
 		N.bTransB = RN.bTransB;
 		N.ClipMin = RN.ClipMin;
@@ -500,9 +549,10 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 				if (OutError) *OutError = FString::Printf(TEXT("op %s expects constant 2D weight tensor B"), *RN.OpType);
 				return false;
 			}
+			FTensorData& Weight = SlotData[N.InputIdx[1]];
 			const int32 InLen = SlotSize[N.InputIdx[0]];
-			const int64 R = SlotData[N.InputIdx[1]].Dims[0];
-			const int64 C = SlotData[N.InputIdx[1]].Dims[1];
+			const int64 R = Weight.Dims[0];
+			const int64 C = Weight.Dims[1];
 			const int32 K = static_cast<int32>(N.bTransB ? C : R);
 			const int32 OutN = static_cast<int32>(N.bTransB ? R : C);
 			if (InLen != K || OutN <= 0)
@@ -510,6 +560,24 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 				if (OutError) *OutError = FString::Printf(TEXT("op %s shape mismatch: in=%d, B=[%lld,%lld], transB=%d"), *RN.OpType, InLen, R, C, N.bTransB ? 1 : 0);
 				return false;
 			}
+			// Pre-transpose [K, OutN] -> row-major [OutN, K] once at load time for contiguous SIMD dot products.
+			if (!N.bTransB && !TransposedSlots.Contains(N.InputIdx[1]))
+			{
+				TArray<float> Transposed;
+				Transposed.SetNumUninitialized(K * OutN);
+				for (int32 r = 0; r < K; ++r)
+				{
+					for (int32 c = 0; c < OutN; ++c)
+					{
+						Transposed[static_cast<int64>(c) * K + r] = Weight.Values[static_cast<int64>(r) * OutN + c];
+					}
+				}
+				Weight.Values = MoveTemp(Transposed);
+				Weight.Dims[0] = OutN;
+				Weight.Dims[1] = K;
+				TransposedSlots.Add(N.InputIdx[1]);
+			}
+			N.bTransB = true;
 			OutElems = OutN;
 		}
 		else if (N.NumInputs >= 1)
@@ -531,13 +599,14 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 		return false;
 	}
 
-	// 4. Preallocate activation buffers (zero allocations during Run).
+	// Preallocate activation buffers for up to 8 concurrent racers (zero allocations in Run / RunBatch).
+	MaxBatchCap = 8;
 	SlotBuffers.SetNum(SlotData.Num());
 	for (int32 i = 0; i < SlotData.Num(); ++i)
 	{
 		if (!SlotIsConst[i] && SlotSize[i] > 0)
 		{
-			SlotBuffers[i].SetNumZeroed(SlotSize[i]);
+			SlotBuffers[i].SetNumZeroed(SlotSize[i] * MaxBatchCap);
 		}
 	}
 
@@ -547,18 +616,36 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 
 bool FRaceOnnxMlp::Run(const float* InObs, float* OutAction, int32 NumAction) const
 {
-	if (!bValid || !InObs || !OutAction || NumAction != NumOut) return false;
+	return RunBatch(InObs, OutAction, 1, NumAction);
+}
+
+bool FRaceOnnxMlp::RunBatch(const float* InObsBatch, float* OutActionBatch, int32 BatchSize, int32 NumAction) const
+{
+	if (!bValid || !InObsBatch || !OutActionBatch || BatchSize <= 0 || NumAction != NumOut) return false;
+
+	FScopeLock Lock(&ExecLock);
+	if (BatchSize > MaxBatchCap)
+	{
+		MaxBatchCap = BatchSize;
+		for (int32 i = 0; i < SlotData.Num(); ++i)
+		{
+			if (!SlotIsConst[i] && SlotSize[i] > 0)
+			{
+				SlotBuffers[i].SetNumZeroed(SlotSize[i] * MaxBatchCap);
+			}
+		}
+	}
 
 	auto ReadPtr = [&](int32 Slot) -> const float*
 	{
 		return SlotIsConst[Slot] ? SlotData[Slot].Values.GetData() : SlotBuffers[Slot].GetData();
 	};
 
-	std::memcpy(SlotBuffers[InputSlot].GetData(), InObs, static_cast<size_t>(NumIn) * sizeof(float));
+	std::memcpy(SlotBuffers[InputSlot].GetData(), InObsBatch, static_cast<size_t>(BatchSize) * NumIn * sizeof(float));
 
 	for (const FNode& N : Nodes)
 	{
-		float* Y = SlotBuffers[N.OutputIdx].GetData();
+		float* YBase = SlotBuffers[N.OutputIdx].GetData();
 		const int32 OutLen = SlotSize[N.OutputIdx];
 
 		switch (N.Op)
@@ -566,7 +653,7 @@ bool FRaceOnnxMlp::Run(const float* InObs, float* OutAction, int32 NumAction) co
 		case EOp::Gemm:
 		case EOp::MatMul:
 		{
-			const float* A = ReadPtr(N.InputIdx[0]);
+			const float* ABase = ReadPtr(N.InputIdx[0]);
 			const float* B = ReadPtr(N.InputIdx[1]);
 			const int32 K = SlotSize[N.InputIdx[0]];
 			const float* C = (N.Op == EOp::Gemm && N.NumInputs >= 3) ? ReadPtr(N.InputIdx[2]) : nullptr;
@@ -574,25 +661,14 @@ bool FRaceOnnxMlp::Run(const float* InObs, float* OutAction, int32 NumAction) co
 			const float Alpha = (N.Op == EOp::Gemm) ? N.Alpha : 1.f;
 			const float Beta = (N.Op == EOp::Gemm) ? N.Beta : 0.f;
 
-			if (N.bTransB)
+			for (int32 b = 0; b < BatchSize; ++b)
 			{
+				const float* A = ABase + static_cast<int64>(b) * K;
+				float* Y = YBase + static_cast<int64>(b) * OutLen;
 				for (int32 j = 0; j < OutLen; ++j)
 				{
 					const float* Brow = B + static_cast<int64>(j) * K;
-					float Sum = 0.f;
-					for (int32 k = 0; k < K; ++k) Sum += A[k] * Brow[k];
-					float Val = Alpha * Sum;
-					if (C) Val += Beta * C[CLen == 1 ? 0 : j];
-					Y[j] = Val;
-				}
-			}
-			else
-			{
-				for (int32 j = 0; j < OutLen; ++j)
-				{
-					float Sum = 0.f;
-					for (int32 k = 0; k < K; ++k) Sum += A[k] * B[static_cast<int64>(k) * OutLen + j];
-					float Val = Alpha * Sum;
+					float Val = Alpha * DotProductSimd(A, Brow, K);
 					if (C) Val += Beta * C[CLen == 1 ? 0 : j];
 					Y[j] = Val;
 				}
@@ -603,31 +679,75 @@ bool FRaceOnnxMlp::Run(const float* InObs, float* OutAction, int32 NumAction) co
 		{
 			const float* X = ReadPtr(N.InputIdx[0]);
 			const float A = N.Alpha;
-			for (int32 i = 0; i < OutLen; ++i) Y[i] = X[i] > 0.f ? X[i] : A * std::expm1(X[i]);
+			const int32 Total = OutLen * BatchSize;
+			for (int32 i = 0; i < Total; ++i) YBase[i] = X[i] > 0.f ? X[i] : A * std::expm1(X[i]);
 			break;
 		}
 		case EOp::Relu:
 		{
 			const float* X = ReadPtr(N.InputIdx[0]);
-			for (int32 i = 0; i < OutLen; ++i) Y[i] = X[i] > 0.f ? X[i] : 0.f;
+			const int32 Total = OutLen * BatchSize;
+			for (int32 i = 0; i < Total; ++i) YBase[i] = X[i] > 0.f ? X[i] : 0.f;
 			break;
 		}
 		case EOp::Tanh:
 		{
 			const float* X = ReadPtr(N.InputIdx[0]);
-			for (int32 i = 0; i < OutLen; ++i) Y[i] = std::tanh(X[i]);
+			const int32 Total = OutLen * BatchSize;
+			for (int32 i = 0; i < Total; ++i) YBase[i] = std::tanh(X[i]);
 			break;
 		}
 		case EOp::Sigmoid:
 		{
 			const float* X = ReadPtr(N.InputIdx[0]);
-			for (int32 i = 0; i < OutLen; ++i) Y[i] = 1.f / (1.f + std::exp(-X[i]));
+			const int32 Total = OutLen * BatchSize;
+			for (int32 i = 0; i < Total; ++i) YBase[i] = 1.f / (1.f + std::exp(-X[i]));
+			break;
+		}
+		case EOp::Silu:
+		{
+			const float* X = ReadPtr(N.InputIdx[0]);
+			const int32 Total = OutLen * BatchSize;
+			for (int32 i = 0; i < Total; ++i) YBase[i] = X[i] / (1.f + std::exp(-X[i]));
+			break;
+		}
+		case EOp::Gelu:
+		{
+			const float* X = ReadPtr(N.InputIdx[0]);
+			const int32 Total = OutLen * BatchSize;
+			for (int32 i = 0; i < Total; ++i) YBase[i] = GeluApprox(X[i]);
 			break;
 		}
 		case EOp::Clip:
 		{
 			const float* X = ReadPtr(N.InputIdx[0]);
-			for (int32 i = 0; i < OutLen; ++i) Y[i] = FMath::Clamp(X[i], N.ClipMin, N.ClipMax);
+			const int32 Total = OutLen * BatchSize;
+			for (int32 i = 0; i < Total; ++i) YBase[i] = FMath::Clamp(X[i], N.ClipMin, N.ClipMax);
+			break;
+		}
+		case EOp::LayerNormalization:
+		{
+			const float* XBase = ReadPtr(N.InputIdx[0]);
+			const float* Scale = (N.NumInputs >= 2) ? ReadPtr(N.InputIdx[1]) : nullptr;
+			const float* Bias = (N.NumInputs >= 3) ? ReadPtr(N.InputIdx[2]) : nullptr;
+			for (int32 b = 0; b < BatchSize; ++b)
+			{
+				const float* X = XBase + static_cast<int64>(b) * OutLen;
+				float* Y = YBase + static_cast<int64>(b) * OutLen;
+				float Mean = 0.f;
+				for (int32 i = 0; i < OutLen; ++i) Mean += X[i];
+				Mean /= static_cast<float>(OutLen);
+				float Var = 0.f;
+				for (int32 i = 0; i < OutLen; ++i) { const float D = X[i] - Mean; Var += D * D; }
+				const float InvStd = 1.f / std::sqrt(Var / static_cast<float>(OutLen) + N.Epsilon);
+				for (int32 i = 0; i < OutLen; ++i)
+				{
+					float V = (X[i] - Mean) * InvStd;
+					if (Scale) V *= Scale[i];
+					if (Bias) V += Bias[i];
+					Y[i] = V;
+				}
+			}
 			break;
 		}
 		case EOp::Add:
@@ -635,22 +755,29 @@ bool FRaceOnnxMlp::Run(const float* InObs, float* OutAction, int32 NumAction) co
 		case EOp::Mul:
 		case EOp::Div:
 		{
-			const float* A = ReadPtr(N.InputIdx[0]);
-			const float* B = ReadPtr(N.InputIdx[1]);
+			const float* ABase = ReadPtr(N.InputIdx[0]);
+			const float* BBase = ReadPtr(N.InputIdx[1]);
+			const bool bBConst = SlotIsConst[N.InputIdx[1]];
 			const int32 BLen = SlotSize[N.InputIdx[1]];
-			for (int32 i = 0; i < OutLen; ++i)
+			for (int32 b = 0; b < BatchSize; ++b)
 			{
-				const float bv = B[BLen == 1 ? 0 : i];
-				if (N.Op == EOp::Add) Y[i] = A[i] + bv;
-				else if (N.Op == EOp::Sub) Y[i] = A[i] - bv;
-				else if (N.Op == EOp::Mul) Y[i] = A[i] * bv;
-				else Y[i] = A[i] / bv;
+				const float* A = ABase + static_cast<int64>(b) * OutLen;
+				const float* B = bBConst ? BBase : (BBase + static_cast<int64>(b) * BLen);
+				float* Y = YBase + static_cast<int64>(b) * OutLen;
+				for (int32 i = 0; i < OutLen; ++i)
+				{
+					const float bv = B[BLen == 1 ? 0 : i];
+					if (N.Op == EOp::Add) Y[i] = A[i] + bv;
+					else if (N.Op == EOp::Sub) Y[i] = A[i] - bv;
+					else if (N.Op == EOp::Mul) Y[i] = A[i] * bv;
+					else Y[i] = A[i] / bv;
+				}
 			}
 			break;
 		}
 		}
 	}
 
-	std::memcpy(OutAction, SlotBuffers[OutputSlot].GetData(), static_cast<size_t>(NumOut) * sizeof(float));
+	std::memcpy(OutActionBatch, SlotBuffers[OutputSlot].GetData(), static_cast<size_t>(BatchSize) * NumOut * sizeof(float));
 	return true;
 }

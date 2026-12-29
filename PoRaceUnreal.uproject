@@ -13,7 +13,6 @@
 	"Plugins": [
 		{ "Name": "PythonScriptPlugin", "Enabled": true },
 		{ "Name": "UnrealRoboticsLab", "Enabled": true },
-		{ "Name": "NNERuntimeORT", "Enabled": true },
-		{ "Name": "NNERuntimeBasicCpu", "Enabled": true }
+		{ "Name": "NNERuntimeORT", "Enabled": true }
 	]
 }

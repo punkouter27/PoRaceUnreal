@@ -214,7 +214,195 @@ export function yawRemainder(angle) {
   return r - Math.PI;
 }
 
-/** Assemble a single multi-creature MJCF XML string for MuJoCo WASM (or Python MuJoCo verification). */
+export const MAX_LATERAL = 0.25;
+export const OFFSET_SLEW = 0.6 * DT;
+export const PASS_GAP = 0.65;
+export const PASS_CLEAR = 1.0;
+export const AVOID_GAP = 0.85;
+export const MARGIN = 0.45;
+export const CLEARANCE = 0.2;
+export const ALONGSIDE = 0.8;
+export const OVERTAKE_HYST = 0.25;
+
+function moveTowards(cur, target, delta) {
+  return Math.abs(target - cur) <= delta ? target : cur + Math.sign(target - cur) * delta;
+}
+
+function sideGap(a, b, base) {
+  return Math.max(base, 0.5 * ((a.width || 0.35) + (b.width || 0.35)) + CLEARANCE);
+}
+
+function roomAt(entries, i, lat) {
+  const r = entries[i];
+  let best = 5.0;
+  for (let k = 0; k < entries.length; k++) {
+    const o = entries[k];
+    if (k !== i && o.finishTime < 0 && Math.abs(o.distance - r.distance) < 3.0) {
+      best = Math.min(best, Math.abs(o.lateral - lat));
+    }
+  }
+  return best;
+}
+
+/** Port of FRaceRules::Tactic + predictive TTC (< 0.9 s) overtaking for web/Unreal parity. */
+export function computeTactic(entries, i, line, halfWidth, predictive = true) {
+  const r = entries[i];
+  const edge = halfWidth - MARGIN;
+  const me = line + (r.offset || 0);
+  if (r.state !== "RACING") {
+    r.intent = "";
+    r.passing = -1;
+    return me;
+  }
+  let block = -1;
+  let bestGap = Infinity;
+  for (let k = 0; k < entries.length; k++) {
+    const o = entries[k];
+    if (k === i || o.finishTime >= 0) continue;
+    const ds = o.distance - r.distance;
+    const down = o.state !== "RACING";
+    const held = k === r.passing;
+    const win = down ? 0.8 : Math.max(0.55, 0.5 * ((r.width || 0.35) + (o.width || 0.35)) + 0.1);
+    if (ds <= (held ? -PASS_CLEAR : 0) || ds > (down ? 5.0 : 2.5)) continue;
+    if (Math.abs(o.lateral - me) > win + (held ? sideGap(r, o, PASS_GAP) : 0)) continue;
+    if ((down || o.speed < r.speed - 0.01) && ds < bestGap) {
+      bestGap = ds;
+      block = k;
+    }
+  }
+  if (block >= 0) {
+    const b = entries[block];
+    const gap = sideGap(r, b, b.state !== "RACING" ? AVOID_GAP : PASS_GAP);
+    const lft = b.lateral + gap;
+    const rgt = b.lateral - gap;
+    const roomL = lft <= edge ? roomAt(entries, i, lft) : -1;
+    const roomR = rgt >= -edge ? roomAt(entries, i, rgt) : -1;
+    if (roomL >= 0 || roomR >= 0) {
+      const goLeft = roomL > roomR || (Math.abs(roomL - roomR) < 1e-6 && me >= b.lateral);
+      r.passing = block;
+      r.intent = b.state !== "RACING" ? "AVOID" : goLeft ? "PASS L" : "PASS R";
+      return goLeft ? lft : rgt;
+    }
+  }
+  if (predictive && block < 0) {
+    let bestTtc = 0.9;
+    let ttcTarget = -1;
+    for (let k = 0; k < entries.length; k++) {
+      const o = entries[k];
+      if (k === i || o.finishTime >= 0) continue;
+      const ds = o.distance - r.distance;
+      const relSpeed = r.speed - o.speed;
+      if (ds <= 0 || ds > 4.5 || relSpeed <= 0.05) continue;
+      const win = Math.max(0.6, 0.5 * ((r.width || 0.35) + (o.width || 0.35)) + 0.15);
+      if (Math.abs(o.lateral - me) > win) continue;
+      const ttc = ds / relSpeed;
+      if (ttc < bestTtc) {
+        bestTtc = ttc;
+        ttcTarget = k;
+      }
+    }
+    if (ttcTarget >= 0) {
+      const b = entries[ttcTarget];
+      const gap = sideGap(r, b, PASS_GAP);
+      const lft = b.lateral + gap;
+      const rgt = b.lateral - gap;
+      const roomL = lft <= edge ? roomAt(entries, i, lft) : -1;
+      const roomR = rgt >= -edge ? roomAt(entries, i, rgt) : -1;
+      if (roomL >= 0 || roomR >= 0) {
+        const goLeft = roomL > roomR || (Math.abs(roomL - roomR) < 1e-6 && me >= b.lateral);
+        r.passing = ttcTarget;
+        r.intent = goLeft ? "TTC PASS L" : "TTC PASS R";
+        return goLeft ? lft : rgt;
+      }
+    }
+  }
+  r.passing = -1;
+  if ((r.aggression || 0) > 0.5) {
+    for (let k = 0; k < entries.length; k++) {
+      const p = entries[k];
+      if (k === i || p.passing !== i) continue;
+      const behind = r.distance - p.distance;
+      if (behind > 0 && behind < 1.5) {
+        r.intent = "BLOCK";
+        let t = line + (p.lateral - line) * 0.4;
+        const g = sideGap(r, p, PASS_GAP);
+        if (Math.abs(t - p.lateral) < g) t = p.lateral + Math.sign(me - p.lateral || 1) * g;
+        return Math.min(Math.max(t, -edge), edge);
+      }
+    }
+  }
+  for (let k = 0; k < entries.length; k++) {
+    const o = entries[k];
+    if (k === i || o.finishTime >= 0 || o.state !== "RACING" || Math.abs(o.distance - r.distance) >= ALONGSIDE) continue;
+    const g = sideGap(r, o, PASS_GAP);
+    if (Math.abs(line - o.lateral) < g) {
+      r.intent = "ALONGSIDE";
+      return Math.min(Math.max(o.lateral + Math.sign(me - o.lateral || 1) * g, -edge), edge);
+    }
+  }
+  r.intent = "";
+  return line;
+}
+
+export function stepOffset(cur, target) {
+  return moveTowards(cur, target, OFFSET_SLEW);
+}
+
+/** Detect pairwise overtakes with 0.25 m hysteresis; returns newly emitted event objects. */
+export function detectOvertakes(entries, aheadMap, raceTimeS) {
+  const events = [];
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i];
+      const b = entries[j];
+      if (a.finishTime >= 0 || b.finishTime >= 0) continue;
+      const dd = a.distance - b.distance;
+      const now = dd > OVERTAKE_HYST ? 1 : dd < -OVERTAKE_HYST ? -1 : 0;
+      if (now === 0) continue;
+      const key = `${i}:${j}`;
+      const before = aheadMap.get(key);
+      if (before !== undefined && before !== now) {
+        const passer = now > 0 ? a : b;
+        const passed = now > 0 ? b : a;
+        passer.passes = (passer.passes || 0) + 1;
+        events.push({ type: "pass", time: raceTimeS, text: `${passer.label} passes ${passed.label}`, actor: passer.label, target: passed.label });
+      }
+      aheadMap.set(key, now);
+    }
+  }
+  return events;
+}
+
+export const STALL_STEPS = 2500; // 10 s
+export const STALL_SPEED = 0.05;
+export const STUCK_STEPS = 125; // 0.5 s
+export const STUCK_SPEED = 0.3;
+export const BACKOFF_STEPS = 300; // 1.2 s
+export const OFF_TRACK = 1.0;
+
+/** Choose the clearest candidate lane within +-2.5 m along track before respawning. */
+export function safeSpawnLane(entries, idx, s, halfWidth) {
+  const e = entries[idx];
+  const edge = Math.max(0.35, halfWidth - MARGIN);
+  let bestLane = e.lane;
+  let bestClear = -1;
+  for (const cand of [e.lane, edge, -edge, 0.0]) {
+    let clear = 5.0;
+    for (let k = 0; k < entries.length; k++) {
+      if (k === idx || entries[k].finishTime >= 0) continue;
+      if (Math.abs(entries[k].distance - s) < 2.5) {
+        clear = Math.min(clear, Math.abs(entries[k].lateral - cand));
+      }
+    }
+    if (clear > bestClear) {
+      bestClear = clear;
+      bestLane = cand;
+    }
+  }
+  return bestLane;
+}
+
+/** Compose a single multi-creature MJCF XML string for MuJoCo WASM (or Python MuJoCo verification). */
 export function composeRaceXml(track, slots, models, { includeAudience = true } = {}) {
   const usedCreatures = new Set(slots.map((s) => s.creature));
   const useAudience = Boolean(includeAudience && models.audience_worm3);

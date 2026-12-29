@@ -42,6 +42,7 @@ try {
     }
     Step "web" "Web showcase build check" { & uv run python (Join-Path $Root "web\build.py") --check }
     Step "race" "Rules self test: tactics (pass, avoid, block, hold a pass) and the yellow flag" { & uv @Py selftest.py }
+    Step "race" "E2E determinism, realism & web/diag verification" { & uv @Py (Join-Path $Root "tools\verify_e2e.py") }
     Step "race" "Reference races: UNITE v4 Go2 on Planar Sprint and Flat Oval (10 s smoke)" {
         & uv @Py race.py planar_sprint --seed 1 --limit 10
         if ($LASTEXITCODE -eq 0) { & uv @Py race.py flat_oval --seed 1 --limit 10 }

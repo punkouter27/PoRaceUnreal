@@ -42,6 +42,9 @@ struct FRaceEntry
 	bool bDown = false;
 	int32 Falls = 0, StuckSteps = 0, Unsticks = 0, UnstickChain = 0, BackoffSteps = 0, Backoffs = 0, OffTrack = 0, Passes = 0;
 	double UnstickDist = 0.0;
+	int64 TacticHoldUntilStep = 0;	// 0.6 s commitment hysteresis for anti-oscillation
+	double HeldTargetLat = 0.0;
+	int32 PostResetSteps = 0;		// 1.0 s smooth launch ramp after respawn
 };
 
 /** Out when 2+ racers are down mid-race (3+ on the grid); in when fewer than 2 are down or after YellowSteps; then a
@@ -111,6 +114,7 @@ public:
 	int32 FlipCount = 1;			// racers knocked over at FlipAt: the leader, then the next in the standings
 	bool bRandomizeGrid = true;
 	bool bTactics = true;
+	bool bPredictiveTactics = false;	// interactive races enable pairwise TTC overtaking & slipstream drafting
 	bool bHandicap = false;
 	bool bAudit = false;
 	int64 IntroSteps = 0;			// racers stand on the grid this long before the countdown (the racer intro)
@@ -128,6 +132,8 @@ public:
 	int64 YellowSteps = 0;			// steps the flag was out
 	int32 Bumps = 0;				// robot-robot contacts while racing: separate touches, and steps in contact
 	int64 BumpSteps = 0;
+	FVector LastBumpPosMj = FVector::ZeroVector;
+	float LastBumpImpulseN = 0.f;
 	FContactAudit Audit;
 	TArray<FString> Events;			// "<race time>s pass Blue Matt", "... yellow", "... green"
 
@@ -157,6 +163,7 @@ private:
 
 	void HoldParked(mjData* d) const;
 	void Spawn(FRaceEntry& E, double S) const;
+	void SafeSpawn(int32 EntryIdx, double S);
 	void Resync(FRaceEntry& E) const;
 	double Progress(FRaceEntry& E, const FVector2D& Pos, double& OutLateral) const;
 	double Room(int32 i, double Lat) const;

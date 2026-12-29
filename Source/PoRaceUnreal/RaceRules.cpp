@@ -129,28 +129,76 @@ void FRaceRules::Setup(const mjModel* m, mjData* d, int32 RequestedLaps)
 
 	FRaceRng Rng(Seed);
 	TArray<TPair<double, double>> Poses = Track.GridPoses(Entries.Num());
-	if (bRandomizeGrid) Rng.Shuffle(Poses);
-	double Fastest = 0.0;
-	for (int32 i = 0; i < Entries.Num(); ++i)
+	if (bPredictiveTactics && Entries.Num() > 4)
 	{
-		Entries[i].Lane = Poses[i].Value;
-		Entries[i].Speed = Entries[i].Cruise * (1.0 - SpeedSpread * Rng.Uniform());
-		Fastest = std::max(Fastest, Entries[i].Speed * Entries[i].Pace);
+		// Widen staggered launch grid rows (1.5 m -> 2.2 m) and put faster cruise racers up front to eliminate pile-ups.
+		for (TPair<double, double>& P : Poses) P.Key *= (2.2 / 1.5);
+		Poses.Sort([](const TPair<double, double>& A, const TPair<double, double>& B)
+		{
+			if (!FMath::IsNearlyEqual(A.Key, B.Key)) return A.Key > B.Key; // front rows (0, -2.2, ...) first
+			return A.Value > B.Value;
+		});
+		TArray<int32> SpeedOrder;
+		for (int32 i = 0; i < Entries.Num(); ++i)
+		{
+			Entries[i].Speed = Entries[i].Cruise * (1.0 - SpeedSpread * Rng.Uniform());
+			SpeedOrder.Add(i);
+		}
+		SpeedOrder.Sort([&](int32 A, int32 B)
+		{
+			return Entries[A].Speed * Entries[A].Pace > Entries[B].Speed * Entries[B].Pace;
+		});
+		double Fastest = 0.0;
+		for (int32 Rank = 0; Rank < SpeedOrder.Num(); ++Rank)
+		{
+			const int32 i = SpeedOrder[Rank];
+			Entries[i].Lane = Poses[Rank].Value;
+			Fastest = std::max(Fastest, Entries[i].Speed * Entries[i].Pace);
+		}
+		for (int32 Rank = 0; Rank < SpeedOrder.Num(); ++Rank)
+		{
+			const int32 i = SpeedOrder[Rank];
+			FRaceEntry& E = Entries[i];
+			const double SOff = Poses[Rank].Key;
+			E.Aggression = Rng.Uniform();
+			E.HeadStart = bHandicap ? std::min(0.5 * Total, Total * (1.0 - E.Speed * E.Pace / Fastest)) : 0.0;
+			E.Distance = std::max(0.0, E.HeadStart);
+			E.Segment = (E.HeadStart <= 0.0 && SOff < 0.0) ? 0 : Track.SegmentAt(E.HeadStart);
+			E.Lap = Track.bClosed ? (int32)(E.HeadStart / Track.Length) : 0;
+			E.Lateral = E.Lane;
+			E.TacticHoldUntilStep = 0;
+			E.HeldTargetLat = E.Lane;
+			E.PostResetSteps = 0;
+			Spawn(E, E.HeadStart + SOff);
+			E.Racer->ResetToSpawn(m, d);
+		}
 	}
-	for (int32 i = 0; i < Entries.Num(); ++i)
+	else
 	{
-		FRaceEntry& E = Entries[i];
-		const double SOff = Poses[i].Key;
-		E.Aggression = Rng.Uniform();
-		// a head start that makes every expected finish time equal (Unity's, with the speed it actually holds); at most
-		// half the race
-		E.HeadStart = bHandicap ? std::min(0.5 * Total, Total * (1.0 - E.Speed * E.Pace / Fastest)) : 0.0;
-		E.Distance = std::max(0.0, E.HeadStart);
-		E.Segment = (E.HeadStart <= 0.0 && SOff < 0.0) ? 0 : Track.SegmentAt(E.HeadStart);
-		E.Lap = Track.bClosed ? (int32)(E.HeadStart / Track.Length) : 0;
-		E.Lateral = E.Lane;
-		Spawn(E, E.HeadStart + SOff);
-		E.Racer->ResetToSpawn(m, d);
+		if (bRandomizeGrid) Rng.Shuffle(Poses);
+		double Fastest = 0.0;
+		for (int32 i = 0; i < Entries.Num(); ++i)
+		{
+			Entries[i].Lane = Poses[i].Value;
+			Entries[i].Speed = Entries[i].Cruise * (1.0 - SpeedSpread * Rng.Uniform());
+			Fastest = std::max(Fastest, Entries[i].Speed * Entries[i].Pace);
+		}
+		for (int32 i = 0; i < Entries.Num(); ++i)
+		{
+			FRaceEntry& E = Entries[i];
+			const double SOff = Poses[i].Key;
+			E.Aggression = Rng.Uniform();
+			E.HeadStart = bHandicap ? std::min(0.5 * Total, Total * (1.0 - E.Speed * E.Pace / Fastest)) : 0.0;
+			E.Distance = std::max(0.0, E.HeadStart);
+			E.Segment = (E.HeadStart <= 0.0 && SOff < 0.0) ? 0 : Track.SegmentAt(E.HeadStart);
+			E.Lap = Track.bClosed ? (int32)(E.HeadStart / Track.Length) : 0;
+			E.Lateral = E.Lane;
+			E.TacticHoldUntilStep = 0;
+			E.HeldTargetLat = E.Lane;
+			E.PostResetSteps = 0;
+			Spawn(E, E.HeadStart + SOff);
+			E.Racer->ResetToSpawn(m, d);
+		}
 	}
 	double X0 = Track.Points[0].X, Y0 = Track.Points[0].Y;
 	for (const FVector2D& P : Track.Points) { X0 = std::min(X0, P.X); Y0 = std::min(Y0, P.Y); }
@@ -184,6 +232,33 @@ void FRaceRules::Spawn(FRaceEntry& E, double S) const
 	E.Racer->Spawn[1] = P.Y;
 	E.Racer->Spawn[2] = E.Racer->HomeHeight + Track.SurfaceHeight(S, Lat) + 0.2 * std::tan(Bank);
 	E.Racer->SpawnYaw = std::atan2(T.Y, T.X);
+}
+
+void FRaceRules::SafeSpawn(int32 EntryIdx, double S)
+{
+	FRaceEntry& E = Entries[EntryIdx];
+	const double Edge = std::max(0.35, Track.HalfWidth - Margin);
+	const double Candidates[4] = { E.Lane, Edge, -Edge, 0.0 };
+	double BestLane = E.Lane;
+	double BestClear = -1.0;
+	for (double Cand : Candidates)
+	{
+		double Clear = 5.0;
+		for (int32 k = 0; k < Entries.Num(); ++k)
+		{
+			if (k == EntryIdx || Entries[k].FinishTime >= 0.0) continue;
+			if (std::abs(Entries[k].Distance - S) < 2.5)
+			{
+				Clear = std::min(Clear, std::abs(Entries[k].Lateral - Cand));
+			}
+		}
+		if (Clear > BestClear) { BestClear = Clear; BestLane = Cand; }
+	}
+	const double OrigLane = E.Lane;
+	E.Lane = BestLane;
+	Spawn(E, S);
+	E.Lane = OrigLane;
+	E.PostResetSteps = 250; // 1.0 s smooth launch ramp
 }
 
 void FRaceRules::Resync(FRaceEntry& E) const
@@ -280,6 +355,39 @@ double FRaceRules::Tactic(int32 i, double Line)
 			return bLeft ? Lft : Rgt;
 		}
 	}
+	// Predictive TTC overtaking (enabled in interactive races only; SelfTest & regression tests keep baseline Tactic)
+	if (bPredictiveTactics && Block < 0)
+	{
+		double BestTtc = 0.9;
+		int32 TtcTarget = -1;
+		for (int32 k = 0; k < Entries.Num(); ++k)
+		{
+			const FRaceEntry& O = Entries[k];
+			if (k == i || O.FinishTime >= 0.0) continue;
+			const double Ds = O.Distance - R.Distance;
+			const double RelSpeed = (R.Speed * R.Pace) - (O.Speed * O.Pace);
+			if (Ds <= 0.0 || Ds > 4.5 || RelSpeed <= 0.05) continue;
+			const double Window = std::max(0.60, 0.5 * (R.Width + O.Width) + 0.15);
+			if (std::abs(O.Lateral - Me) > Window) continue;
+			const double Ttc = Ds / RelSpeed;
+			if (Ttc < BestTtc) { BestTtc = Ttc; TtcTarget = k; }
+		}
+		if (TtcTarget >= 0)
+		{
+			const FRaceEntry& B = Entries[TtcTarget];
+			const double Gap = SideGap(R, B, PassGap);
+			const double Lft = B.Lateral + Gap, Rgt = B.Lateral - Gap;
+			const double RoomL = Lft <= Edge ? Room(i, Lft) : -1.0;
+			const double RoomR = Rgt >= -Edge ? Room(i, Rgt) : -1.0;
+			if (RoomL >= 0.0 || RoomR >= 0.0)
+			{
+				const bool bLeft = RoomL > RoomR || (Approx(RoomL, RoomR) && Me >= B.Lateral);
+				R.Passing = TtcTarget;
+				R.Intent = bLeft ? TEXT("TTC PASS L") : TEXT("TTC PASS R");
+				return bLeft ? Lft : Rgt;
+			}
+		}
+	}
 	R.Passing = -1;
 	if (R.Aggression > 0.5)
 	{
@@ -341,13 +449,25 @@ void FRaceRules::DetectOvertakes()
 void FRaceRules::CountBumps(const mjModel* m, const mjData* d)
 {
 	bool bHit = false;
-	for (int32 i = 0; i < d->ncon && !bHit; ++i)
+	for (int32 i = 0; i < d->ncon; ++i)
 	{
 		const int32 R1 = m->body_rootid[m->geom_bodyid[d->contact[i].geom[0]]], R2 = m->body_rootid[m->geom_bodyid[d->contact[i].geom[1]]];
-		bHit = R1 != R2 && RootBodies.Contains(R1) && RootBodies.Contains(R2);
+		if (R1 != R2 && RootBodies.Contains(R1) && RootBodies.Contains(R2))
+		{
+			bHit = true;
+			mjtNum Wrench[6] = {};
+			mj_contactForce(m, d, i, Wrench);
+			const float Fn = static_cast<float>(std::abs(Wrench[0]));
+			if (Fn > LastBumpImpulseN || !bInBump)
+			{
+				LastBumpPosMj = FVector(d->contact[i].pos[0], d->contact[i].pos[1], d->contact[i].pos[2]);
+				LastBumpImpulseN = Fn;
+			}
+			break;
+		}
 	}
 	if (bHit) { ++BumpSteps; if (!bInBump) { ++Bumps; bInBump = true; } }
-	else bInBump = false;
+	else { bInBump = false; LastBumpImpulseN *= 0.85f; }
 }
 
 // --- one physics step ---------------------------------------------------------------------------------------------------
@@ -428,17 +548,64 @@ void FRaceRules::PreStep(const mjModel* m, mjData* d)
 		// are a no-manoeuvre zone (sideways moves on the bank stalled the slope brain uphill: Unity F.8).
 		const double Line = E.Lane * Track.LaneScale(Dist);
 		const bool bBanked = std::abs(Track.BankAt(Dist)) > 0.5 || std::abs(Track.BankAt(Dist + Track.LookAhead)) > 0.5;
-		if (bTactics) E.Offset = MoveTowards(E.Offset, bBanked ? 0.0 : Tactic(i, Line) - Line, OffsetSlew);
+		if (bTactics)
+		{
+			double DesiredLat = Line;
+			if (bBanked)
+			{
+				DesiredLat = Line;
+				E.TacticHoldUntilStep = 0;
+			}
+			else if (bPredictiveTactics && Step < E.TacticHoldUntilStep && !E.Intent.IsEmpty())
+			{
+				DesiredLat = E.HeldTargetLat;
+			}
+			else
+			{
+				DesiredLat = Tactic(i, Line);
+				if (bPredictiveTactics && !E.Intent.IsEmpty())
+				{
+					E.HeldTargetLat = DesiredLat;
+					E.TacticHoldUntilStep = Step + 150; // 0.6 s minimum commitment hysteresis
+				}
+			}
+			E.Offset = MoveTowards(E.Offset, bBanked ? 0.0 : DesiredLat - Line, OffsetSlew);
+		}
 		if (bBanked) { E.Intent.Reset(); E.Passing = -1; }
 		FVector2D Tan;
 		const FVector2D Tp = Track.LanePoint(Dist + Track.LookAhead, E.Lane, Tan);
 		const FVector2D Lt = FRaceTrack::Left(Tan);
 		const double Tx = Tp.X + Lt.X * E.Offset, Ty = Tp.Y + Lt.Y * E.Offset;
 		const double Err = std::remainder(std::atan2(Ty - Pos.Y, Tx - Pos.X) - R.Yaw(d), 2.0 * Pi);
-		const double YawRate = std::min(std::max(SteerGain * Err, -E.MaxYaw), E.MaxYaw);
+		const double TiltUp = bPredictiveTactics ? R.UpZBase(d) : 1.0;
+		const double TiltDamp = bPredictiveTactics ? FMath::Clamp((TiltUp - 0.55) / 0.30, 0.25, 1.0) : 1.0;
+		const double YawRate = std::min(std::max(SteerGain * Err, -E.MaxYaw), E.MaxYaw) * TiltDamp;
 		const double LatErr = Line + E.Offset - Lateral;
-		double Vy = bTactics && !bBanked && std::abs(LatErr) > 0.1 && std::abs(Err) < 0.5 ? std::min(std::max(LatErr, -MaxLateral), MaxLateral) : 0.0;
-		double Vx = E.Speed * (Yellow.bOut ? FYellowFlag::Scale : 1.0) * std::max(0.3, std::cos(Err));
+		double Vy = bTactics && !bBanked && std::abs(LatErr) > 0.1 && std::abs(Err) < 0.5 ? std::min(std::max(LatErr, -MaxLateral), MaxLateral) * TiltDamp : 0.0;
+		double ResetScale = 1.0;
+		if (E.PostResetSteps > 0)
+		{
+			--E.PostResetSteps;
+			ResetScale = 0.4 + 0.6 * (1.0 - static_cast<double>(E.PostResetSteps) / 250.0);
+		}
+		double Vx = E.Speed * ResetScale * (Yellow.bOut ? FYellowFlag::Scale : 1.0) * std::max(0.3, std::cos(Err));
+		// Slipstream drafting boost inside interactive predictive mode (strictly clamped to E.Cruise)
+		if (bPredictiveTactics && !Yellow.bOut && E.Passing < 0)
+		{
+			for (int32 k = 0; k < Entries.Num(); ++k)
+			{
+				if (k == i || Entries[k].FinishTime >= 0.0) continue;
+				const double Ds = Entries[k].Distance - E.Distance;
+				if (Ds > 0.6 && Ds < 2.2 && std::abs(Entries[k].Lateral - E.Lateral) < 0.45)
+				{
+					Vx = std::min(E.Cruise, Vx * 1.04);
+					if (E.Intent.IsEmpty()) E.Intent = TEXT("DRAFT");
+					break;
+				}
+			}
+		}
+		// Signal adaptive multi-skill gait downshift for humanoids (Yellow Flag or sharp steering)
+		R.bPreferWalkGait = Yellow.bOut || std::abs(YawRate) > 0.65;
 		const bool bStuck = E.bUsesUnstick && R.Locomoting() && R.CmdX() > 1.0 && R.PlanarSpeed2(d) < StuckSpeed * StuckSpeed;
 		E.StuckSteps = bStuck ? E.StuckSteps + 1 : 0;
 		if (E.StuckSteps > StuckSteps)
@@ -456,6 +623,7 @@ void FRaceRules::PreStep(const mjModel* m, mjData* d)
 		R.Target[2] = YawRate;
 		if (std::abs(Lateral) > Track.HalfWidth + OffTrack)
 		{
+			if (bPredictiveTactics) SafeSpawn(i, E.Checkpoint * Track.CheckpointSpacing);
 			R.ResetToSpawn(m, d);
 			Resync(E);
 			++E.OffTrack;

@@ -69,20 +69,30 @@ def import_stadium_mesh(name):
         log(f"WARN missing {glb_rel}; skipping")
         return None
     sub_dest = f"{STADIUM_DIR}/{name}"
-    existing = [
-        p for p in ASSETS.list_assets(sub_dest, recursive=True, include_folder=False)
-        if isinstance(ASSETS.load_asset(p), unreal.StaticMesh)
-    ] if ASSETS.does_directory_exist(sub_dest) else []
+    existing = (
+        [
+            p
+            for p in ASSETS.list_assets(sub_dest, recursive=True, include_folder=False)
+            if isinstance(ASSETS.load_asset(p), unreal.StaticMesh)
+        ]
+        if ASSETS.does_directory_exist(sub_dest)
+        else []
+    )
     if existing:
         return ASSETS.load_asset(existing[0])
     objs = import_file(glb_rel, sub_dest)
     for o in objs:
         if isinstance(o, unreal.StaticMesh):
             return o
-    found = [
-        p for p in ASSETS.list_assets(sub_dest, recursive=True, include_folder=False)
-        if isinstance(ASSETS.load_asset(p), unreal.StaticMesh)
-    ] if ASSETS.does_directory_exist(sub_dest) else []
+    found = (
+        [
+            p
+            for p in ASSETS.list_assets(sub_dest, recursive=True, include_folder=False)
+            if isinstance(ASSETS.load_asset(p), unreal.StaticMesh)
+        ]
+        if ASSETS.does_directory_exist(sub_dest)
+        else []
+    )
     return ASSETS.load_asset(found[0]) if found else None
 
 
@@ -165,11 +175,15 @@ else:
         f"{FOLDER}/{TRACK}",
     ):  # URLab won't overwrite (the model may have changed); also an import a failed rename left
         disk = os.path.join(PROJ, "Content", old[len("/Game/") :] + ".uasset")
-        if os.path.isfile(disk):  # the file on disk, not does_asset_exist(): that missed a leftover import once (Slice 3)
+        if os.path.isfile(
+            disk
+        ):  # the file on disk, not does_asset_exist(): that missed a leftover import once (Slice 3)
             ASSETS.delete_asset(old)
         if os.path.isfile(disk):
             raise RuntimeError(f"{disk} survived its delete: still referenced? URLab refuses to import over it")
-    track_bp = next(a for a in import_file(f"data/assets/tracks/{TRACK}.xml", FOLDER) if isinstance(a, unreal.Blueprint))
+    track_bp = next(
+        a for a in import_file(f"data/assets/tracks/{TRACK}.xml", FOLDER) if isinstance(a, unreal.Blueprint)
+    )
     ASSETS.rename_asset(track_bp.get_path_name().split(".")[0], BP)  # URLab names it after the XML
     track_bp = ASSETS.load_asset(BP)
 
@@ -242,9 +256,123 @@ elif os.path.isfile(os.path.join(PROJ, "Content/Art/Exports/Stadium/track_mondo_
 
 m_gantry = import_stadium_mesh("gantry_start")
 m_stand = import_stadium_mesh("grandstand")
+m_glass_stand = import_stadium_mesh("glass_canopy_grandstand")
 m_tower = import_stadium_mesh("floodlight_tower")
 m_curb = import_stadium_mesh("curb_segment")
 m_barrier = import_stadium_mesh("barrier_led")
+m_barrier_glass = import_stadium_mesh("barrier_glass_led")
+m_trophy = import_stadium_mesh("trophy_glass")
+m_pennant = import_stadium_mesh("pennant_flag")
+m_tape = import_stadium_mesh("finish_tape")
+m_scoreboard = import_stadium_mesh("scoreboard_tower")
+import_stadium_mesh("audience_worm3_hero")
+
+# ---- PCG arena preset (ue_pcg_arena.json) & shader assets (MPC + Glass + Fluid Puddles + Cloth WPO + Soft Turf)
+pcg_preset_path = os.path.join(PROJ, "unite/brains/go2_hold_centre_v1/ue_pcg_arena.json")
+pcg_seed = 20261204
+if os.path.isfile(pcg_preset_path):
+    pcg_data = json.loads(open(pcg_preset_path, encoding="utf-8").read())
+    pcg_seed = int(pcg_data.get("seed", pcg_seed))
+    log(f"loaded PCG arena preset: seed={pcg_seed}, lighting={pcg_data.get('lighting_profile')}")
+
+mpc_path = f"{STADIUM_DIR}/MPC_RaceTelemetry"
+if not ASSETS.does_asset_exist(mpc_path) and hasattr(unreal, "MaterialParameterCollectionFactoryNew"):
+    mpc = tools.create_asset(
+        "MPC_RaceTelemetry",
+        STADIUM_DIR,
+        unreal.MaterialParameterCollection,
+        unreal.MaterialParameterCollectionFactoryNew(),
+    )
+    if mpc:
+        for s_name, s_val in (
+            ("RaceTime", 0.0),
+            ("Wetness", 0.2),
+            ("YellowFlag", 0.0),
+            ("RippleTime", 10.0),
+            ("TorqueStressRatio", 0.0),
+        ):
+            p = unreal.CollectionScalarParameter()
+            p.set_editor_property("parameter_name", s_name)
+            p.set_editor_property("default_value", float(s_val))
+            mpc.get_editor_property("scalar_parameters").append(p)
+        vp = unreal.CollectionVectorParameter()
+        vp.set_editor_property("parameter_name", "RipplePos")
+        vp.set_editor_property("default_value", unreal.LinearColor(0.0, 0.0, 0.0, 0.0))
+        mpc.get_editor_property("vector_parameters").append(vp)
+        ASSETS.save_loaded_asset(mpc)
+        log("created MPC_RaceTelemetry")
+
+
+def make_glass_material(name):
+    path = f"{STADIUM_DIR}/{name}"
+    if ASSETS.does_asset_exist(path):
+        ASSETS.delete_asset(path)
+    mat = tools.create_asset(name, STADIUM_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, -120)
+    c.set_editor_property("constant", unreal.LinearColor(0.75, 0.90, 1.0, 1.0))
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 0)
+    r.set_editor_property("r", 0.05)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    op = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 100)
+    op.set_editor_property("r", 0.34)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    ior = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 200)
+    ior.set_editor_property("r", 1.52)
+    MEL.connect_material_property(ior, "", unreal.MaterialProperty.MP_REFRACTION)
+    MEL.recompile_material(mat)
+    ASSETS.save_loaded_asset(mat)
+    return mat
+
+
+def make_cloth_wpo_material(name, base_rgb):
+    path = f"{STADIUM_DIR}/{name}"
+    if ASSETS.does_asset_exist(path):
+        ASSETS.delete_asset(path)
+    mat = tools.create_asset(name, STADIUM_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("two_sided", True)
+    c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, -100)
+    c.set_editor_property("constant", unreal.LinearColor(*base_rgb, 1.0))
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    t_node = MEL.create_material_expression(mat, unreal.MaterialExpressionTime, -500, 160)
+    sin_n = MEL.create_material_expression(mat, unreal.MaterialExpressionSine, -320, 160)
+    MEL.connect_material_expressions(t_node, "", sin_n, "")
+    amp = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -320, 260)
+    amp.set_editor_property("constant", unreal.LinearColor(0.0, 6.0, 1.5, 1.0))
+    mul_n = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -120, 180)
+    MEL.connect_material_expressions(sin_n, "", mul_n, "A")
+    MEL.connect_material_expressions(amp, "", mul_n, "B")
+    MEL.connect_material_property(mul_n, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    MEL.recompile_material(mat)
+    ASSETS.save_loaded_asset(mat)
+    return mat
+
+
+def make_wet_puddle_material(name):
+    path = f"{STADIUM_DIR}/{name}"
+    if ASSETS.does_asset_exist(path):
+        ASSETS.delete_asset(path)
+    mat = tools.create_asset(name, STADIUM_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, -100)
+    c.set_editor_property("constant", unreal.LinearColor(0.18, 0.24, 0.30, 1.0))
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 20)
+    r.set_editor_property("r", 0.04)
+    MEL.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    op = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 120)
+    op.set_editor_property("r", 0.42)
+    MEL.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(mat)
+    ASSETS.save_loaded_asset(mat)
+    return mat
+
+
+make_glass_material("M_StadiumGlassRefract")
+make_cloth_wpo_material("M_ClothWaveBanner", (0.98, 0.62, 0.08))
+make_wet_puddle_material("M_WetPuddleFluid")
 
 # ---- Materials: rich Olympic Mondo track surface + turf apron + crisp stripes
 cube = unreal.load_asset("/Engine/BasicShapes/Cube")
@@ -284,8 +412,18 @@ n_mow = 12
 mow_step = span_x / n_mow
 for mi_idx in range(n_mow):
     mx = (cx_all - 0.5 * span_x) + (mi_idx + 0.5) * mow_step
-    slab(f"turf_{mi_idx}", mx, cy_all, 0.0, mow_step + 0.02, span_y, 0.06, -0.025,
-         mats["turf_a"] if mi_idx % 2 == 0 else mats["turf_b"], folder="Stadium")
+    slab(
+        f"turf_{mi_idx}",
+        mx,
+        cy_all,
+        0.0,
+        mow_step + 0.02,
+        span_y,
+        0.06,
+        -0.025,
+        mats["turf_a"] if mi_idx % 2 == 0 else mats["turf_b"],
+        folder="Stadium",
+    )
 
 # ---- Mondo track surface tiles
 tiles = 0
@@ -374,8 +512,17 @@ for r_idx, row_s in enumerate((0.0, -1.5, -3.0, -4.5)):
         ryaw = math.atan2(rt[1], rt[0])
         nx, ny = -rt[1], rt[0]
         for side in (-0.55, 0.55):
-            slab(f"grid_box_{r_idx}_{side:+.2f}", rp[0] + nx * side, rp[1] + ny * side, ryaw, 0.14, 0.65, 0.003,
-                 SURFACE_TOP + 0.003, mats["line"])
+            slab(
+                f"grid_box_{r_idx}_{side:+.2f}",
+                rp[0] + nx * side,
+                rp[1] + ny * side,
+                ryaw,
+                0.14,
+                0.65,
+                0.003,
+                SURFACE_TOP + 0.003,
+                mats["line"],
+            )
 
 marks = 0
 s = track.checkpoint_spacing
@@ -404,8 +551,16 @@ while s_c < track.length - 0.5:
     cyaw = math.atan2(ct[1], ct[0])
     nx, ny = -ct[1], ct[0]
     for side_lbl, sgn in (("L", 1.0), ("R", -1.0)):
-        spawn_mesh(m_curb, f"Curb_{side_lbl}_{c_count}", cp[0] + nx * sgn * curb_off, cp[1] + ny * sgn * curb_off,
-                   0.0, cyaw, (1.0, 1.0, 1.0), cast_shadow=False)
+        spawn_mesh(
+            m_curb,
+            f"Curb_{side_lbl}_{c_count}",
+            cp[0] + nx * sgn * curb_off,
+            cp[1] + ny * sgn * curb_off,
+            0.0,
+            cyaw,
+            (1.0, 1.0, 1.0),
+            cast_shadow=False,
+        )
     c_count += 1
     s_c += curb_step
 
@@ -421,16 +576,21 @@ while s_b < track.length - 2.0:
     for side_lbl, sgn in (("L", 1.0), ("R", -1.0)):
         # Barrier front (-Y in Blender) faces track center: flip yaw on right side so front points inward
         face_yaw = byaw + (0.0 if sgn > 0 else math.pi)
-        spawn_mesh(m_barrier, f"Barrier_{side_lbl}_{b_count}", bp[0] + nx * sgn * bar_off, bp[1] + ny * sgn * bar_off,
-                   0.0, face_yaw)
+        spawn_mesh(
+            m_barrier,
+            f"Barrier_{side_lbl}_{b_count}",
+            bp[0] + nx * sgn * bar_off,
+            bp[1] + ny * sgn * bar_off,
+            0.0,
+            face_yaw,
+        )
     b_count += 1
     s_b += bar_step
 
 # 4. Olympic grandstands along straight sections / flanks
 stand_off = track.half_width + 3.1
 stand_spots = (
-    [(track.length * f, 1.0) for f in (0.12, 0.25, 0.62, 0.75)]
-    + [(track.length * f, -1.0) for f in (0.18, 0.68)]
+    [(track.length * f, 1.0) for f in (0.12, 0.25, 0.62, 0.75)] + [(track.length * f, -1.0) for f in (0.18, 0.68)]
     if track.closed
     else [(s_v, 1.0) for s_v in (8.0, 18.0, 28.0)] + [(s_v, -1.0) for s_v in (12.0, 24.0)]
 )
@@ -440,7 +600,52 @@ for idx, (sv, sgn) in enumerate(stand_spots):
     sp, st = track.point_at(sv)
     syaw = math.atan2(st[1], st[0]) + (0.0 if sgn > 0 else math.pi)
     nx, ny = -st[1], st[0]
-    spawn_mesh(m_stand, f"Grandstand_{idx}", sp[0] + nx * sgn * stand_off, sp[1] + ny * sgn * stand_off, 0.0, syaw)
+    chosen_stand = m_glass_stand if (m_glass_stand and idx % 2 == 0) else m_stand
+    spawn_mesh(chosen_stand, f"Grandstand_{idx}", sp[0] + nx * sgn * stand_off, sp[1] + ny * sgn * stand_off, 0.0, syaw)
+
+# 6. Hero props: refractive winner's glass trophy, scoreboard monolith, pennants & finish tape (100% visual, NO_COLLISION)
+spawn_mesh(m_trophy, "WinnerTrophy_Glass", p0[0] + 1.5, p0[1] + (track.half_width + 2.4), 0.0, 0.0)
+spawn_mesh(
+    m_scoreboard,
+    "ScoreboardTower_Main",
+    p0[0] + track.length * 0.45,
+    p0[1] + (track.half_width + 3.8),
+    0.0,
+    math.atan2(t0[1], t0[0]),
+)
+for pf_i, pf_s in enumerate((2.0, track.length * 0.33, track.length * 0.66, track.length - 2.0)):
+    pp, pt = track.point_at(min(max(pf_s, 0.0), track.length))
+    pyaw = math.atan2(pt[1], pt[0])
+    nx, ny = -pt[1], pt[0]
+    spawn_mesh(
+        m_pennant,
+        f"Pennant_{pf_i}",
+        pp[0] + nx * (track.half_width + 2.05),
+        pp[1] + ny * (track.half_width + 2.05),
+        0.0,
+        pyaw,
+        cast_shadow=False,
+    )
+if not track.closed:
+    pf_end, tf_end = track.point_at(track.length)
+    spawn_mesh(
+        m_tape,
+        "FinishTape_Cloth",
+        pf_end[0],
+        pf_end[1],
+        0.0,
+        math.atan2(tf_end[1], tf_end[0]) + math.pi * 0.5,
+        cast_shadow=False,
+    )
+if m_barrier_glass:
+    spawn_mesh(
+        m_barrier_glass,
+        "BarrierGlass_Hero",
+        p0[0] + 4.0,
+        p0[1] - (track.half_width + 1.65),
+        0.0,
+        math.atan2(t0[1], t0[0]) + math.pi,
+    )
 
 # 5. Floodlight towers at stadium corners / ends
 tower_off = track.half_width + 4.4
@@ -455,7 +660,9 @@ for idx, (tv, sgn) in enumerate(tower_spots):
     nx, ny = -tt[1], tt[0]
     spawn_mesh(m_tower, f"Floodlight_{idx}", tp[0] + nx * sgn * tower_off, tp[1] + ny * sgn * tower_off, 0.0, tyaw)
 
-log(f"stadium props placed: {c_count * 2} curbs, {b_count * 2} LED barriers, {len(stand_spots)} grandstands, {len(tower_spots)} floodlights")
+log(
+    f"stadium props placed: {c_count * 2} curbs, {b_count * 2} LED barriers, {len(stand_spots)} grandstands, {len(tower_spots)} floodlights"
+)
 
 # ---- sideline UNITE v4 audience worms (dedicated MuJoCo 4.1.0 simulations; outside track rails)
 if hasattr(unreal, "RaceAudienceWorm"):
@@ -487,17 +694,38 @@ if hasattr(unreal, "RaceAudienceWorm"):
         worm.set_editor_property("initial_patrol_dir", init_dir)
     log(f"placed {len(slots)} AudienceWorm3 sideline spectators")
 
-# ---- Golden-hour Olympic lighting, contact shadows & ACES PostProcessVolume
-sun = spawn(unreal.DirectionalLight, "Sun", rot=(-22, 38, 0))
+# ---- Bright broadcast 3-point stadium lighting, contact shadows & ACES PostProcessVolume
+sun = spawn(unreal.DirectionalLight, "Sun", rot=(-48, 42, 0))
 sun_c = sun.light_component
-sun_c.set_editor_property("intensity", 8.5)
-sun_c.set_editor_property("light_color", unreal.Color(255, 237, 209, 255))
+sun_c.set_editor_property("intensity", 9.0)
+sun_c.set_editor_property("light_color", unreal.Color(255, 246, 230, 255))
 sun_c.set_editor_property("atmosphere_sun_light", True)
+sun_c.set_editor_property("forward_shading_priority", 1)
 sun_c.set_editor_property("contact_shadow_length", 0.08)
 
-spawn(unreal.SkyLight, "SkyLight").light_component.set_editor_property("real_time_capture", True)
+fill_sun = spawn(unreal.DirectionalLight, "FillSun", rot=(-32, -138, 0))
+fill_c = fill_sun.light_component
+fill_c.set_editor_property("intensity", 2.4)
+fill_c.set_editor_property("light_color", unreal.Color(200, 224, 255, 255))
+fill_c.set_editor_property("cast_shadows", False)
+fill_c.set_editor_property("atmosphere_sun_light", False)
+fill_c.set_editor_property("forward_shading_priority", 0)
+fill_c.set_editor_property("affect_translucent_lighting", False)
+
+sky_light = spawn(unreal.SkyLight, "SkyLight").light_component
+sky_light.set_editor_property("real_time_capture", True)
+sky_light.set_editor_property("intensity", 2.2)
+sky_light.set_editor_property("lower_hemisphere_is_black", False)
+sky_light.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.28, 0.31, 0.36, 1.0))
 spawn(unreal.SkyAtmosphere, "SkyAtmosphere")
-spawn(unreal.ExponentialHeightFog, "Fog").component.set_editor_property("fog_density", 0.004)
+fog_actor = spawn(unreal.ExponentialHeightFog, "Fog")
+fog_actor.component.set_editor_property("fog_density", 0.004)
+if hasattr(fog_actor.component, "set_volumetric_fog"):
+    fog_actor.component.set_volumetric_fog(True)
+elif hasattr(fog_actor.component, "enable_volumetric_fog"):
+    fog_actor.component.set_editor_property("enable_volumetric_fog", True)
+if hasattr(fog_actor.component, "volumetric_fog_scattering_distribution"):
+    fog_actor.component.set_editor_property("volumetric_fog_scattering_distribution", 0.55)
 
 # Mobile SkyAtmosphere requires a sky dome mesh with an IsSky material using SkyAtmosphereViewLuminance.
 sky_mat_path = f"{FOLDER}/M_MobileSky"
@@ -542,11 +770,13 @@ ps.set_editor_property("bloom_intensity", 0.45)
 ps.set_editor_property("override_bloom_threshold", True)
 ps.set_editor_property("bloom_threshold", 1.1)
 ps.set_editor_property("override_vignette_intensity", True)
-ps.set_editor_property("vignette_intensity", 0.22)
+ps.set_editor_property("vignette_intensity", 0.14)
+ps.set_editor_property("override_auto_exposure_bias", True)
+ps.set_editor_property("auto_exposure_bias", 0.45)
 ps.set_editor_property("override_auto_exposure_min_brightness", True)
-ps.set_editor_property("auto_exposure_min_brightness", 0.8)
+ps.set_editor_property("auto_exposure_min_brightness", 0.40)
 ps.set_editor_property("override_auto_exposure_max_brightness", True)
-ps.set_editor_property("auto_exposure_max_brightness", 1.4)
+ps.set_editor_property("auto_exposure_max_brightness", 1.25)
 ppv.set_editor_property("settings", ps)
 
 # ---- director and its chase camera, starting behind the grid

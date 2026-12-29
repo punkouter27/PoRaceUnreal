@@ -2,11 +2,16 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "RaceCloudService.h"
 #include "RaceRegistry.h"
+#include "RaceReplayBuffer.h"
+#include "RaceUnitePresets.h"
 #include "RacerController.h"
 #include "RaceDirector.generated.h"
 
 class ACameraActor;
+class URaceProceduralAudioComponent;
+class URaceVisualFXComponent;
 
 UENUM(BlueprintType)
 enum class ERaceCameraMode : uint8
@@ -18,12 +23,13 @@ enum class ERaceCameraMode : uint8
 };
 
 /**
- * Game-thread side of the race: the chase camera on the pack, and two checks the race test gates on.
- *   marker check  MuJoCo metres -> Unreal centimetres with Y mirrored: three reference points through URLab's
- *                 conversion, and every racer's drawn base body against its MuJoCo position (during the countdown,
- *                 when the racers stand still)
- *   Chaos check   no primitive component in the level simulates physics (MuJoCo owns all of it)
- * Failures are logged as "[Check] ... FAIL" and make -RaceTest exit 3. Slice 7 grows this into the broadcast director.
+ * Game-thread broadcast director:
+ *   - Chase / follow / orbit / free camera + ZMP pre-fall instability whip-pan & 0.25x incident replay
+ *   - UNITE UE5 rendering & MetaSounds preset loader (Lumen Lite, MegaLights, Grain Player)
+ *   - Chaos-free URaceVisualFXComponent (ribbons, dust/sparks, torque X-Ray, puddle ripples, scuffs)
+ *   - Low-latency procedural & animal vocalization synth (URaceProceduralAudioComponent)
+ *   - Azure-first commentary / telemetry / weather client (disabled under -RaceTest)
+ *   - Mandatory marker & zero-Chaos checks (-RaceTest exits 3 on any failure)
  */
 UCLASS()
 class PORACEUNREAL_API ARaceDirector : public AActor
@@ -50,12 +56,43 @@ public:
 	void SetCameraMode(ERaceCameraMode InMode);
 	ERaceCameraMode GetCameraMode() const { return CameraMode; }
 
+	void TriggerIncidentReplay();
+	void ToggleAudioMute();
+	bool IsAudioMuted() const;
+	void ToggleRibbons();
+	void ToggleTorqueXRay();
+	bool AreRibbonsVisible() const;
+	bool IsTorqueXRayVisible() const;
+	void RefreshWeather();
+	const FString& GetLatestCaption() const { return LatestCaption; }
+	const FString& GetStewardReport() const { return StewardReport; }
+	bool IsReplayActive() const { return ReplayBuffer.IsPlaying(); }
+	const FRaceWeatherState& GetWeatherState() const { return WeatherState; }
+
 private:
+	UPROPERTY(VisibleAnywhere, Category = "PoRace|FX")
+	TObjectPtr<URaceVisualFXComponent> VisualFX;
+
+	UPROPERTY(VisibleAnywhere, Category = "PoRace|Audio")
+	TObjectPtr<URaceProceduralAudioComponent> ProceduralAudio;
+
 	TWeakObjectPtr<URacerController> Controller;
 	FRaceHud Race;
-	TArray<FRaceRacerInfo> Roster;	// heights for the intro shots
-	bool bChaosChecked = false, bMarkerChecked = false, bHaveCamera = false, bSawRace = false, bParkedHidden = false, bAudienceSpawned = false;
+	FRaceReplayBuffer ReplayBuffer;
+	FRaceCloudService CloudService;
+	FRaceWeatherState WeatherState;
+	TArray<FRaceRacerInfo> Roster;
+	bool bChaosChecked = false, bMarkerChecked = false, bHaveCamera = false, bSawRace = false, bParkedHidden = false, bAudienceSpawned = false, bRgbdDisabled = false;
+	bool bTelemetrySubmitted = false;
+	bool bStartCaptionSent = false;
 	int32 Ticks = 0, ShotsTaken = 0;
+	int32 LastEventCount = 0;
+	int32 LastBumpsReplay = 0;
+	double LastReplayAt = -10.0;
+	float ReplaySampleAccum = 0.f;
+	float InstabilityCutCooldown = 0.f;
+	FString LatestCaption;
+	FString StewardReport;
 	FString ShotDir;
 	double QuitAt = -1.0, WaitedSeconds = 0.0;
 	bool bGaveUp = false;
@@ -64,6 +101,8 @@ private:
 	FVector CamPos = FVector::ZeroVector, CamFwd = FVector::ForwardVector;
 	FVector FreeCamPos = FVector::ZeroVector, FreeLookOffset = FVector(600.0, 0.0, -120.0);
 	void CheckChaos();
+	void DisableUnusedRgbdCameras();
+	void EnhanceBroadcastLighting();
 	void CheckMarkers(float DeltaSeconds);
 	void SpawnAudienceWorm();
 	void Fail(const FString& What);

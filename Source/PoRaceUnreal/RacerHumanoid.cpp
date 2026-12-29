@@ -102,6 +102,8 @@ bool FHumanoidRacer::Bind(const mjModel* m, const FString& InPrefix, double InHo
 void FHumanoidRacer::Clear()
 {
 	State = ERacerState::Racing;
+	PostFinishMode = ERacePostFinishMode::None;
+	bPreferWalkGait = false;
 	Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
 	for (float& A : LastAction) A = 0.f;
 	for (float& O : Obs) O = 0.f;
@@ -159,9 +161,17 @@ void FHumanoidRacer::Control(const mjModel* m, mjData* d)
 	++Phase;
 }
 
+const FRaceBrain& FHumanoidRacer::SelectActiveBrain() const
+{
+	if (bRecoveringMode && Getup.IsValid()) return Getup;
+	if (PostFinishMode != ERacePostFinishMode::None && HoldPose.IsValid()) return HoldPose;
+	if (bPreferWalkGait && WalkBrain.IsValid()) return WalkBrain;
+	return Loco;
+}
+
 void FHumanoidRacer::Decide(const mjModel* m, mjData* d)
 {
-	if (bRecoveringMode && Getup.IsValid())
+	if ((bRecoveringMode && Getup.IsValid()) || PostFinishMode != ERacePostFinishMode::None)
 	{
 		Cmd[0] = Cmd[1] = Cmd[2] = 0.f;
 	}
@@ -197,7 +207,7 @@ void FHumanoidRacer::Decide(const mjModel* m, mjData* d)
 	};
 	UniteContract_unitree_r1_a5::BuildObs(RolePos, RoleVel, Quat, AngVel, LastAction, Cmd, (float)GaitPhase, Obs);
 
-	const FRaceBrain& Active = (bRecoveringMode && Getup.IsValid()) ? Getup : Loco;
+	const FRaceBrain& Active = SelectActiveBrain();
 	float Action[NRoles] = {};
 	if (Active.IsValid() && !Active.Run(Obs, Action, NRoles))
 	{
@@ -270,4 +280,32 @@ void FHumanoidRacer::KnockOver(const mjModel* m, mjData* d)
 	d->qpos[RootQ + 6] = 0.0;
 	for (int32 k = 0; k < 6; ++k) d->qvel[RootV + k] = 0.0;
 	mj_forward(m, d);
+}
+
+float FHumanoidRacer::MeanJointVelocity(const mjData* d) const
+{
+	double Sum = 0.0;
+	int32 Count = 0;
+	for (int32 i = 0; i < NRoles; ++i)
+	{
+		if (RoleVadr[i] >= 0) { Sum += std::abs(d->qvel[RoleVadr[i]]); ++Count; }
+	}
+	return Count > 0 ? static_cast<float>(Sum / Count) : 0.f;
+}
+
+float FHumanoidRacer::TorqueStress(const mjModel* m, const mjData* d) const
+{
+	double MaxRatio = 0.0;
+	for (int32 i = 0; i < NRoles; ++i)
+	{
+		const int32 V = RoleVadr[i];
+		const int32 A = RoleAct[i];
+		if (V < 0 || A < 0) continue;
+		const double Tau = std::abs(d->qfrc_actuator[V]);
+		const double Limit = (m->actuator_forcelimited[A] && m->actuator_forcerange[2 * A + 1] > 1e-3)
+			? std::max(std::abs(m->actuator_forcerange[2 * A]), std::abs(m->actuator_forcerange[2 * A + 1]))
+			: 45.0;
+		MaxRatio = std::max(MaxRatio, Tau / Limit);
+	}
+	return FMath::Clamp(static_cast<float>(MaxRatio), 0.f, 1.f);
 }

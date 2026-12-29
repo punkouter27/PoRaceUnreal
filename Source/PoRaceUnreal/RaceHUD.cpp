@@ -187,63 +187,103 @@ void ARaceHUD::DrawHUD()
 	LastSteps = Race.Steps;
 	// the rates: top centre; on a portrait screen bottom centre (the standings column reaches the middle there)
 	const bool bPortrait = H > W;
-	const TCHAR* ModeNames[] = { TEXT("Watch"), TEXT("Play"), TEXT("Testbed") };
-	Text(FString::Printf(TEXT("%.0f fps  ·  %.0f Hz  ·  %s  ·  Seed %llu"), FpsSmooth, HzSmooth, ModeNames[AppModeIndex % 3], Race.Seed), 0.5f * W, bPortrait ? H - Pad - 18.f * S : Pad, FLinearColor(0.85f, 0.85f, 0.85f), 13.f * S, true, false, TEXT("TC"));
+	const FString RatesLine = FString::Printf(TEXT("%.0f fps  ·  %.0f Hz  ·  Watch"), FpsSmooth, HzSmooth);
+	const float RatesY = bPortrait ? H - Pad - 18.f * S : Pad;
+	if (Race.Phase != ERacePhase::Finished)
+	{
+		FCanvasTileItem RatesBg(FVector2D(0.5f * W - 125.f * S, RatesY - 3.f * S), FVector2D(250.f * S, 22.f * S), FLinearColor(0.04f, 0.06f, 0.10f, 0.72f));
+		RatesBg.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(RatesBg);
+		Text(RatesLine, 0.5f * W, RatesY, FLinearColor(0.92f, 0.94f, 0.98f), 13.f * S, true, false, TEXT("TC"));
+	}
 	if (!Race.bRace) return;
 
 	if (PC)
 	{
-		if (PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::SpaceBar)) TogglePause();
-		if (PC->WasInputKeyJustPressed(EKeys::F1)) AppModeIndex = (AppModeIndex + 1) % 3;
-		if (PC->WasInputKeyJustPressed(EKeys::F2))
+		if (PC->WasInputKeyJustPressed(EKeys::Escape))
+		{
+			if (bDrawerOpen) bDrawerOpen = false;
+			else TogglePause();
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) TogglePause();
+		if (PC->WasInputKeyJustPressed(EKeys::F2) || PC->WasInputKeyJustPressed(EKeys::C))
 		{
 			if (TActorIterator<ARaceDirector> It(GetWorld()); It) { It->CycleCameraMode(); }
 		}
 		if (PC->WasInputKeyJustPressed(EKeys::F3)) bTelemetryVisible = !bTelemetryVisible;
-		if (PC->WasInputKeyJustPressed(EKeys::F4) && Controller.IsValid()) Controller->CyclePolicyOverride();
+		if (PC->WasInputKeyJustPressed(EKeys::M))
+		{
+			if (TActorIterator<ARaceDirector> It(GetWorld()); It) { It->ToggleAudioMute(); }
+		}
 		if (PC->WasInputKeyJustPressed(EKeys::R) && Controller.IsValid()) Controller->RequestRestart();
 	}
 
-	if (bTelemetryVisible)	// portrait: one line above the rates, which sit bottom centre there
+	// GPU-composited RenderTransform/RenderOpacity easing for slide-out drawer & commentary pill
+	if (DrawerWidget.IsValid())
 	{
-		const double LeadDist = Race.Rows.Num() > 0 ? Race.Rows[0].Distance : 0.0;
-		const int32 PolIdx = Controller.IsValid() ? Controller->GetPolicyOverride() : 0;
-		const TCHAR* PolLabel = PolIdx == 0 ? TEXT("Ref RL") : PolIdx == 1 ? TEXT("Bot") : TEXT("Custom");
-		const FLinearColor PolColor = PolIdx == 0 ? FLinearColor(0.16f, 0.55f, 0.28f)
-		                            : PolIdx == 1 ? FLinearColor(1.f, 0.25f, 0.20f)
-		                            : FLinearColor(0.20f, 0.50f, 1.f);
-		Text(FString::Printf(TEXT("Policy: %s  |  Reward~ %.1f  |  NaN/Inf: %d"), PolLabel, LeadDist, Race.NanInfCount),
-			Pad, bPortrait ? H - Pad - 40.f * S : H - Pad - 20.f * S, Race.NanInfCount > 0 ? FLinearColor(1.f, 0.25f, 0.20f) : PolColor, 12.f * S, false, false, TEXT("BL"));
+		const float Target = bDrawerOpen ? 1.f : 0.f;
+		DrawerAnimAlpha = FMath::Lerp(DrawerAnimAlpha, Target, 0.18f);
+		const float Inv = 1.f - DrawerAnimAlpha;
+		DrawerWidget->SetRenderOpacity(DrawerAnimAlpha);
+		DrawerWidget->SetRenderTransform(FSlateRenderTransform(FVector2D(Inv * 28.f, 0.f)));
+	}
+	if (CaptionWidget.IsValid())
+	{
+		FString Cap;
+		if (TActorIterator<ARaceDirector> It(GetWorld()); It) Cap = It->GetLatestCaption();
+		const float Target = !Cap.IsEmpty() && Race.Phase == ERacePhase::Racing ? 1.f : 0.f;
+		CaptionAnimAlpha = FMath::Lerp(CaptionAnimAlpha, Target, 0.15f);
+		CaptionWidget->SetRenderOpacity(CaptionAnimAlpha);
+		CaptionWidget->SetRenderTransform(FSlateRenderTransform(FVector2D(0.f, (1.f - CaptionAnimAlpha) * 10.f)));
 	}
 
-	// top left: track and lap, then the standings and the race clock
-	int32 Lap = 1;
-	for (const FRaceHudRow& R : Race.Rows) if (R.FinishTime < 0.0) { Lap = FMath::Min(R.Lap + 1, Race.Laps); break; }
-	const FString Title = (Race.Laps > 1 ? FString::Printf(TEXT("%s  ·  Lap %d/%d"), *Race.Track, Lap, Race.Laps) : Race.Track) + (Race.bHandicap ? TEXT("  ·  handicap") : TEXT(""));
-	Text(Title, Pad, Pad, FLinearColor::White, 20.f * S, false, false, TEXT("TL"));
-	float Y = Pad + 38.f * S;
-	const float RowStep = bPortrait ? 22.f * S : 26.f * S;
-	const float FontSz = bPortrait ? 14.f * S : 16.f * S;
-	for (int32 i = 0; i < Race.Rows.Num(); ++i)
+	// Hide live standings & telemetry while the full Results Card is displayed so text never collides behind it.
+	if (Race.Phase != ERacePhase::Finished)
 	{
-		const FRaceHudRow& R = Race.Rows[i];
-		const FString Status = R.FinishTime >= 0.0 ? FString::Printf(TEXT("%.2f s"), R.FinishTime)
-			: Race.Phase == ERacePhase::Finished ? FString::Printf(TEXT("DNF  %.0f m"), R.Distance)
-			: FString::Printf(TEXT("%.0f m%s"), R.Distance, R.bGettingUp ? TEXT("  RECOVERING") : R.State == ERacerState::Stumble ? TEXT("  stumble")
-				: R.Intent.IsEmpty() ? TEXT("") : *(TEXT("  ") + R.Intent));
-		Text(FString::Printf(TEXT("%d. %s"), i + 1, *R.Name), Pad, Y, R.Color, FontSz, false, false, TEXT("TL"));
-		Text(Status, Pad + (bPortrait ? 132.f : 152.f) * S, Y, FLinearColor(0.92f, 0.92f, 0.92f), FontSz, false, false, TEXT("TL"));
-		Y += RowStep;
-	}
-	Text(FString::Printf(TEXT("%.2f s"), Race.RaceTime), Pad, Y + 6.f * S, FLinearColor(0.92f, 0.92f, 0.92f), 16.f * S, false, false, TEXT("TL"));
+		if (bTelemetryVisible)	// portrait: one line above the rates, which sit bottom centre there
+		{
+			const FLinearColor TelColor = Race.NanInfCount > 0 ? FLinearColor(1.f, 0.25f, 0.20f) : FLinearColor(0.32f, 0.84f, 0.62f);
+			const float TelY = bPortrait ? H - Pad - 40.f * S : H - Pad - 20.f * S;
+			const FString TelStr = FString::Printf(TEXT("UNITE v4  |  Infer %.2f ms  |  Bumps %d  |  NaN/Inf: %d"), Race.AvgInferMs, Race.Bumps, Race.NanInfCount);
+			FCanvasTileItem TelBg(FVector2D(Pad - 6.f * S, TelY - 2.f * S), FVector2D(360.f * S, 20.f * S), FLinearColor(0.04f, 0.06f, 0.10f, 0.72f));
+			TelBg.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(TelBg);
+			Text(TelStr, Pad, TelY, TelColor, 12.f * S, false, false, TEXT("BL"));
+		}
 
-	// centre: the racer intro, the countdown, GO
+		// top left: translucent frosted backing for >= 4.5:1 contrast over bright stadium barriers
+		const float RowStep = bPortrait ? 22.f * S : 26.f * S;
+		const float FontSz = bPortrait ? 14.f * S : 16.f * S;
+		const float BoxW = bPortrait ? 310.f * S : 350.f * S;
+		const float BoxH = 44.f * S + RowStep * Race.Rows.Num() + 26.f * S;
+		FCanvasTileItem StandBg(FVector2D(Pad - 8.f * S, Pad - 6.f * S), FVector2D(BoxW, BoxH), FLinearColor(0.04f, 0.06f, 0.10f, 0.72f));
+		StandBg.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(StandBg);
+
+		int32 Lap = 1;
+		for (const FRaceHudRow& R : Race.Rows) if (R.FinishTime < 0.0) { Lap = FMath::Min(R.Lap + 1, Race.Laps); break; }
+		const FString Title = (Race.Laps > 1 ? FString::Printf(TEXT("%s  ·  Lap %d/%d"), *Race.Track, Lap, Race.Laps) : Race.Track) + (Race.bHandicap ? TEXT("  ·  handicap") : TEXT(""));
+		Text(Title, Pad, Pad, FLinearColor::White, 20.f * S, false, false, TEXT("TL"));
+		float Y = Pad + 38.f * S;
+		for (int32 i = 0; i < Race.Rows.Num(); ++i)
+		{
+			const FRaceHudRow& R = Race.Rows[i];
+			const FString Status = R.FinishTime >= 0.0 ? FString::Printf(TEXT("%.2f s"), R.FinishTime)
+				: FString::Printf(TEXT("%.0f m%s"), R.Distance, R.bGettingUp ? TEXT("  RECOVERING") : R.State == ERacerState::Stumble ? TEXT("  stumble")
+					: R.Intent.IsEmpty() ? TEXT("") : *(TEXT("  ") + R.Intent));
+			Text(FString::Printf(TEXT("%d. %s"), i + 1, *R.Name), Pad, Y, R.Color, FontSz, false, false, TEXT("TL"));
+			Text(Status, Pad + (bPortrait ? 162.f : 186.f) * S, Y, FLinearColor(0.92f, 0.92f, 0.92f), FontSz, false, false, TEXT("TL"));
+			Y += RowStep;
+		}
+		Text(FString::Printf(TEXT("%.2f s"), Race.RaceTime), Pad, Y + 6.f * S, FLinearColor(0.92f, 0.92f, 0.92f), 16.f * S, false, false, TEXT("TL"));
+	}
+
+	// centre: the racer intro, the countdown, GO (strictly sim-time so GO! never lingers past 1.2 s)
 	if (Race.IntroLeft > 0.0) DrawIntro(W, H, S);
-	else if (Race.Phase == ERacePhase::Countdown) { Text(FString::FromInt(FMath::Max(1, FMath::CeilToInt(Race.CountdownLeft))), 0.5f * W, 0.26f * H, FLinearColor(1.f, 0.85f, 0.2f), 90.f * S, true, false, TEXT("C")); GoUntil = -1.0; }
+	else if (Race.Phase == ERacePhase::Countdown) { Text(FString::FromInt(FMath::Max(1, FMath::CeilToInt(Race.CountdownLeft))), 0.5f * W, 0.26f * H, FLinearColor(1.f, 0.85f, 0.2f), 90.f * S, true, false, TEXT("C")); }
 	else if (Race.Phase == ERacePhase::Racing)
 	{
-		if (GoUntil < 0.0) GoUntil = Now + 1.0;
-		if (Now < GoUntil) Text(TEXT("GO!"), 0.5f * W, 0.26f * H, FLinearColor(1.f, 0.85f, 0.2f), 90.f * S, true, false, TEXT("C"));
+		if (Race.RaceTime < 1.2) Text(TEXT("GO!"), 0.5f * W, 0.26f * H, FLinearColor(1.f, 0.85f, 0.2f), 90.f * S, true, false, TEXT("C"));
 		// the yellow flag: two or more racers down, everyone else at 80 % pace for up to 5 s
 		else if (Race.bYellow) Text(TEXT("YELLOW FLAG  ·  80 % pace"), 0.5f * W, 0.2f * H, FLinearColor(1.f, 0.82f, 0.1f), 30.f * S, true, false, TEXT("C"));
 	}
@@ -450,9 +490,8 @@ void ARaceHUD::ReportShowcase()
 {
 	URaceShowcaseSubsystem* Showcase = URaceShowcaseSubsystem::Get(this);
 	if (!Showcase) return;
-	const int32 Calls = FRaceBrain::InferenceCalls.exchange(0, std::memory_order_relaxed);
-	const uint64 Cycles = FRaceBrain::InferenceCycles.exchange(0, std::memory_order_relaxed);
-	if (Calls > 0) Showcase->ReportInferenceMs(static_cast<float>(FPlatformTime::ToMilliseconds64(Cycles) / Calls));
+	// Consume published Race.AvgInferMs directly (URacerController::PublishHud is the sole atomic exchanger).
+	if (Race.AvgInferMs > 0.f) Showcase->ReportInferenceMs(Race.AvgInferMs);
 	if (Race.Rows.Num() > 0)
 	{
 		Showcase->ReportEpisodeReward(static_cast<float>(Race.Rows[0].Distance));
@@ -482,8 +521,6 @@ void ARaceHUD::HandleDemoMode(bool bActive)
 	if (GI) GI->bDemo = bActive;
 	if (bActive)
 	{
-		PreDemoAppMode = AppModeIndex;
-		AppModeIndex = 0;	// Watch: every racer on its trained brain
 		if (bPaused) TogglePause();
 		if (bMenu)
 		{
@@ -495,7 +532,6 @@ void ARaceHUD::HandleDemoMode(bool bActive)
 	}
 	else
 	{
-		AppModeIndex = PreDemoAppMode;
 		if (!bMenu && bAttract)
 		{
 			bAttract = false;
@@ -537,6 +573,14 @@ void ARaceHUD::Rematch()
 	if (!GI) return;
 	if (GI->Track.IsEmpty()) GI->Track = Race.TrackId;
 	GI->StartRace(this);
+}
+
+void ARaceHUD::ReplaySameSeed()
+{
+	URaceGameInstance* GI = GetGameInstance<URaceGameInstance>();
+	if (!GI) return;
+	if (GI->Track.IsEmpty()) GI->Track = Race.TrackId;
+	GI->StartRace(this, static_cast<int32>(Race.Seed));
 }
 
 void ARaceHUD::NextTrack()

@@ -1,9 +1,11 @@
 #pragma once
 
 // Minimal, zero-dependency, deterministic float32 ONNX-protobuf MLP evaluator.
-// Used as the fallback runtime on platforms where NNERuntimeORTCpu is unavailable (Android).
-// Supports: Gemm, MatMul, Add, Sub, Mul, Div, Elu, Relu, Tanh, Sigmoid, Clip.
-// Preallocates ping-pong scratch buffers on Load() so Run() performs zero heap allocations.
+// Used as the fallback runtime on platforms where NNERuntimeORTCpu is unavailable (Android),
+// and for shared batched SIMD inference across identical UNITE brains.
+// Supports: Gemm, MatMul, Add, Sub, Mul, Div, Elu, Relu, Tanh, Sigmoid, Clip, Silu, Gelu, LayerNormalization.
+// Pre-transposes weight matrices into row-major [OutN, K] layout on Load() and preallocates activation
+// buffers so Run() and RunBatch() perform zero heap allocations in the hot loop.
 
 #include "CoreMinimal.h"
 
@@ -15,6 +17,8 @@ public:
 	int32 GetInputSize() const { return NumIn; }
 	int32 GetOutputSize() const { return NumOut; }
 	bool Run(const float* InObs, float* OutAction, int32 NumAction) const;
+	/** Batched evaluation for B rows sharing identical weights (stride NumIn -> NumAction). */
+	bool RunBatch(const float* InObsBatch, float* OutActionBatch, int32 BatchSize, int32 NumAction) const;
 
 private:
 	enum class EOp : uint8
@@ -30,6 +34,9 @@ private:
 		Tanh,
 		Sigmoid,
 		Clip,
+		Silu,
+		Gelu,
+		LayerNormalization,
 	};
 
 	struct FTensorData
@@ -46,6 +53,7 @@ private:
 		int32 OutputIdx = -1;
 		float Alpha = 1.f;
 		float Beta = 1.f;
+		float Epsilon = 1e-5f;
 		bool bTransA = false;
 		bool bTransB = false;
 		float ClipMin = -FLT_MAX;
@@ -58,11 +66,13 @@ private:
 	int32 InputSlot = -1;
 	int32 OutputSlot = -1;
 
-	TArray<FTensorData> SlotData;	// Initializer weights live here; activation slots are sized for scratch.
+	TArray<FTensorData> SlotData;	// Initializer weights live here (pre-transposed for Gemm/MatMul).
 	TArray<bool> SlotIsConst;
 	TArray<int32> SlotSize;
 	TArray<FNode> Nodes;
 
 	// Preallocated per-slot activation buffers (mutable so Run() stays const and allocation-free).
 	mutable TArray<TArray<float>> SlotBuffers;
+	mutable int32 MaxBatchCap = 1;
+	mutable FCriticalSection ExecLock;
 };

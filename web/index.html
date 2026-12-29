@@ -9,21 +9,23 @@
 <meta name="po-commit" content="%%COMMIT%%">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
 <header class="bar">
   <a class="bar__title" href="/">%%TITLE%%</a>
-  <nav class="bar__actions" aria-label="Site" style="display:flex;align-items:center;gap:8px;min-width:0;">
+  <nav class="bar__actions" aria-label="Site">
+    <a href="/">Home</a>
     <a href="/viewer">Viewer</a>
     <a href="/diag">Status</a>
     <a href="%%REPO%%" rel="noopener">Source</a>
-    <details style="position:relative;display:inline-block;">
-      <summary aria-label="Settings" title="Settings" style="cursor:pointer;list-style:none;padding:2px 6px;">⚙</summary>
-      <div style="position:absolute;right:0;top:100%;min-width:170px;background:#171c26;border:1px solid #2b3446;border-radius:8px;padding:10px;display:grid;gap:6px;z-index:50;font-size:0.85rem;">
-        <div>Theme: Device</div>
-        <a href="/diag">Diagnostics (/diag)</a>
-      </div>
-    </details>
   </nav>
 </header>
 <main>
@@ -32,11 +34,11 @@
       <div class="race-menu__head">
         <div>
           <h2 class="race-menu__title">8-Player Live Race</h2>
-          <p class="race-menu__sub">Runs real MuJoCo WASM physics and UNITE v4 ONNX brains right in your browser. Pick 8 slots (duplicates allowed) or tap Quick Start.</p>
+          <p class="race-menu__sub">Runs real MuJoCo WASM physics and UNITE v4 ONNX brains right in your browser. Pick 8 slots (duplicates allowed) or tap Shuffle.</p>
         </div>
         <div class="race-menu__ctas">
-          <button type="button" id="btn-quick-start" class="race-btn race-btn--gold">Quick Start</button>
-          <button type="button" id="btn-start-race" class="race-btn race-btn--primary">Start Race</button>
+          <button type="button" id="btn-shuffle" class="race-btn">Shuffle</button>
+          <button type="button" id="btn-start-race" class="race-btn race-btn--gold">Start Race</button>
         </div>
       </div>
 
@@ -52,17 +54,22 @@
             <button type="button" id="btn-lap-inc" aria-label="Increase laps">+</button>
           </div>
         </div>
-        <label class="race-opt race-opt--check">
-          <input type="checkbox" id="chk-handicap">
-          <span>Handicap</span>
-        </label>
-        <label class="race-opt race-opt--check">
-          <input type="checkbox" id="chk-audience" checked>
-          <span>Sideline Audience Worm3</span>
-        </label>
-        <label class="race-opt">Seed
-          <input type="number" id="inp-seed" value="1" min="1" max="999999">
-        </label>
+        <details class="race-opt-more">
+          <summary>Options</summary>
+          <div class="race-opt-more__body">
+            <label class="race-opt race-opt--check">
+              <input type="checkbox" id="chk-handicap">
+              <span>Handicap</span>
+            </label>
+            <label class="race-opt race-opt--check">
+              <input type="checkbox" id="chk-audience" checked>
+              <span>Sideline Audience Worm3</span>
+            </label>
+            <label class="race-opt">Seed
+              <input type="number" id="inp-seed" value="1" min="1" max="999999">
+            </label>
+          </div>
+        </details>
       </div>
 
       <div id="slot-grid" class="slot-grid" aria-label="8 racing slots"></div>
@@ -72,16 +79,18 @@
 
     <div id="race-view" class="race-stage" hidden>
       <canvas id="race-canvas" aria-label="Live 8-player MuJoCo WASM race view"></canvas>
+      <canvas id="race-canvas-3d" aria-label="Live 3D WebGL2 stadium view" hidden></canvas>
 
       <aside class="standings" aria-label="Live standings">
         <div class="standings__head">
           <strong id="hud-track">Track</strong>
           <span id="hud-clock">0.00 s</span>
         </div>
-        <ol id="hud-standings" class="standings__list"></ol>
+        <ol id="hud-standings" class="standings__list standings__list--gpu"></ol>
       </aside>
 
-      <div id="hud-banner" class="race-banner" hidden></div>
+      <div id="hud-banner" class="race-banner gpu-pop" data-open="false"></div>
+      <div id="commentary-pill" class="commentary-pill gpu-pop" data-open="false" aria-live="polite"></div>
       <p id="race-status" class="race-status-line" aria-live="polite"></p>
 
       <div class="race-controls" aria-label="Race controls">
@@ -91,26 +100,39 @@
           <option value="orbit">Orbit</option>
           <option value="overview">Overview</option>
         </select>
+        <button type="button" id="btn-audio" title="Toggle Procedural Audio">Muted</button>
         <button type="button" id="btn-pause">Pause</button>
-        <button type="button" id="btn-rematch">Rematch</button>
         <button type="button" id="btn-menu">Menu</button>
-        <button type="button" id="btn-diag" class="race-ov-btn" aria-label="Diagnostics (Tab)" title="Diagnostics (Tab)" aria-expanded="false" aria-controls="race-overlay">i</button>
+        <button type="button" id="btn-diag" class="race-ov-btn" aria-label="Telemetry Drawer (Tab)" title="Telemetry & Controls (Tab)" aria-expanded="false" aria-controls="race-overlay">i</button>
       </div>
 
-      <section id="race-overlay" class="overlay race-overlay" hidden aria-label="Live diagnostics">
+      <section id="race-overlay" class="overlay race-drawer" data-open="false" aria-label="Live telemetry and controls">
+        <h3 class="race-drawer__title">Telemetry &amp; Controls</h3>
         <dl>
           <dt>FPS</dt><dd id="rov-fps">–</dd>
           <dt>Sim rate</dt><dd id="rov-hz">–</dd>
           <dt>Inference</dt><dd id="rov-infer">–</dd>
           <dt>NaN / Inf</dt><dd id="rov-nan">0</dd>
+          <dt>Max pen.</dt><dd id="rov-pen">0.0 cm</dd>
           <dt>Mode</dt><dd id="rov-mode">Manual</dd>
-          <dt>Engine</dt><dd>MuJoCo WASM + onnxruntime-web</dd>
+          <dt>Engine</dt><dd>MuJoCo WASM + batched ORT</dd>
         </dl>
+        <canvas id="sparkline-canvas" class="sparkline" width="280" height="60" aria-label="Inference and torque sparkline"></canvas>
+        <div class="drawer-toggles">
+          <label><input type="checkbox" id="chk-ribbons" checked> Intent Ribbons</label>
+          <label><input type="checkbox" id="chk-xray" checked> Torque X-Ray Halo</label>
+          <label>Audio Volume <input type="range" id="rng-volume" min="0" max="1" step="0.05" value="0.45"></label>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" id="btn-rematch" class="race-btn">Rematch</button>
+        </div>
+        <p class="drawer-shortcuts">Keys: Space pause · C camera · M mute · R rematch · Tab drawer</p>
       </section>
 
-      <div id="results-card" class="results-card" hidden role="dialog" aria-label="Race results">
+      <div id="results-card" class="results-card gpu-pop" data-open="false" role="dialog" aria-label="Race results">
         <h3 id="results-title">Results</h3>
         <ol id="results-list" class="results-card__list"></ol>
+        <p id="results-report" class="results-report"></p>
         <div class="results-card__actions">
           <button type="button" id="btn-res-rematch" class="race-btn race-btn--gold">Rematch</button>
           <button type="button" id="btn-res-next" class="race-btn race-btn--primary">Next Track</button>
