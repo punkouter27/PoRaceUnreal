@@ -21,13 +21,15 @@
       "physics_sha256_16": "9736a404c19337c7",
       "files": 23,
       "brains": [
-        "go2_get_up_v1",
+        "go2_getup_v2",
         "go2_hold_centre_v1",
         "go2_hop_in_place_v1",
-        "go2_walk_v1"
+        "go2_stand_v1",
+        "go2_trotting_pace_v1",
+        "go2_walk_v2"
       ],
-      "deployed_at": "2026-12-28T02:49:53Z",
-      "source_commit": "82e5ae1990177ce0ec01bb8b2d09960f38b904b4",
+      "deployed_at": "2026-12-29T21:05:48Z",
+      "source_commit": "58a55782a8e254a4db9dfd229c107cb38fa117eb",
       "source_dirty": false
     },
     "unitree_r1_a5": {

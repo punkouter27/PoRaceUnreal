@@ -820,6 +820,40 @@
       "robot_ready": false,
       "morphology_sha256_16": "276bb2bc36cc2560",
       "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+    },
+    {
+      "name": "go2_stand_v1",
+      "path": "unite/brains/go2_stand_v1/policy.onnx",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "stand",
+      "tier": "release",
+      "n_obs": 67,
+      "n_action": 12,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "policy_sha256": "2cf8c2f5b031d5abe789aebc532a466ee1211b5c6e0513620c01f3ec862a5c6b",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+    },
+    {
+      "name": "go2_trotting_pace_v1",
+      "path": "unite/brains/go2_trotting_pace_v1/policy.onnx",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "trotting_pace",
+      "tier": "release",
+      "n_obs": 67,
+      "n_action": 12,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "policy_sha256": "d3ebf54419b07c1ebff276905e9e1c2621909d8c147198006b5103020fd12ce1",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
     }
   ]
 }
