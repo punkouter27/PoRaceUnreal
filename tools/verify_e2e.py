@@ -1,6 +1,6 @@
 """Automated End-to-End Realism, Determinism & Latency Verification Suite (Item #20).
 
-    uv run --no-project --python 3.12 --with mujoco==4.1.0 --with onnxruntime --with numpy python tools/verify_e2e.py
+    uv run --no-project --python 3.12 --with mujoco==4.2.0 --with onnxruntime --with numpy python tools/verify_e2e.py
 
 Checks:
   1. Seed determinism: two identical CPU MuJoCo runs produce bit-identical finish/distance result lines.

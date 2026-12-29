@@ -914,6 +914,28 @@ async function boot() {
   $("chk-xray").onchange = (e) => {
     showXRay = e.target.checked;
   };
+  const btnSettings = $("btn-settings");
+  const popSettings = $("settings-popover");
+  if (btnSettings && popSettings) {
+    btnSettings.onclick = (e) => {
+      e.stopPropagation();
+      const open = popSettings.dataset.open !== "true";
+      popSettings.dataset.open = String(open);
+      btnSettings.setAttribute("aria-expanded", String(open));
+    };
+    document.addEventListener("click", (e) => {
+      if (popSettings.dataset.open === "true" && !popSettings.contains(e.target) && e.target !== btnSettings) {
+        popSettings.dataset.open = "false";
+        btnSettings.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && popSettings.dataset.open === "true") {
+        popSettings.dataset.open = "false";
+        btnSettings.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
 
   requestAnimationFrame(tick);
 }

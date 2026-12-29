@@ -11,7 +11,7 @@
 #   git -C Plugins/UnrealRoboticsLab format-patch <UrlabBase> --stdout > Plugins/urlab_porace.patch
 $ErrorActionPreference = 'Stop'
 $UrlabBase = 'efbc5e2'   # upstream commit the patch applies to
-$MuJoCoPin = '4001000'   # mjVERSION_HEADER of MuJoCo 4.1.0 (pyproject.toml mujoco==4.1.0, UNITE v3 contracts)
+$MuJoCoPin = '4002000'   # mjVERSION_HEADER of MuJoCo 4.2.0 (pyproject.toml mujoco==4.2.0)
 $root   = Split-Path -Parent $PSScriptRoot
 $plugin = Join-Path $root 'Plugins/UnrealRoboticsLab'
 $patch  = Join-Path $root 'Plugins/urlab_porace.patch'

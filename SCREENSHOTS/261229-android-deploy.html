@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android Portrait Deployment Report — PoRaceUnreal (2026-12-29)</title>
+<style>
+  :root { --bg:#0b0f17; --card:#121826; --line:#263049; --text:#e6e9f2; --muted:#9aa3b5; --ok:#34d399; --warn:#fbbf24; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 Inter, system-ui, sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+  main { max-width:1060px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:28px; }
+  h2 { margin:28px 0 10px; font-size:19px; color:#fbbf24; }
+  p.meta { color:var(--muted); margin:0 0 18px; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; color:var(--ok); border:1px solid var(--ok); }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; margin:10px 0 20px; }
+  th, td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; font-size:14px; }
+  th { color:var(--muted); background:#161e2f; font-weight:600; }
+  tr:last-child td { border-bottom:none; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 340px)); gap:18px; margin-top:12px; }
+  figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  img { display:block; width:100%; height:auto; }
+  figcaption { padding:8px 12px; color:var(--muted); font-size:13px; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; overflow:auto; font-size:12.5px; color:#cbd5e1; }
+  code { background:#1a2235; padding:1px 6px; border-radius:5px; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Android Portrait Deployment Report — PoRaceUnreal</h1>
+  <p class="meta">Device: <strong>Pixel 9 Pro</strong> (<code>48241FDAP0011R</code>, <code>960&times;2142</code>) &middot; Status: <span class="pill">PASS</span> &middot; Date: 2026-12-29 UTC</p>
+
+  <table>
+    <thead><tr><th>Field</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Package Name</td><td><code>com.YourCompany.PoRaceUnreal</code></td></tr>
+      <tr><td>Orientation</td><td><code>SCREEN_ORIENTATION_PORTRAIT</code> (locked via <code>DefaultEngine.ini</code>)</td></tr>
+      <tr><td>Engine &amp; Physics</td><td>Unreal Engine 5.9 (Vulkan ASTC) &middot; <strong>MuJoCo 4.2.0</strong> (<code>libmujoco.so</code> 6.03 MB, arm64-v8a, NDK r27c, 16 KB page aligned)</td></tr>
+      <tr><td>APK Size &amp; Build</td><td><code>214.17 MB</code> &middot; Development ASTC &middot; <code>BuildCookRun ExitCode=0</code> (67 s incremental)</td></tr>
+      <tr><td>Runtime Performance</td><td><strong>25–26 fps &middot; 97–98 Hz</strong> MuJoCo 4.2.0 physics &middot; <code>0</code> of <code>1329</code> Chaos primitives simulating</td></tr>
+      <tr><td>Roster &amp; Spectators</td><td><code>4 tracks (2 built), 9 racers (4 ready)</code> &middot; 4 sideline <code>AudienceWorm3</code> via shared SIMD <code>FRaceOnnxMlp</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Issues Caught &amp; Fixed on Real Hardware</h2>
+  <table>
+    <thead><tr><th>Issue</th><th>Root Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Initial APK showed <code>9 racers (0 ready)</code></td><td><code>RaceRegistry.cpp:210</code> required <code>train_log.csv</code>, which Cleanup #10 removed from UFS <code>.pak</code> staging</td><td>Removed <code>train_log.csv</code> from the runtime <code>Req</code> check (kept on disk for repo checks)</td></tr>
+      <tr><td>Strict <code>4.2.0</code> string check would block <code>4.1.0</code> UNITE v4 sidecars</td><td><code>contracts.lock.json</code> and exported <code>policy.json</code> pin <code>4.1.0</code> (read-only from <code>PoPunkouterSoftware</code>)</td><td>Added forward-compatible minor check (<code>4.2.0</code> runtime accepts <code>4.1.0</code>/<code>4.2.0</code>) in <code>RacerController.cpp</code> while keeping all SHA-256 contract hashes strict</td></tr>
+      <tr><td>Brief red ZMQ bind message on Development launch</td><td>Stubbed/localhost-only port clash on <code>tcp://0.0.0.0:5555–5559</code> in Development build (fades out after ~2 s; non-fatal)</td><td>Documented; does not occur in Shipping builds with onscreen messages disabled</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Verified Pixel 9 Pro Portrait Captures</h2>
+  <div class="shots">
+    <figure>
+      <img src="261229-android-phone-race.png" alt="PoRaceUnreal live race on Pixel 9 Pro portrait">
+      <figcaption>Live Flat Oval race on Pixel 9 Pro (portrait): Go2 #5 intro, bright 3-point broadcast lighting, <code>25 fps &middot; 98 Hz &middot; Watch</code>, crisp HUD.</figcaption>
+    </figure>
+    <figure>
+      <img src="261229-android-phone-menu.png" alt="PoRaceUnreal Unitree R1 intro on Pixel 9 Pro portrait">
+      <figcaption>Unitree R1 #2 launch on Pixel 9 Pro (portrait): <code>26 fps &middot; 97 Hz</code>, non-fatal dev-build ZMQ bind notice visible briefly.</figcaption>
+    </figure>
+  </div>
+
+  <h2>Key Logcat Evidence</h2>
+  <pre>LogRace: MuJoCo 4.2.0, track Flat Oval (97.6 m, flat), 8 racers, seed 31506, 0 names missing
+LogRace: Display: [AudienceWorm] MuJoCo 4.2.0 loaded audience_worm3 (nbody=4 ngeom=6 nu=4 timestep=0.0050)
+LogRace: Display: brain audience_worm3_crawl_patrol_v1: loaded via shared SIMD FRaceOnnxMlp (67-&gt;12)
+LogRace: Display: [Presets] applied Lumen Lite + MegaLights (HQ=1, MaxLights=16)
+LogRace: Display: [Director] applied broadcast 3-point stadium lighting (key=9.0, fill=2.4, sky=2.2, EV+0.45)
+LogRace: hud: race, 4 tracks (2 built), 9 racers (4 ready)
+LogRace: Display: [Director] disabled 6 unused RGBD cameras (pass -KeepRgbdCameras to retain)
+LogRace: Display: [Check] no Chaos: 0 of 1329 primitive components simulate (378 have physics collision, never stepped) OK</pre>
+</main>
+</body>
+</html>

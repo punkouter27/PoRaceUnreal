@@ -18,7 +18,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 $DefaultUeRoot = if (Test-Path "C:\Users\punko\Epic Games\UE_5.9") { "C:\Users\punko\Epic Games\UE_5.9" } else { "C:\Program Files\Epic Games\UE_5.9" }
 $UeRoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { $DefaultUeRoot }
 $env:UE_ROOT = $UeRoot
-$Py = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.1.0", "--with", "onnxruntime", "--with", "numpy", "python")
+$Py = @("run", "--no-project", "--python", "3.12", "--with", "mujoco==4.2.0", "--with", "onnxruntime", "--with", "numpy", "python")
 
 $Results = @()
 function Step($Group, $Name, $Script) {

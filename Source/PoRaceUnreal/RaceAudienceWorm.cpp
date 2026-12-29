@@ -34,7 +34,7 @@ namespace
 		return FPaths::IsRelative(Rel) ? FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), Rel)) : Rel;
 	}
 
-	FString JsonStr(const FJsonObject& O, const TCHAR* Key)
+	FString WormJsonStr(const FJsonObject& O, const TCHAR* Key)
 	{
 		FString V;
 		return O.TryGetStringField(Key, V) ? V : FString();
@@ -245,15 +245,15 @@ bool ARaceAudienceWorm::VerifyAndLoadPolicy(const FString& OnnxFullPath, FString
 	for (const TSharedPtr<FJsonValue>& V : *Creatures)
 	{
 		const TSharedPtr<FJsonObject> E = V->AsObject();
-		if (!E.IsValid() || JsonStr(*E, TEXT("id")) != UTF8_TO_TCHAR(UniteContract_audience_worm3::kCreature)) continue;
+		if (!E.IsValid() || WormJsonStr(*E, TEXT("id")) != UTF8_TO_TCHAR(UniteContract_audience_worm3::kCreature)) continue;
 		int32 Version = 0;
 		E->TryGetNumberField(TEXT("contract_version"), Version);
 		const TSharedPtr<FJsonObject>* H = nullptr;
 		if (!E->TryGetObjectField(TEXT("hashes"), H) || !H || !(*H).IsValid()) continue;
-		const FString LI = JsonStr(**H, TEXT("interface_sha256"));
-		const FString LM = JsonStr(**H, TEXT("morphology_sha256"));
-		const FString LP = JsonStr(**H, TEXT("physics_sha256"));
-		const FString LMj = JsonStr(*E, TEXT("mujoco"));
+		const FString LI = WormJsonStr(**H, TEXT("interface_sha256"));
+		const FString LM = WormJsonStr(**H, TEXT("morphology_sha256"));
+		const FString LP = WormJsonStr(**H, TEXT("physics_sha256"));
+		const FString LMj = WormJsonStr(*E, TEXT("mujoco"));
 		if (Version == UniteContract_audience_worm3::kContractVersion
 			&& LMj == UTF8_TO_TCHAR(UniteContract_audience_worm3::kMujocoVersion)
 			&& UniteContract_audience_worm3::VerifySidecarHashes(TCHAR_TO_UTF8(*LI), TCHAR_TO_UTF8(*LM), TCHAR_TO_UTF8(*LP)))
@@ -280,10 +280,10 @@ bool ARaceAudienceWorm::VerifyAndLoadPolicy(const FString& OnnxFullPath, FString
 		OutError = FString::Printf(TEXT("missing sidecar at %s"), *SidecarPath);
 		return false;
 	}
-	const FString SI = JsonStr(*Sc, TEXT("interface_sha256"));
-	const FString SM = JsonStr(*Sc, TEXT("morphology_sha256"));
-	const FString SP = JsonStr(*Sc, TEXT("physics_sha256"));
-	if (JsonStr(*Sc, TEXT("creature")) != UTF8_TO_TCHAR(UniteContract_audience_worm3::kCreature)
+	const FString SI = WormJsonStr(*Sc, TEXT("interface_sha256"));
+	const FString SM = WormJsonStr(*Sc, TEXT("morphology_sha256"));
+	const FString SP = WormJsonStr(*Sc, TEXT("physics_sha256"));
+	if (WormJsonStr(*Sc, TEXT("creature")) != UTF8_TO_TCHAR(UniteContract_audience_worm3::kCreature)
 		|| !UniteContract_audience_worm3::VerifySidecarHashes(TCHAR_TO_UTF8(*SI), TCHAR_TO_UTF8(*SM), TCHAR_TO_UTF8(*SP)))
 	{
 		OutError = TEXT("sidecar creature or hashes do not match audience_worm3 contract");
@@ -303,7 +303,7 @@ bool ARaceAudienceWorm::VerifyAndLoadPolicy(const FString& OnnxFullPath, FString
 		OutError = FString::Printf(TEXT("shape %d->%d != 67->12"), NObs, NAct);
 		return false;
 	}
-	if (JsonStr(*Sc, TEXT("mujoco")) != UTF8_TO_TCHAR(UniteContract_audience_worm3::kMujocoVersion))
+	if (WormJsonStr(*Sc, TEXT("mujoco")) != UTF8_TO_TCHAR(UniteContract_audience_worm3::kMujocoVersion))
 	{
 		OutError = TEXT("sidecar mujoco version mismatch");
 		return false;
@@ -315,13 +315,13 @@ bool ARaceAudienceWorm::VerifyAndLoadPolicy(const FString& OnnxFullPath, FString
 		OutError = TEXT("audience_worm3 brain is not portable (R41)");
 		return false;
 	}
-	if (JsonStr(*Sc, TEXT("policy_sha256")) != RaceSha256::HexFile(OnnxFullPath))
+	if (WormJsonStr(*Sc, TEXT("policy_sha256")) != RaceSha256::HexFile(OnnxFullPath))
 	{
 		OutError = TEXT("policy_sha256 mismatch against ONNX bytes");
 		return false;
 	}
 	const FString CardPath = CardPathFor(OnnxFullPath);
-	const FString CardSha = JsonStr(*Sc, TEXT("training_card_sha256"));
+	const FString CardSha = WormJsonStr(*Sc, TEXT("training_card_sha256"));
 	if (!CardSha.IsEmpty() && RaceSha256::HexFile(CardPath) != CardSha)
 	{
 		OutError = TEXT("training_card_sha256 mismatch");

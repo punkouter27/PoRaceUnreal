@@ -545,13 +545,15 @@ void ARaceHUD::BuildRace()
 
 	TSharedRef<SWidget> CaptionPill = SNew(SBorder).BorderImage(&Card()).Padding(FMargin(14.f, 6.f))
 		.Visibility_Lambda([Self] { return Self.IsValid() && Self->CaptionAnimAlpha > 0.02f ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-		[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)).ColorAndOpacity(FSlateColor(Ink))
-			.Text_Lambda([Self]
-			{
-				if (!Self.IsValid() || !Self->GetWorld()) return T(TEXT(""));
-				if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) return T(It->GetLatestCaption());
-				return T(TEXT(""));
-			})];
+		[SNew(SBox).MaxDesiredWidth(460.f)
+			[SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)).ColorAndOpacity(FSlateColor(Ink))
+				.AutoWrapText(true).Justification(ETextJustify::Center)
+				.Text_Lambda([Self]
+				{
+					if (!Self.IsValid() || !Self->GetWorld()) return T(TEXT(""));
+					if (TActorIterator<ARaceDirector> It(Self->GetWorld()); It) return T(It->GetLatestCaption());
+					return T(TEXT(""));
+				})]];
 	CaptionWidget = CaptionPill;
 
 	// the pause sheet

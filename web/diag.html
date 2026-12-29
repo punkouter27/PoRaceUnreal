@@ -17,8 +17,15 @@
     <a href="/viewer">Viewer</a>
     <a href="/diag">Status</a>
     <a href="%%REPO%%" rel="noopener">Source</a>
+    <span class="bar__email">punkouter27@gmail.com</span>
+    <button type="button" id="btn-settings" class="bar__gear" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-popover" onclick="const p=document.getElementById('settings-popover');const o=p.dataset.open!=='true';p.dataset.open=String(o);this.setAttribute('aria-expanded',String(o));">&#9881;</button>
   </nav>
 </header>
+<aside id="settings-popover" class="settings-popover" data-open="false" aria-label="Settings">
+  <h3 class="settings-popover__title">Settings</h3>
+  <button type="button" class="settings-btn" onclick="location.reload()">Re-run All Probes</button>
+  <button type="button" class="settings-btn" onclick="location.href='/'">Back to Race Showcase</button>
+</aside>
 <main>
   <h1>System status</h1>
   <p class="meta" id="checked">Checking from your browser…</p>

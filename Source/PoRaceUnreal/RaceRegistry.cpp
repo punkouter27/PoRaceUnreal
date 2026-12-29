@@ -19,7 +19,7 @@ namespace
 		return Names;
 	}
 
-	FString JsonStr(const FJsonObject& O, const TCHAR* Key)
+	FString RegJsonStr(const FJsonObject& O, const TCHAR* Key)
 	{
 		FString V;
 		return O.TryGetStringField(Key, V) ? V : FString();
@@ -158,8 +158,8 @@ TArray<FRaceTrackInfo> RaceRegistry::Tracks()
 			{
 				const TSharedPtr<FJsonObject> RO = R->AsObject();
 				if (!RO.IsValid()) continue;
-				const FString RName = JsonStr(*RO, TEXT("name")).ToLower();
-				const FString RCreature = JsonStr(*RO, TEXT("creature")).ToLower();
+				const FString RName = RegJsonStr(*RO, TEXT("name")).ToLower();
+				const FString RCreature = RegJsonStr(*RO, TEXT("creature")).ToLower();
 				if (!RName.IsEmpty()) T.Racers.AddUnique(RName);
 				if (!RCreature.IsEmpty()) T.Racers.AddUnique(RCreature);
 			}
@@ -184,7 +184,7 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 				const TSharedPtr<FJsonObject>* H = nullptr;
 				if (E.IsValid() && E->TryGetObjectField(TEXT("hashes"), H) && H && (*H).IsValid())
 				{
-					LockedHashes.Add(JsonStr(*E, TEXT("id")), *H);
+					LockedHashes.Add(RegJsonStr(*E, TEXT("id")), *H);
 				}
 			}
 		}
@@ -207,7 +207,7 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 		R.Brain = BrainName;
 
 		TArray<FString> Problems;
-		for (const TCHAR* Req : { TEXT("policy.onnx"), TEXT("policy.json"), TEXT("policy.training.json"), TEXT("train_log.csv") })
+		for (const TCHAR* Req : { TEXT("policy.onnx"), TEXT("policy.json"), TEXT("policy.training.json") })
 		{
 			if (!FPaths::FileExists(FPaths::Combine(PkgDir, Req))) Problems.Add(FString::Printf(TEXT("missing %s"), Req));
 		}
@@ -216,8 +216,8 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 		if (!Sc) Problems.Add(TEXT("invalid policy.json"));
 		if (Sc)
 		{
-			R.Creature = JsonStr(*Sc, TEXT("creature")).TrimStartAndEnd();
-			R.Skill = JsonStr(*Sc, TEXT("skill")).TrimStartAndEnd();
+			R.Creature = RegJsonStr(*Sc, TEXT("creature")).TrimStartAndEnd();
+			R.Skill = RegJsonStr(*Sc, TEXT("skill")).TrimStartAndEnd();
 			R.Role = ClassifySkill(R.Skill, R.Creature);
 			R.Card = R.Creature;
 			R.Name = CreatureDisplayName(R.Creature);
@@ -228,12 +228,12 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 				int32 Version = -1;
 				Sc->TryGetNumberField(TEXT("contract_version"), Version);
 				if (Version != kContractMajor) Problems.Add(FString::Printf(TEXT("contract_version %d != %d"), Version, kContractMajor));
-				if (JsonStr(*Sc, TEXT("scope")) != TEXT("portable")) Problems.Add(TEXT("scope is not portable"));
+				if (RegJsonStr(*Sc, TEXT("scope")) != TEXT("portable")) Problems.Add(TEXT("scope is not portable"));
 				bool bReady = false, bPortable = false;
 				Sc->TryGetBoolField(TEXT("ready"), bReady);
 				Sc->TryGetBoolField(TEXT("portable"), bPortable);
 				if (!bReady || !bPortable) Problems.Add(TEXT("brain is not ready/portable"));
-				const FString DeclaredSha = JsonStr(*Sc, TEXT("policy_sha256"));
+				const FString DeclaredSha = RegJsonStr(*Sc, TEXT("policy_sha256"));
 				if (DeclaredSha.IsEmpty() || DeclaredSha != RaceSha256::HexFile(OnnxPath)) Problems.Add(TEXT("policy_sha256 mismatch"));
 				const TSharedPtr<FJsonObject>* LockH = LockedHashes.Find(R.Creature);
 				if (!LockH || !(*LockH).IsValid())
@@ -244,7 +244,7 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 				{
 					for (const TCHAR* Key : { TEXT("interface_sha256"), TEXT("morphology_sha256"), TEXT("physics_sha256") })
 					{
-						if (JsonStr(*Sc, Key) != JsonStr(**LockH, Key)) Problems.Add(FString::Printf(TEXT("%s mismatch"), Key));
+						if (RegJsonStr(*Sc, Key) != RegJsonStr(**LockH, Key)) Problems.Add(FString::Printf(TEXT("%s mismatch"), Key));
 					}
 				}
 			}

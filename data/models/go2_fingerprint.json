@@ -1,6 +1,6 @@
 {
  "creature": "go2",
- "mujoco": "4.1.0",
+ "mujoco": "4.2.0",
  "source": "unite/models/go2/scene.xml",
  "option": {
   "timestep": 0.004,

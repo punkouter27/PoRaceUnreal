@@ -1,6 +1,6 @@
 {
  "creature": "unitree_r1_a5",
- "mujoco": "4.1.0",
+ "mujoco": "4.2.0",
  "source": "unite/models/unitree_r1_a5/scene.xml",
  "option": {
   "timestep": 0.005,

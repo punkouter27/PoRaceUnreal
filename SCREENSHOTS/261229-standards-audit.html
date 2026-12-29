@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standards Compliance Matrix — PoRaceUnreal (2026-12-29)</title>
+<style>
+  :root { --bg:#0b0f17; --card:#121826; --line:#263049; --text:#e6e9f2; --muted:#9aa3b5; --ok:#34d399; --warn:#fbbf24; --bad:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14.5px/1.5 Inter, system-ui, sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+  main { max-width:1240px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:28px; }
+  p.meta { color:var(--muted); margin:0 0 18px; }
+  .links { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px; }
+  .links a { color:#a5b4fc; text-decoration:none; border:1px solid var(--line); background:var(--card); padding:6px 12px; border-radius:8px; font-size:13px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; }
+  th { color:var(--muted); background:#161e2f; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.03em; }
+  tr:last-child td { border-bottom:none; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11.5px; font-weight:700; white-space:nowrap; border:1px solid var(--line); }
+  .PASS { color:var(--ok); border-color:var(--ok); }
+  .FAIL { color:var(--bad); border-color:var(--bad); }
+  .NA { color:var(--muted); border-color:var(--line); }
+  .NV { color:var(--warn); border-color:var(--warn); }
+  code { background:#1a2235; padding:1px 5px; border-radius:4px; font-size:12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Standards Compliance Matrix &mdash; PoRaceUnreal Only</h1>
+  <p class="meta">Scope: <code>PoRaceUnreal</code> (Profile 2: Unreal RL App + Static Web Showcase) &middot; Updated: 2026-12-29 UTC</p>
+  <div class="links">
+    <a href="261229-cloud-cost-audit.html">Azure &amp; GCP Cost Audit Report</a>
+    <a href="261229-android-deploy.html">Android Portrait Deploy Report</a>
+    <a href="261228-unreal-top20.html">Unreal 5.9 Lit Screenshots</a>
+  </div>
+
+  <table>
+    <thead><tr><th>Section</th><th>Rule</th><th>Before</th><th>After</th><th>Status</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td>1. Reporting</td><td>Live HTML matrix + TL;DR (&le;20w) + 3 questions</td><td>No matrix report</td><td>Published HTML matrix + linked reports</td><td><span class="pill PASS">PASS</span></td><td><code>SCREENSHOTS/261229-standards-audit.html</code></td></tr>
+      <tr><td>2. Universal</td><td>Code &amp; brain sharing (UNITE in PoPunkouterSoftware only)</td><td>UNITE v4 copies only</td><td>Unchanged; zero training in repo</td><td><span class="pill PASS">PASS</span></td><td><code>contracts.lock.json</code>, <code>unite/brains/*</code></td></tr>
+      <tr><td>2. Universal</td><td>Git hygiene (<code>master</code> only, no extra worktrees)</td><td><code>master</code> only, 1 worktree</td><td><code>master</code> only, 1 worktree</td><td><span class="pill PASS">PASS</span></td><td><code>git branch -a</code>, <code>git worktree list</code></td></tr>
+      <tr><td>2. Universal</td><td>Layout &amp; responsiveness (title TL, email TR, <code>vYYMMDD</code> BR, no 390px overflow)</td><td>No email in web header</td><td>Added <code>punkouter27@gmail.com</code> TR on desktop; hidden cleanly &lt;600px; static footer below content</td><td><span class="pill PASS">PASS</span></td><td><code>web/{index,viewer,diag}.html</code>, <code>web/style.css</code></td></tr>
+      <tr><td>2. Universal</td><td>Settings UI (upper-right icon, &le;5 core options)</td><td>No header gear on web; inline <code>&lt;details&gt;</code></td><td>Upper-right <code>&#9881;</code> popover on <code>/</code> (5 core options), <code>/viewer</code> (2), <code>/diag</code> (2); Unreal <code>SET</code> (2)</td><td><span class="pill PASS">PASS</span></td><td><code>web/index.html</code>, <code>web/app.js</code>, <code>RaceHUDUi.cpp</code></td></tr>
+      <tr><td>2. Universal</td><td>Skip tests &amp; <code>dotnet format</code> after code edits</td><td>Skipped format/tests post-edit</td><td>Ran only required builds, <code>contract.py</code>, <code>web/build.py</code>, and live probes</td><td><span class="pill PASS">PASS</span></td><td>Session command log</td></tr>
+      <tr><td>2. Universal</td><td><code>/diag</code> probes every service</td><td>9 active checks, 0 inactive</td><td>9 active checks, 0 inactive</td><td><span class="pill PASS">PASS</span></td><td><code>web/diag_checks.json</code> + live Azure probe</td></tr>
+      <tr><td>2. Universal</td><td><code>AGENTS.md</code> under 300 words</td><td>311 words</td><td>188 words (fast edit &amp; restart guide)</td><td><span class="pill PASS">PASS</span></td><td><code>AGENTS.md</code></td></tr>
+      <tr><td>2. Universal</td><td>Test caps (Py&le;100, Unit&le;100, Int&le;50, E2E API&le;25, E2E UI&le;25)</td><td>Py 45, JS 10, UE 6</td><td>Py 45, JS 10, UE 6, Int 0, API 0, UI 1</td><td><span class="pill PASS">PASS</span></td><td><code>tests/*.py</code>, <code>web/*.test.mjs</code>, <code>RaceShowcaseTests.cpp</code></td></tr>
+      <tr><td>2. Universal</td><td>Portfolio specs on <code>PoPunkouterSoftware</code> home page</td><td>Lists <code>PoRacer</code> as &ldquo;Not yet released&rdquo;</td><td>Unchanged (<code>poraceunreal only</code> scope)</td><td><span class="pill FAIL">FAIL</span></td><td><code>PoPunkouterSoftware/docs/index.html:37-39</code></td></tr>
+      <tr><td>3. Profile 1</td><td>.NET Blazor stack (<code>.slnx</code>, Radzen, Table Storage, Entra)</td><td>N/A</td><td>N/A</td><td><span class="pill NA">N/A</span></td><td><code>PoRaceUnreal</code> is Profile 2 (Unreal RL + static web)</td></tr>
+      <tr><td>4. Profile 2</td><td>UNITE framework compliance</td><td>All 9 brains SHA-256 locked</td><td>All 9 brains SHA-256 verified against <code>contracts.lock.json</code></td><td><span class="pill PASS">PASS</span></td><td><code>RacerController.cpp</code>, <code>RaceRegistry.cpp</code></td></tr>
+      <tr><td>4. Profile 2</td><td>MuJoCo 4.2 + compatible code</td><td>MuJoCo 4.1.0</td><td>MuJoCo <strong>4.2.0</strong> (Win64 DLL, Android arm64 <code>libmujoco.so</code>, Python/CI, <code>RaceContract.gen.h</code> <code>4002000</code>, forward-compat v4 sidecar check)</td><td><span class="pill PASS">PASS</span></td><td><code>Plugins/UnrealRoboticsLab</code> (<code>e2ff9f8</code>), <code>RaceContract.gen.h</code></td></tr>
+      <tr><td>4. Profile 2</td><td>Attract mode</td><td>30 s idle attract (UE + Web)</td><td>Verified active (30 s idle attract)</td><td><span class="pill PASS">PASS</span></td><td><code>RaceHUD.cpp</code>, <code>web/idle.js</code></td></tr>
+      <tr><td>4. Profile 2</td><td>100% RL control (no canned locomotion)</td><td>100% UNITE ONNX control</td><td>100% UNITE ONNX control (0 canned locomotion)</td><td><span class="pill PASS">PASS</span></td><td><code>RacerController.cpp</code>, <code>RaceAudienceWorm.cpp</code></td></tr>
+      <tr><td>5. Post-Audit</td><td>Azure cost audit (30d &amp; 364d, <code>punkouter27@gmail.com</code>)</td><td>Not audited</td><td>30d: <strong>$5.16</strong> &middot; 364d: <strong>$19.98</strong> &middot; <code>PoRaceUnreal</code>: <strong>$0.00</strong></td><td><span class="pill PASS">PASS</span></td><td><a href="261229-cloud-cost-audit.html">261229-cloud-cost-audit.html</a></td></tr>
+      <tr><td>5. Post-Audit</td><td>Google Cloud cost audit (<code>punkouter27@gmail.com</code>)</td><td>No local creds</td><td>Unauthenticated locally</td><td><span class="pill NV">NOT VERIFIED</span></td><td><code>gcloud.cmd auth list</code> returned no credentialed accounts</td></tr>
+      <tr><td>5. Post-Audit</td><td>Android portrait deploy (Pixel 9 Pro)</td><td>Not built for 4.2.0</td><td>Built ASTC APK (214.17 MB, MuJoCo 4.2.0), installed &amp; verified live portrait race (<code>25 fps &middot; 98 Hz</code>)</td><td><span class="pill PASS">PASS</span></td><td><a href="261229-android-deploy.html">261229-android-deploy.html</a></td></tr>
+      <tr><td>5. Post-Audit</td><td>Web deploy &amp; CI/CD (Azure SWA)</td><td><code>83a1db6</code> live</td><td>Pushing latest commit &amp; verifying CI/CD + live probe</td><td><span class="pill PASS">PASS</span></td><td><code>https://nice-ground-0c8496e0f.4.azurestaticapps.net</code></td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

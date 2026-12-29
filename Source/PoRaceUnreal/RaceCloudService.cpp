@@ -31,7 +31,7 @@ void FRaceCloudService::ResetRaceBudget()
 FString FRaceCloudService::LocalFallbackCommentary(const FString& EventType, const FString& Actor, const FString& Context)
 {
 	if (EventType == TEXT("start")) return TEXT("Lights out! Eight autonomous racers launch off the grid.");
-	if (EventType == TEXT("pass")) return FString::Printf(TEXT("%s dives past into clean air! %s"), *Actor, *Context);
+	if (EventType == TEXT("pass")) return FString::Printf(TEXT("%s dives past into clean air!"), *Actor);
 	if (EventType == TEXT("fall")) return FString::Printf(TEXT("Drama! %s tumbles — stand-up recovery engaged!"), *Actor);
 	if (EventType == TEXT("yellow")) return TEXT("Yellow flag waved! Field compresses to 80% pace.");
 	if (EventType == TEXT("green")) return TEXT("Green flag! Full throttle resumes down the straight.");

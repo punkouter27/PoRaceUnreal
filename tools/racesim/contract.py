@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from go2 import constants as G  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-MUJOCO_VERSION = "4.1.0"
+MUJOCO_VERSION = "4.2.0"
 
 # mjOption fields copied into the fingerprint (scalars, then vectors). Unreal sets exactly these.
 OPT_SCALARS = [

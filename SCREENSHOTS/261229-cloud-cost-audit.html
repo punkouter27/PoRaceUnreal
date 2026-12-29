@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Cost Audit — punkouter27@gmail.com (2026-12-29)</title>
+<style>
+  :root { --bg:#0b0f17; --card:#121826; --line:#263049; --text:#e6e9f2; --muted:#9aa3b5; --ok:#34d399; --warn:#fbbf24; --bad:#f87171; --accent:#6366f1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 Inter, system-ui, sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+  main { max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:28px; }
+  h2 { margin:28px 0 10px; font-size:19px; color:#fbbf24; }
+  p.meta { color:var(--muted); margin:0 0 20px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:20px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .kpi b { display:block; font-size:26px; margin-top:4px; }
+  .kpi span { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; margin:10px 0 20px; }
+  th, td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; font-size:14px; }
+  th { color:var(--muted); font-weight:600; background:#161e2f; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr:last-child td { border-bottom:none; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; border:1px solid var(--line); }
+  .pill.pass { color:var(--ok); border-color:var(--ok); }
+  .pill.nv { color:var(--warn); border-color:var(--warn); }
+  ul { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 20px 14px 32px; }
+  li { margin:6px 0; }
+  code { background:#1a2235; padding:1px 6px; border-radius:5px; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Azure &amp; Google Cloud Cost Audit</h1>
+  <p class="meta">Account: <strong>punkouter27@gmail.com</strong> &middot; Azure Subscription: <code>14d963a2-badc-4a1f-9900-553bf01f8de2</code> (Azure subscription 1) &middot; Audited: 2026-12-29 UTC</p>
+
+  <div class="kpis">
+    <div class="kpi"><span>Azure Past 30 Days</span><b>$5.16</b></div>
+    <div class="kpi"><span>Azure Past 364 Days</span><b>$19.98</b></div>
+    <div class="kpi"><span>PoRaceUnreal Spend</span><b style="color:var(--ok)">$0.00</b></div>
+    <div class="kpi"><span>Google Cloud Status</span><b><span class="pill nv">NOT VERIFIED</span></b></div>
+  </div>
+
+  <h2>Where the Money Is Going (Azure Past 30 Days)</h2>
+  <table>
+    <thead><tr><th>Resource Group</th><th>Service</th><th class="num">Actual Cost (USD)</th><th class="num">Share</th></tr></thead>
+    <tbody>
+      <tr><td><code>poshared</code></td><td>Foundry Models (Azure AI / OpenAI)</td><td class="num">$4.53</td><td class="num">87.8%</td></tr>
+      <tr><td><code>poshared</code></td><td>Key Vault</td><td class="num">$0.53</td><td class="num">10.3%</td></tr>
+      <tr><td><code>poshared</code></td><td>Storage</td><td class="num">$0.04</td><td class="num">0.8%</td></tr>
+      <tr><td><code>powatch</code></td><td>Storage</td><td class="num">$0.03</td><td class="num">0.6%</td></tr>
+      <tr><td><code>poredomedia</code></td><td>Storage</td><td class="num">$0.01</td><td class="num">0.2%</td></tr>
+      <tr><td><code>poshared</code></td><td>SaaS</td><td class="num">$0.01</td><td class="num">0.2%</td></tr>
+      <tr><td><code>potraffic</code></td><td>Bandwidth</td><td class="num">$0.01</td><td class="num">0.2%</td></tr>
+      <tr><td><code>poraceunreal</code></td><td>Static Web App (Free tier)</td><td class="num">$0.00</td><td class="num">0.0%</td></tr>
+      <tr><td colspan="2"><strong>Total (40 resource-group/service rows)</strong></td><td class="num"><strong>$5.16</strong></td><td class="num"><strong>100%</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Where the Money Is Going (Azure Past 364 Days)</h2>
+  <p class="meta">Azure Cost Management caps single queries at 1 year (364 days used).</p>
+  <table>
+    <thead><tr><th>Resource Group</th><th>Service</th><th class="num">Actual Cost (USD)</th><th class="num">Share</th></tr></thead>
+    <tbody>
+      <tr><td><code>poshared</code></td><td>Foundry Models</td><td class="num">$18.46</td><td class="num">92.4%</td></tr>
+      <tr><td><code>poshared</code></td><td>Key Vault</td><td class="num">$0.88</td><td class="num">4.4%</td></tr>
+      <tr><td><code>poshared</code></td><td>Foundry Tools</td><td class="num">$0.28</td><td class="num">1.4%</td></tr>
+      <tr><td><code>poshared</code></td><td>MS Bing Services</td><td class="num">$0.17</td><td class="num">0.9%</td></tr>
+      <tr><td><code>powatch</code></td><td>Storage</td><td class="num">$0.05</td><td class="num">0.3%</td></tr>
+      <tr><td><code>poshared</code></td><td>Storage</td><td class="num">$0.05</td><td class="num">0.3%</td></tr>
+      <tr><td><code>poshared</code></td><td>SaaS</td><td class="num">$0.03</td><td class="num">0.2%</td></tr>
+      <tr><td><code>poseereview</code></td><td>Azure Monitor</td><td class="num">$0.02</td><td class="num">0.1%</td></tr>
+      <tr><td><code>poredomedia</code></td><td>Storage</td><td class="num">$0.02</td><td class="num">0.1%</td></tr>
+      <tr><td><code>potraffic</code> / <code>popunkoutersoftware</code></td><td>Bandwidth + Storage</td><td class="num">$0.02</td><td class="num">0.1%</td></tr>
+      <tr><td colspan="2"><strong>Total (364 days)</strong></td><td class="num"><strong>$19.98</strong></td><td class="num"><strong>100%</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Streamlining &amp; Cost-Cutting Recommendations</h2>
+  <ul>
+    <li><strong>Keep <code>PoRaceUnreal</code> at $0.00:</strong> Static Web App (<code>swa-poraceunreal</code>) is on the Free tier with zero Azure Functions/OpenAI/Maps API billing — already optimal.</li>
+    <li><strong>Cut Foundry Models spend (~88–92% of bill):</strong> Route non-reasoning/short-text calls to <code>gpt-4.1-nano</code> / <code>gpt-4o-mini</code> (or Azure Batch API at 50% off for offline jobs), add hash caching, and cap tokens per call. For dev/test, substitute Gemini 2.5 Flash-Lite free tier or local models.</li>
+    <li><strong>Reduce Key Vault operations ($0.53/mo, jumped 60% of 364d spend into the last 30d):</strong> Cache secrets in-memory on app startup with a 15–60 min TTL instead of fetching per request.</li>
+    <li><strong>Consolidate idle/duplicate resources:</strong> Audit the <strong>10 Free F1 App Service Plans</strong>, <strong>11 Storage Accounts</strong>, and <strong>2 Container App Environments</strong> (<code>cae-poshared</code>, <code>cae-polocalcompare</code>). Delete unused storage accounts (e.g., <code>stporedomediatest</code> if no longer needed) and ensure <code>ca-unite-tools</code> / <code>ca-polocalcompare-render</code> scale to 0 replicas when idle.</li>
+  </ul>
+
+  <h2>Google Cloud Spend Audit (<code>punkouter27@gmail.com</code>)</h2>
+  <ul>
+    <li><span class="pill nv">NOT VERIFIED</span> <code>gcloud</code> CLI is installed but has <strong>no authenticated credentials</strong> on this machine (<code>No credentialed accounts</code>).</li>
+    <li>To include live GCP spend, run <code>gcloud auth login punkouter27@gmail.com</code> and enable Cloud Billing export to BigQuery (or view the Cloud Console Billing Reports page).</li>
+  </ul>
+</main>
+</body>
+</html>

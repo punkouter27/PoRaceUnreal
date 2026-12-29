@@ -1,7 +1,7 @@
 #pragma once
 
 // Sideline UNITE v4 audience_worm3 actor patrolling beside the race track (RULES.md R6-R14, R15, R19, R26, R41, R46).
-// Runs its own MuJoCo 4.1.0 simulation at the contract physics (0.005 s, decimation 4, implicitfast, Newton) so the
+// Runs its own MuJoCo 4.2.0 simulation at the contract physics (0.005 s, decimation 4, implicitfast, Newton) so the
 // frozen track XMLs (0.004 s, Euler, 1 iteration) keep regression parity untouched. Renders Chaos-free static mesh
 // primitives directly from d->geom_xpos / d->geom_xmat via URLab's MjUtils conversion.
 

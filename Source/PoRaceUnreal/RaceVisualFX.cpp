@@ -57,7 +57,7 @@ void URaceVisualFXComponent::BeginPlay()
 		return Comp;
 	};
 
-	DustISM = MakeISM(TEXT("FX_DustPlumes"), Sphere, FLinearColor(0.86f, 0.80f, 0.72f, 0.65f), DustMat);
+	DustISM = MakeISM(TEXT("FX_DustPlumes"), Sphere, FLinearColor(0.46f, 0.43f, 0.45f, 0.55f), DustMat);
 	SparkISM = MakeISM(TEXT("FX_CollisionSparks"), Cube, FLinearColor(1.0f, 0.72f, 0.16f, 1.0f), SparkMat);
 	MarkerISM = MakeISM(TEXT("FX_TelemetryMarkers"), Sphere, FLinearColor(0.08f, 0.85f, 1.0f, 0.9f), MarkerMat);
 	ScuffISM = MakeISM(TEXT("FX_ScuffDecals"), Cube, FLinearColor(0.07f, 0.06f, 0.07f, 0.7f), ScuffMat);
@@ -127,10 +127,10 @@ void URaceVisualFXComponent::UpdateParticles(float DeltaSeconds)
 		if (P.Age >= P.Life) { P.bActive = false; continue; }
 		P.Pos += P.Vel * DeltaSeconds;
 		P.Vel *= FMath::Max(0.f, 1.f - 2.2f * DeltaSeconds);
-		P.Pos.Z += 35.f * DeltaSeconds;
+		P.Pos.Z += 14.f * DeltaSeconds;
 		const float U = P.Age / P.Life;
 		const float S = P.BaseScale * (0.6f + 1.8f * U) * (1.f - U * 0.6f);
-		DustISM->AddInstance(FTransform(FRotator::ZeroRotator, P.Pos, FVector(S)), true);
+		DustISM->AddInstance(FTransform(FRotator::ZeroRotator, P.Pos, FVector(S, S, S * 0.45f)), true);
 	}
 	for (FParticleSlot& P : SparkPool)
 	{
@@ -278,10 +278,10 @@ void URaceVisualFXComponent::UpdateFX(float DeltaSeconds, const FRaceHud& Hud, c
 				{
 					LastRipplePosUE = FVector(R.PosUE.X, R.PosUE.Y, 0.f);
 					LastRippleTime = SimTime;
-					if (R.FootSlipSpeed > 0.6f && FMath::FRand() < 0.35f)
+					if (R.Speed > 0.45f && R.FootSlipSpeed > 0.8f && FMath::FRand() < 0.20f)
 					{
-						SpawnDust(FVector(R.PosUE.X, R.PosUE.Y, 6.f), FVector(FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-40.f, 40.f), 15.f),
-							0.12f + TrackWetness * 0.08f, FMath::FRandRange(0.35f, 0.75f));
+						SpawnDust(FVector(R.PosUE.X, R.PosUE.Y, 2.5f), FVector(FMath::FRandRange(-35.f, 35.f), FMath::FRandRange(-35.f, 35.f), 10.f),
+							0.025f + TrackWetness * 0.015f, FMath::FRandRange(0.25f, 0.48f));
 					}
 					if (ScuffAccum > 0.18f && ScuffISM)
 					{

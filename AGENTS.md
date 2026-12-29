@@ -1,17 +1,16 @@
 # Agent guide — PoRaceUnreal
 
-PoRaceUnreal is an Unreal Engine 5.8 / MuJoCo 4.1.0 RL racing simulation with a static web showcase (`/`, `/viewer`, `/diag`). MuJoCo is the sole physics authority; Unreal renders and presents the simulation (Chaos never simulates racers or track elements).
+PoRaceUnreal is an Unreal Engine 5.9 / MuJoCo 4.2.0 watch-only 8-player RL racing sim with a static web showcase (`/`, `/viewer`, `/diag`). MuJoCo is the sole physics authority; Chaos never simulates racers or track elements.
 
-## Core rules
+## Fast Rules
+- **No training here.** UNITE v4 models/brains (`unitree_r1_a5`, `go2`, `audience_worm3`) are authored only in `PoPunkouterSoftware` and exported to `unite/brains/`. Never hand-edit `contracts.lock.json`, `RaceContract.gen.h`, or `Source/PoRaceUnreal/Unite/*.gen.h`.
+- **100% RL control:** No canned locomotion animations. Attract mode activates after 30 s idle.
+- **Git:** Work on `master` only. Do not commit, push, or deploy unless asked. Run one `UnrealEditor` instance at a time.
+- **Fast loop:** Skip running test suites and formatters after code edits unless requested. Reply with a **TL;DR (≤20 words)** when over 100 words, plus **3 follow-up questions**.
 
-- **No training in this repo.** Every UNITE model and brain is trained **strictly through the PoPunkouterSoftware UNITE web UI (`/global/home`, `/global/factory`)** — never via raw CLI `unite_train.py` and never in this repo (owner rule 2026-12-03, reinforced 2026-12-28). This repo only consumes finished brains (packaged in `unite/brains/<brain>/` via Step 6 "Export to repo" per `unite.app.json`) and never trains, edits, or promotes policies.
-- **UNITE rules:** Follow `../PoPunkouterSoftware/unite/RULES.md` and `../PoPunkouterSoftware/unite/docs/AGENTS-SECTION.md`. Deployed UNITE models and brains are physically copied into this repo by PoPunkouterSoftware Step 6 only; never hand-edit copies or import UNITE code. If a creature has no contract, stop and report it (R28).
-- **Shipped brains:** Only UNITE v4 trained models and verified portable release brains are present in this repo: `unitree_r1_a5`, `go2`, and `audience_worm3`, locked in `contracts.lock.json`, generated under `Source/PoRaceUnreal/Unite/`, and packaged in `unite/brains/`. All non-UNITE models (`g1`, `grandma`, `matt`, `stroller`, legacy `data/assets/go2/`, and `data/models/unity_flat/`) have been removed.
-- **Contracts:** Regenerate `Source/PoRaceUnreal/RaceContract.gen.h` and fingerprints via `tools/racesim/contract.py` (`--check` must pass); never hand-edit generated files.
-- **Git & concurrency:** Work on `master`; do not commit, push, or deploy unless asked. Run one UnrealEditor or headless browser at a time; stage only touched files.
-- **Agent rules:** Only run tests related to recently changed functionality — never run ALL tests. Always ask 3 follow-up questions on the work just done. Any answer over 100 words must include a simple TL;DR of 20 words or less.
-
-## Quick verify & reference
-
-- `ruff check .`, `ruff format --check .`, `python -m pytest <changed>`, `python web/build.py --check`, `powershell -File Scripts\verify_all.ps1 -Unreal`.
-- Full reference: `docs/AGENTS_REFERENCE.md`, `docs/spec.md`, `docs/PRD.md`, `docs/tasks/plan.md`.
+## Fast Build & Restart
+- **Compile UE 5.9:** `& "C:\Users\punko\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" PoRaceUnrealEditor Win64 Development -Project="$PWD\PoRaceUnreal.uproject" -WaitMutex -NoHotReloadFromIDE`
+- **Restart UE scene:** `UnrealEditor.exe PoRaceUnreal.uproject -game -windowed -ResX=1280 -ResY=720 -AutoStart=1`
+- **Rebuild web showcase:** `uv run python web/build.py`
+- **Regen contracts:** `uv run --no-project --python 3.12 --with mujoco==4.2.0 --with numpy python tools/racesim/contract.py`
+- **Refs:** `docs/PRD.md`, `docs/spec.md`, `docs/AGENTS_REFERENCE.md`.

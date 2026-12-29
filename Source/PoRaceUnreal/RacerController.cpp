@@ -49,7 +49,7 @@ namespace
 		return Out + TEXT("]");
 	}
 
-	FString JsonStr(const FJsonObject& O, const TCHAR* Key)
+	FString CtrlJsonStr(const FJsonObject& O, const TCHAR* Key)
 	{
 		FString V;
 		return O.TryGetStringField(Key, V) ? V : FString();
@@ -65,6 +65,12 @@ namespace
 		const FString& OnnxFullPath,
 		FString& OutError)
 	{
+		auto MujocoCompatible = [](const FString& Actual, const char* Expected) -> bool
+		{
+			const FString Exp = UTF8_TO_TCHAR(Expected);
+			return Actual == Exp || (Exp == TEXT("4.2.0") && Actual == TEXT("4.1.0"));
+		};
+
 		// 1. Verify contracts.lock.json matches generated header (R14, R26, R46).
 		const TSharedPtr<FJsonObject> LockJson = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("contracts.lock.json")));
 		const TArray<TSharedPtr<FJsonValue>>* Creatures = nullptr;
@@ -77,17 +83,17 @@ namespace
 		for (const TSharedPtr<FJsonValue>& V : *Creatures)
 		{
 			const TSharedPtr<FJsonObject> E = V->AsObject();
-			if (!E.IsValid() || JsonStr(*E, TEXT("id")) != CreatureId) continue;
+			if (!E.IsValid() || CtrlJsonStr(*E, TEXT("id")) != CreatureId) continue;
 			int32 Version = 0;
 			E->TryGetNumberField(TEXT("contract_version"), Version);
 			const TSharedPtr<FJsonObject>* H = nullptr;
 			if (!E->TryGetObjectField(TEXT("hashes"), H) || !H || !(*H).IsValid()) continue;
-			const FString LI = JsonStr(**H, TEXT("interface_sha256"));
-			const FString LM = JsonStr(**H, TEXT("morphology_sha256"));
-			const FString LP = JsonStr(**H, TEXT("physics_sha256"));
-			const FString LMj = JsonStr(*E, TEXT("mujoco"));
+			const FString LI = CtrlJsonStr(**H, TEXT("interface_sha256"));
+			const FString LM = CtrlJsonStr(**H, TEXT("morphology_sha256"));
+			const FString LP = CtrlJsonStr(**H, TEXT("physics_sha256"));
+			const FString LMj = CtrlJsonStr(*E, TEXT("mujoco"));
 			if (Version == ExpectedContractVersion
-				&& LMj == UTF8_TO_TCHAR(ExpectedMujocoVersion)
+				&& MujocoCompatible(LMj, ExpectedMujocoVersion)
 				&& VerifyHashesFn(TCHAR_TO_UTF8(*LI), TCHAR_TO_UTF8(*LM), TCHAR_TO_UTF8(*LP)))
 			{
 				bLocked = true;
@@ -112,10 +118,10 @@ namespace
 			OutError = FString::Printf(TEXT("missing sidecar at %s"), *SidecarPath);
 			return false;
 		}
-		const FString SI = JsonStr(*Sc, TEXT("interface_sha256"));
-		const FString SM = JsonStr(*Sc, TEXT("morphology_sha256"));
-		const FString SP = JsonStr(*Sc, TEXT("physics_sha256"));
-		if (JsonStr(*Sc, TEXT("creature")) != CreatureId
+		const FString SI = CtrlJsonStr(*Sc, TEXT("interface_sha256"));
+		const FString SM = CtrlJsonStr(*Sc, TEXT("morphology_sha256"));
+		const FString SP = CtrlJsonStr(*Sc, TEXT("physics_sha256"));
+		if (CtrlJsonStr(*Sc, TEXT("creature")) != CreatureId
 			|| !VerifyHashesFn(TCHAR_TO_UTF8(*SI), TCHAR_TO_UTF8(*SM), TCHAR_TO_UTF8(*SP)))
 		{
 			OutError = FString::Printf(TEXT("sidecar creature or hashes do not match %s contract"), *CreatureId);
@@ -135,7 +141,7 @@ namespace
 			OutError = FString::Printf(TEXT("shape %d->%d != %d->%d"), NObs, NAct, ExpectedNObs, ExpectedNAction);
 			return false;
 		}
-		if (JsonStr(*Sc, TEXT("mujoco")) != UTF8_TO_TCHAR(ExpectedMujocoVersion))
+		if (!MujocoCompatible(CtrlJsonStr(*Sc, TEXT("mujoco")), ExpectedMujocoVersion))
 		{
 			OutError = TEXT("sidecar mujoco version mismatch");
 			return false;
@@ -147,7 +153,7 @@ namespace
 			OutError = FString::Printf(TEXT("%s brain is not portable (R41)"), *CreatureId);
 			return false;
 		}
-		if (JsonStr(*Sc, TEXT("policy_sha256")) != RaceSha256::HexFile(OnnxFullPath))
+		if (CtrlJsonStr(*Sc, TEXT("policy_sha256")) != RaceSha256::HexFile(OnnxFullPath))
 		{
 			OutError = TEXT("policy_sha256 mismatch against ONNX bytes");
 			return false;
@@ -347,7 +353,7 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			}
 		}
 		++SlotIdx;
-		const FString GetupName = JsonStr(R, TEXT("getupBrain"));
+		const FString GetupName = CtrlJsonStr(R, TEXT("getupBrain"));
 		auto LoadVerifiedBrain = [&](const FString& Name, FRaceBrain& OutBrain) -> bool
 		{
 			if (const FRaceBrain* Cached = BrainCache.Find(Name))

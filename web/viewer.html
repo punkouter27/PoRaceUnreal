@@ -17,8 +17,15 @@
     <a href="/viewer">Viewer</a>
     <a href="/diag">Status</a>
     <a href="%%REPO%%" rel="noopener">Source</a>
+    <span class="bar__email">punkouter27@gmail.com</span>
+    <button type="button" id="btn-settings" class="bar__gear" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings-popover" onclick="const p=document.getElementById('settings-popover');const o=p.dataset.open!=='true';p.dataset.open=String(o);this.setAttribute('aria-expanded',String(o));">&#9881;</button>
   </nav>
 </header>
+<aside id="settings-popover" class="settings-popover" data-open="false" aria-label="Settings">
+  <h3 class="settings-popover__title">Settings</h3>
+  <button type="button" class="settings-btn" onclick="document.getElementById('play').click()">Play / Pause Replay</button>
+  <button type="button" class="settings-btn" onclick="document.getElementById('overlayBtn').click()">Toggle Diagnostics (Tab)</button>
+</aside>
 <main class="viewer" id="stage">
   <h1 class="sr-only">Policy viewer</h1>
   <canvas id="view" aria-label="Side view of the recorded race, drawn from MuJoCo body positions"></canvas>
@@ -39,7 +46,7 @@
       <p>What is measured: FPS = frames this page draws per second. Inference latency = the brain's ONNX run by
         onnxruntime-web (WASM, 1 thread) on this device's CPU, mean of the last 60 control steps, fed the recorded
         observation; "policy vs recorded" = max |action &minus; recorded action|. Reward: the recordings store none, so
-        this is a proxy, metres travelled since the start. No physics runs here: the bodies replay a CPU MuJoCo 4.1.0
+        this is a proxy, metres travelled since the start. No physics runs here: the bodies replay a CPU MuJoCo 4.2.0
         rollout (Python reference sim, not the Unreal game, not a real robot). Training is not done in this app: brains
         are trained centrally with UNITE and only loaded here.</p>
     </details>
