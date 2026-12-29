@@ -59,6 +59,42 @@
         "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
         "interface_sha256_16": "ed66b813010c41c6"
       }
+    },
+    {
+      "id": "racing_greyhound",
+      "contract_version": 4,
+      "path": "PoPunkouterSoftware/unite/creatures/racing_greyhound/contract.json",
+      "n_obs": 67,
+      "n_action": 12,
+      "control_dt": 0.02,
+      "decimation": 4,
+      "timestep": 0.005,
+      "mujoco": "4.1.0",
+      "hardware": false,
+      "hashes": {
+        "interface_sha256": "0d5d212b0c376006a9b5c73031abe0d20674b2bef35768beb08b6fd3effa5026",
+        "morphology_sha256": "ab7bccc5c92fc656c9d86eadbcbf952f2fae9cec0406051791f650ef5e5ee657",
+        "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+        "interface_sha256_16": "0d5d212b0c376006"
+      }
+    },
+    {
+      "id": "racing_cheetah",
+      "contract_version": 4,
+      "path": "PoPunkouterSoftware/unite/creatures/racing_cheetah/contract.json",
+      "n_obs": 67,
+      "n_action": 12,
+      "control_dt": 0.02,
+      "decimation": 4,
+      "timestep": 0.005,
+      "mujoco": "4.1.0",
+      "hardware": false,
+      "hashes": {
+        "interface_sha256": "a12006bdd59db936524e55e965364b7679a1ac29062e40abb5821da46ba19bec",
+        "morphology_sha256": "fc7548b1de658c8cb38707ebdf44aa0970b3399288bcbe896ffdadfdc55c179e",
+        "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+        "interface_sha256_16": "a12006bdd59db936"
+      }
     }
   ],
   "envelope": {

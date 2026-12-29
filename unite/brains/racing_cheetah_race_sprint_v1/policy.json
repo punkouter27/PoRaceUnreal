@@ -1,0 +1,33 @@
+{
+  "policy_name": "policy",
+  "creature": "racing_cheetah",
+  "n_obs": 67,
+  "n_action": 12,
+  "opset": 17,
+  "input": "obs[1, 67]",
+  "output": "actions[1, 12]",
+  "interface_sha256": "a12006bdd59db936524e55e965364b7679a1ac29062e40abb5821da46ba19bec",
+  "interface_sha256_16": "a12006bdd59db936",
+  "morphology_sha256": "fc7548b1de658c8cb38707ebdf44aa0970b3399288bcbe896ffdadfdc55c179e",
+  "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+  "policy_sha256": "f241bcb47d7be5e4a6990ee5d1ba0b210638c38531b21d0689163ba2dc08760e",
+  "mujoco": "4.1.0",
+  "contract_version": 4,
+  "unite_version": "v4.0",
+  "contract_path": "PoPunkouterSoftware/unite/creatures/racing_cheetah/contract.json",
+  "status": "conforming",
+  "training_card": "policy.training.json",
+  "training_card_sha256": "160fc72d04c92e1e9b75c860cece2464d232917b172b2729a4f512cb24dee36f",
+  "envelope_version": 6,
+  "envelope_sha256_16": "e596a4b47a4d360a",
+  "tier": "release",
+  "skill": "run",
+  "scope": "portable",
+  "ready": true,
+  "not_ready_reasons": [],
+  "portable": true,
+  "robot_ready": false,
+  "not_robot_ready_reasons": [
+    "tier 'release' is not 'robot'; a physical robot needs tier robot (R43)"
+  ]
+}

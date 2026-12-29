@@ -1,0 +1,44 @@
+{
+  "creature": "racing_cheetah",
+  "model_sha256": "6947554924762f3b2e6f05ea49dc4b250c6e26b5ced2017af119ec8f52e2dc6b",
+  "interface_sha256_16": "a12006bdd59db936",
+  "morphology_sha256_16": "fc7548b1de658c8c",
+  "physics_sha256_16": "1a51633ee6bd284b",
+  "files": [
+    {
+      "path": "contract.json",
+      "sha256": "1a8f4d63518ded7e3de606fa66f89d083a0ad548e6648988676645e6fd434e99",
+      "bytes": 25783
+    },
+    {
+      "path": "creature.xml",
+      "sha256": "cc9d13ce539c3bc4cfd094d9ba1a9c22eac814d6fb2ff791b7b36dfab5eb6aea",
+      "bytes": 9854
+    },
+    {
+      "path": "golden_role_obs.npz",
+      "sha256": "44e62c9571055a59b9da4e61e8533eadf6dc39e3e2ffa98f7dc048f42f625776",
+      "bytes": 77568
+    },
+    {
+      "path": "import/import.json",
+      "sha256": "df323163924e2f1900e8a7b8204a529175ad771a6f529768248c412d6dc6b92c",
+      "bytes": 1598
+    },
+    {
+      "path": "import/source.xml",
+      "sha256": "beeb9f796209d5cfbf93206a2bf85d9b64506131e3182800356f0d85f9518e95",
+      "bytes": 9546
+    },
+    {
+      "path": "role_map.json",
+      "sha256": "9510f8d0aa1c66260249f901fc380c499b8bdcc68e12913a995a702e4112282b",
+      "bytes": 563
+    },
+    {
+      "path": "scene.xml",
+      "sha256": "7c5a5acb4776ce0f1bb5d1a374330b54858767d65dd6d0d0631c77b16da07514",
+      "bytes": 1043
+    }
+  ]
+}

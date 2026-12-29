@@ -1,0 +1,44 @@
+{
+  "creature": "racing_greyhound",
+  "model_sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
+  "interface_sha256_16": "0d5d212b0c376006",
+  "morphology_sha256_16": "ab7bccc5c92fc656",
+  "physics_sha256_16": "1a51633ee6bd284b",
+  "files": [
+    {
+      "path": "contract.json",
+      "sha256": "f9b646bed412701562ba32a2c4de3605582c51e57094f6231966a9525b251d82",
+      "bytes": 23364
+    },
+    {
+      "path": "creature.xml",
+      "sha256": "57ffef71297989e47f0ccfd274f628003e3beb97980b19bfea72909309341019",
+      "bytes": 9312
+    },
+    {
+      "path": "golden_role_obs.npz",
+      "sha256": "ebbb9c1c019179211fb8219207621db4ed17934a57f048ed09d1522106e3b5e0",
+      "bytes": 70953
+    },
+    {
+      "path": "import/import.json",
+      "sha256": "608981d3ba281dfcd7e395173686cfce7c6168920cb732371340911624c98dac",
+      "bytes": 1476
+    },
+    {
+      "path": "import/source.xml",
+      "sha256": "c00fa974a3c3228bc27716fd40c14376770f83da0038787f75202dc593dbe8c9",
+      "bytes": 8995
+    },
+    {
+      "path": "role_map.json",
+      "sha256": "92a51fed12e884953b6f8409741b7b915e01a7010a56b63f9765d4e1060dbfcd",
+      "bytes": 506
+    },
+    {
+      "path": "scene.xml",
+      "sha256": "0b3ed4ff5e0bbd522c0fefba48cac90a0bd8995407841d6797f6b4cafdae8cdf",
+      "bytes": 1042
+    }
+  ]
+}
