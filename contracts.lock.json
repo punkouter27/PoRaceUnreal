@@ -131,6 +131,24 @@
         "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
         "interface_sha256_16": "44e72a469e502288"
       }
+    },
+    {
+      "id": "racing_beetle_bot",
+      "contract_version": 4,
+      "path": "PoPunkouterSoftware/unite/creatures/racing_beetle_bot/contract.json",
+      "n_obs": 91,
+      "n_action": 18,
+      "control_dt": 0.02,
+      "decimation": 4,
+      "timestep": 0.005,
+      "mujoco": "4.1.0",
+      "hardware": false,
+      "hashes": {
+        "interface_sha256": "d1719911d5ce54b90989267da72b9fdcaefa6822f3129530708cb4936291534e",
+        "morphology_sha256": "276bb2bc36cc256070f56eeb71c8570505953054bf00ee574fa86df56ab8507c",
+        "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+        "interface_sha256_16": "d1719911d5ce54b9"
+      }
     }
   ],
   "envelope": {

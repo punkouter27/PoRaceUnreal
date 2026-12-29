@@ -1,0 +1,44 @@
+{
+  "creature": "racing_beetle_bot",
+  "model_sha256": "9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522",
+  "interface_sha256_16": "d1719911d5ce54b9",
+  "morphology_sha256_16": "276bb2bc36cc2560",
+  "physics_sha256_16": "1a51633ee6bd284b",
+  "files": [
+    {
+      "path": "contract.json",
+      "sha256": "9fa5b1b2ae152e2b8e0b59fb03fdec751f99e4fb76f931a8a4dc1db2328dc5f6",
+      "bytes": 31922
+    },
+    {
+      "path": "creature.xml",
+      "sha256": "8c90bb9fda26f7e7e9624a8612b5dececad60f7b31b626b6e570cf866e91459f",
+      "bytes": 11996
+    },
+    {
+      "path": "golden_role_obs.npz",
+      "sha256": "a59cbc84c3dfce474cebedff5187c612ea3b3a31a3e7e52eae64e10a0c0e440f",
+      "bytes": 96194
+    },
+    {
+      "path": "import/import.json",
+      "sha256": "996cba9b255cd4d56ad72cf39bb4fe9dc71eefd84fca98a3387e952f40d8040e",
+      "bytes": 1527
+    },
+    {
+      "path": "import/source.xml",
+      "sha256": "64dc8ecd0cf88d8d496e063c672262621d58723ef40fe7fbab124e072e004069",
+      "bytes": 11690
+    },
+    {
+      "path": "role_map.json",
+      "sha256": "69114e4867359314c9786511cb3da660a62430ec57feeb1b724fbcc03ce6699f",
+      "bytes": 677
+    },
+    {
+      "path": "scene.xml",
+      "sha256": "77ccc287cb4d5c34f832bb5f22cb950218b176615785dce53b824f1ed3b27eb9",
+      "bytes": 1057
+    }
+  ]
+}

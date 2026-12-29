@@ -769,6 +769,57 @@
       "robot_ready": false,
       "morphology_sha256_16": "5ee9d853a1495a33",
       "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+    },
+    {
+      "name": "racing_beetle_bot_crash_recovery_v1",
+      "path": "unite/brains/racing_beetle_bot_crash_recovery_v1/policy.onnx",
+      "app": "UNITE",
+      "creature": "racing_beetle_bot",
+      "skill": "self_right_beetle",
+      "tier": "release",
+      "n_obs": 91,
+      "n_action": 18,
+      "interface_sha256_16": "d1719911d5ce54b9",
+      "policy_sha256": "3f2901c1205bee7f15605dd287f9e682ec309cc8bcbac9c827ac160311737250",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "276bb2bc36cc2560",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+    },
+    {
+      "name": "racing_beetle_bot_grid_stand_v1",
+      "path": "unite/brains/racing_beetle_bot_grid_stand_v1/policy.onnx",
+      "app": "UNITE",
+      "creature": "racing_beetle_bot",
+      "skill": "stand",
+      "tier": "release",
+      "n_obs": 91,
+      "n_action": 18,
+      "interface_sha256_16": "d1719911d5ce54b9",
+      "policy_sha256": "66d544a23479ec8160c8c087e93892268e592cde17dcbe97dc04246cbe0986ff",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "276bb2bc36cc2560",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+    },
+    {
+      "name": "racing_beetle_bot_track_sprint_v1",
+      "path": "unite/brains/racing_beetle_bot_track_sprint_v1/policy.onnx",
+      "app": "UNITE",
+      "creature": "racing_beetle_bot",
+      "skill": "walk",
+      "tier": "release",
+      "n_obs": 91,
+      "n_action": 18,
+      "interface_sha256_16": "d1719911d5ce54b9",
+      "policy_sha256": "91fe49e2c01207d81deee467f22f98cebf5ba7cd8757869fe6ce728edf104da7",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "276bb2bc36cc2560",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
     }
   ]
 }
