@@ -88,6 +88,24 @@
       "deployed_at": "2026-12-29T15:09:40Z",
       "source_commit": "bf2d644b78be25bbdf4e6bf1bf955e2db52ed413",
       "source_dirty": true
+    },
+    "robot_ostrich_racer": {
+      "model_sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+      "interface_sha256_16": "ee5b0991dc411de3",
+      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "files": 7,
+      "brains": [
+        "robot_ostrich_racer_aero_lean_v1",
+        "robot_ostrich_racer_bump_balance_v1",
+        "robot_ostrich_racer_crash_recovery_v1",
+        "robot_ostrich_racer_finish_cheer_v1",
+        "robot_ostrich_racer_grid_stand_v1",
+        "robot_ostrich_racer_track_sprint_v1"
+      ],
+      "deployed_at": "2026-12-29T21:00:11Z",
+      "source_commit": "58a55782a8e254a4db9dfd229c107cb38fa117eb",
+      "source_dirty": false
     }
   },
   "data": {

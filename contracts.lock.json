@@ -95,6 +95,24 @@
         "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
         "interface_sha256_16": "a12006bdd59db936"
       }
+    },
+    {
+      "id": "robot_ostrich_racer",
+      "contract_version": 4,
+      "path": "PoPunkouterSoftware/unite/creatures/robot_ostrich_racer/contract.json",
+      "n_obs": 63,
+      "n_action": 11,
+      "control_dt": 0.02,
+      "decimation": 4,
+      "timestep": 0.005,
+      "mujoco": "4.1.0",
+      "hardware": false,
+      "hashes": {
+        "interface_sha256": "ee5b0991dc411de39007aab374d86d523a8e40c27d5b0164f37855d347a586fa",
+        "morphology_sha256": "0cfa51fc3f068d514f280a30b2ea41f99b9f662c76a753463c6e252a2f3d6959",
+        "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+        "interface_sha256_16": "ee5b0991dc411de3"
+      }
     }
   ],
   "envelope": {

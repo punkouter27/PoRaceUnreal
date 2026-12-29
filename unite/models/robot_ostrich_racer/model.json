@@ -1,0 +1,44 @@
+{
+  "creature": "robot_ostrich_racer",
+  "model_sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
+  "interface_sha256_16": "ee5b0991dc411de3",
+  "morphology_sha256_16": "0cfa51fc3f068d51",
+  "physics_sha256_16": "1a51633ee6bd284b",
+  "files": [
+    {
+      "path": "contract.json",
+      "sha256": "1a0df1512cd2e63fe4ace8a3d398347aa72ac672f498cecccac1522933645e53",
+      "bytes": 21641
+    },
+    {
+      "path": "creature.xml",
+      "sha256": "24d996167821057f29627b8010d8f0ac523fef4fd9664ccf06e92f9acca7c9e5",
+      "bytes": 8867
+    },
+    {
+      "path": "golden_role_obs.npz",
+      "sha256": "3a083402f4f6ed685f82a101efe029bb4737e6bdfc4d90ba72d77b5ef5048459",
+      "bytes": 67497
+    },
+    {
+      "path": "import/import.json",
+      "sha256": "db8868fdefc2d8dc580ebf9b259bfb2cbc90d3cd481af56455023a288e4c1ef5",
+      "bytes": 1519
+    },
+    {
+      "path": "import/source.xml",
+      "sha256": "2a6aafe98e6da1182b199383521e2fbb1d5cefbbae678b14be17f446f495a87c",
+      "bytes": 8543
+    },
+    {
+      "path": "role_map.json",
+      "sha256": "7e38ad4f4a22fd0231ba7741a01e03967bc5fc76d39ea57dd91bae203530f7f5",
+      "bytes": 551
+    },
+    {
+      "path": "scene.xml",
+      "sha256": "f71bbe9796558f5f94a8a8710d463922dcdac00937d170cb1d74bbd2ff87d9d5",
+      "bytes": 1047
+    }
+  ]
+}
