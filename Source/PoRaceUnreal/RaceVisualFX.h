@@ -25,7 +25,7 @@ struct FRaceWeatherState
 {
 	FString Condition = TEXT("clear");
 	float Wetness = 0.15f;
-	float FogDensity = 0.004f;
+	float FogDensity = 0.0006f;
 	float SunElevationDeg = 22.f;
 };
 
@@ -38,10 +38,10 @@ public:
 	URaceVisualFXComponent();
 
 	UPROPERTY(EditAnywhere, Category = "PoRace|FX")
-	bool bShowRibbons = true;
+	bool bShowRibbons = false;
 
 	UPROPERTY(EditAnywhere, Category = "PoRace|FX")
-	bool bShowTorqueXRay = true;
+	bool bShowTorqueXRay = false;
 
 	UPROPERTY(EditAnywhere, Category = "PoRace|FX")
 	bool bShowParticles = true;

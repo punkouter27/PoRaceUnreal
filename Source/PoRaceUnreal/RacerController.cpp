@@ -196,7 +196,7 @@ namespace
 		return VerifyUniteSidecar(UTF8_TO_TCHAR(UniteContract_go2::kCreature), OnnxFullPath, OutError);
 	}
 
-	void ClampCommandLimitsFromTrainingCard(const FString& BrainName, double& InOutCruise, double& InOutMaxYaw)
+	void ClampCommandLimitsFromTrainingCard(const FString& BrainName, double& InOutCruise, double& InOutMaxYaw, double& InOutMaxLat)
 	{
 		const FString CardPath = FPaths::ConvertRelativePathToFull(
 			FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.training.json"), *BrainName)));
@@ -211,6 +211,12 @@ namespace
 		{
 			const double VxMax = (*VxArr)[1]->AsNumber();
 			if (VxMax > 0.0) InOutCruise = FMath::Min(InOutCruise, VxMax);
+		}
+		const TArray<TSharedPtr<FJsonValue>>* VyArr = nullptr;
+		if ((*RangesObj)->TryGetArrayField(TEXT("vy"), VyArr) && VyArr && VyArr->Num() >= 2)
+		{
+			const double VyMax = (*VyArr)[1]->AsNumber();
+			if (VyMax > 0.0) InOutMaxLat = FMath::Min(InOutMaxLat, VyMax);
 		}
 		const TArray<TSharedPtr<FJsonValue>>* WzArr = nullptr;
 		if ((*RangesObj)->TryGetArrayField(TEXT("wz"), WzArr) && WzArr && WzArr->Num() >= 2)
@@ -281,17 +287,18 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 	uint64 Seed = (uint64)(FDateTime::Now().GetTicks() & 0xFFFF);
 	if (Opt(TEXT("Seed"), S) && FCString::Atoi64(*S) >= 0) Seed = (uint64)FCString::Atoi64(*S);
 	RequestedLaps = Opt(TEXT("Laps"), S) ? FCString::Atoi(*S) : 0;
+	if (RequestedLaps <= 0 && !bTest) RequestedLaps = 1;
 	const double FlipAt = Opt(TEXT("RaceFlipAt"), S) ? FCString::Atod(*S) : -1.0;
 	TArray<FString> Want;	// Racers=blue,matt: who is on the grid (default every racer of the track model)
 	if (Opt(TEXT("Racers"), S)) S.ToLower().ParseIntoArray(Want, TEXT(","));
 	TArray<FString> RequestedSlots;	// Slots=b0,b1,...: optional per-slot UNITE brain override from 8-slot menu
 	if (Opt(TEXT("Slots"), S)) S.ParseIntoArray(RequestedSlots, TEXT(","));
-	// interactive defaults: a racer intro of 2.5 s per racer and the race called 60 s after the winner; a race test has
-	// neither unless asked (the reference races and their results stay as they were)
-	IntroSeconds = Opt(TEXT("Intro"), S) ? FCString::Atod(*S) : -1.0;	// < 0: 2.5 s per racer, or 0 in a test
-	const double Window = Opt(TEXT("FinishWindow"), S) ? FCString::Atod(*S) : bTest ? 0.0 : 60.0;
+	// Skip pre-race intros by default (use -Intro=<sec> to opt in). Interactive races finish in <1 minute:
+	// 6 s post-winner finish window and 52 s limit (tests keep 0 s window and 600 s limit).
+	IntroSeconds = Opt(TEXT("Intro"), S) ? FCString::Atod(*S) : -1.0;
+	const double Window = Opt(TEXT("FinishWindow"), S) ? FCString::Atod(*S) : bTest ? 0.0 : 6.0;
 	bExplicitLimit = Opt(TEXT("RaceLimit"), S);
-	const double Limit = bExplicitLimit ? FCString::Atod(*S) : 600.0;
+	const double Limit = bExplicitLimit ? FCString::Atod(*S) : bTest ? 600.0 : 52.0;
 	Rules.FinishWindowSteps = FMath::RoundToInt64(Window / FRaceRules::Dt);
 	Rules.LimitSteps = FMath::RoundToInt64(Limit / FRaceRules::Dt);
 	// Slice 5: tactics on unless -NoTactics; the yellow flag on in interactive races, in a test only with -YellowFlag
@@ -315,6 +322,12 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 
 	// the training numbers over URLab's rebuild: options, the world, then every racer's body (RaceModel.h)
 	RaceModel::ApplyOptions(m, *Fp->GetObjectField(TEXT("option")));
+	m->opt.gravity[0] = 0.0;
+	m->opt.gravity[1] = 0.0;
+	m->opt.gravity[2] = -9.81;
+	UE_LOG(LogRace, Display, TEXT("physics options: dt=%.4fs (%.0f Hz), gravity=(%.2f, %.2f, %.2f), impratio=%g"),
+		m->opt.timestep, m->opt.timestep > 0.0 ? 1.0 / m->opt.timestep : 0.0,
+		m->opt.gravity[0], m->opt.gravity[1], m->opt.gravity[2], m->opt.impratio);
 	int32 Missing = RaceModel::ApplyNumbers(m, *Fp->GetObjectField(TEXT("world")), FString());
 	TMap<FString, TSharedPtr<FJsonObject>> Creatures;
 	Rules.Entries.Reset();
@@ -434,8 +447,10 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		E.Name = Name;
 		E.Color = Color(R, TEXT("color"));
 		E.Cruise = R.GetNumberField(TEXT("cruise"));
+		if (!bTest && LocoName == TEXT("r1_run_v2")) E.Cruise = FMath::Max(E.Cruise, 1.05);
 		E.MaxYaw = R.GetNumberField(TEXT("maxYawRate"));
-		ClampCommandLimitsFromTrainingCard(LocoName, E.Cruise, E.MaxYaw);
+		E.MaxLat = FRaceRules::MaxLateral;
+		ClampCommandLimitsFromTrainingCard(LocoName, E.Cruise, E.MaxYaw, E.MaxLat);
 		E.bUsesUnstick = R.GetBoolField(TEXT("usesUnstick"));
 		Card->TryGetBoolField(TEXT("holdsHeadingAtRest"), E.bHoldsHeading);
 		Card->TryGetNumberField(TEXT("impratio"), E.ImpRatio);
@@ -453,7 +468,8 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 	const FString Bound = RaceModel::Save(m, *FString::Printf(TEXT("model_bound_%s.mjb"), *TrackId));	// per track: parallel race tests
 	Rules.Seed = Seed;
 	Rules.FlipAt = FlipAt;
-	const double Intro = IntroSeconds >= 0.0 ? IntroSeconds : bTest ? 0.0 : 2.5 * Rules.Entries.Num();
+	Rules.StartOffset = (!bTest && RequestedLaps == 1) ? FMath::Max(0.0, Rules.Track.Length - 42.0) : 0.0;
+	const double Intro = IntroSeconds >= 0.0 ? IntroSeconds : 0.0;
 	Rules.IntroSteps = FMath::RoundToInt64(Intro / FRaceRules::Dt);
 	UE_LOG(LogRace, Log, TEXT("MuJoCo %s, track %s (%.1f m, %s), %d racers, seed %llu, %d names missing; bound model %s"),
 		UTF8_TO_TCHAR(mj_versionString()), *Rules.Track.Name, Rules.Track.Length, *Rules.Track.Terrain, Rules.Entries.Num(), Seed, Missing, *Bound);
@@ -467,7 +483,7 @@ void URacerController::PublishHud(const mjModel* M, const mjData* d)
 	Hud.Track = Rules.Track.Name;
 	Hud.Laps = Rules.Laps;
 	Hud.Seed = Rules.Seed;
-	Hud.Total = Rules.Total;
+	Hud.Total = FMath::Max(1.0, Rules.Total - Rules.StartOffset);
 	Hud.Phase = Rules.Phase;
 	Hud.CountdownLeft = Rules.CountdownLeft();
 	Hud.IntroLeft = Rules.IntroLeft();
@@ -505,7 +521,7 @@ void URacerController::PublishHud(const mjModel* M, const mjData* d)
 		FRaceHudRow& Row = Hud.Rows[k];
 		Row.Name = E.Name;
 		Row.Color = E.Color;
-		Row.Distance = E.Distance;
+		Row.Distance = FMath::Max(0.0, E.Distance - Rules.StartOffset);
 		Row.FinishTime = E.FinishTime;
 		Row.Speed = E.Speed;
 		Row.Lap = E.Lap;
@@ -740,7 +756,7 @@ void URacerController::ComputeAndApply(mjModel* m, mjData* d, uint8 Source)
 			if (!bReported) Finish();
 		}
 		++StepCount;
-		if (Step % 5 == 0 || Rules.Over()) PublishHud(m, d);
+		if (Step % 10 == 0 || Rules.Over()) PublishHud(m, d);
 		return;
 	}
 

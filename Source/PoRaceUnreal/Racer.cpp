@@ -46,27 +46,28 @@ bool FRaceBrain::Load(UNNEModelData* Data)
 
 bool FRaceBrain::LoadFromBytes(const FString& InLabel, TArrayView<const uint8> OnnxBytes, UNNEModelData* OptionalData)
 {
-	if (OptionalData && Load(OptionalData))
-	{
-		Label = InLabel;
-		return true;
-	}
+	// Prefer zero-allocation SIMD FRaceOnnxMlp first (~15 us/infer, no ORT threadpool stalls).
 	Net.Reset();
 	MlpShared = MakeShared<FRaceOnnxMlp>();
 	bUsingFallback = false;
 	NumIn = 0;
 	FString Err;
-	if (!MlpShared->Load(OnnxBytes, &Err))
+	if (MlpShared->Load(OnnxBytes, &Err))
 	{
-		MlpShared.Reset();
-		UE_LOG(LogRace, Error, TEXT("brain %s: ONNX MLP fallback failed: %s"), *InLabel, *Err);
-		return false;
+		NumIn = MlpShared->GetInputSize();
+		Label = InLabel;
+		bUsingFallback = true;
+		UE_LOG(LogRace, Display, TEXT("brain %s: loaded via shared SIMD FRaceOnnxMlp (%d->%d)"), *InLabel, NumIn, MlpShared->GetOutputSize());
+		if (NumIn > 0) return true;
 	}
-	NumIn = MlpShared->GetInputSize();
-	Label = InLabel;
-	bUsingFallback = true;
-	UE_LOG(LogRace, Display, TEXT("brain %s: loaded via shared SIMD FRaceOnnxMlp (%d->%d)"), *InLabel, NumIn, MlpShared->GetOutputSize());
-	return NumIn > 0;
+	MlpShared.Reset();
+	if (OptionalData && Load(OptionalData))
+	{
+		Label = InLabel;
+		return true;
+	}
+	UE_LOG(LogRace, Error, TEXT("brain %s: ONNX MLP loader failed (%s) and NNERuntimeORTCpu unavailable"), *InLabel, *Err);
+	return false;
 }
 
 bool FRaceBrain::ShareFrom(const FRaceBrain& Other)

@@ -103,6 +103,7 @@ void FRaceRules::Setup(const mjModel* m, mjData* d, int32 RequestedLaps)
 {
 	Laps = Track.bClosed ? FMath::Clamp(RequestedLaps > 0 ? RequestedLaps : Track.DefaultLaps, 1, 5) : 1;
 	Total = Track.Length * Laps;
+	StartOffset = FMath::Clamp(StartOffset, 0.0, std::max(0.0, Total - 10.0));
 	Phase = ERacePhase::Countdown;
 	Step = 0;
 	RaceStart = -1;
@@ -162,14 +163,16 @@ void FRaceRules::Setup(const mjModel* m, mjData* d, int32 RequestedLaps)
 			const double SOff = Poses[Rank].Key;
 			E.Aggression = Rng.Uniform();
 			E.HeadStart = bHandicap ? std::min(0.5 * Total, Total * (1.0 - E.Speed * E.Pace / Fastest)) : 0.0;
-			E.Distance = std::max(0.0, E.HeadStart);
-			E.Segment = (E.HeadStart <= 0.0 && SOff < 0.0) ? 0 : Track.SegmentAt(E.HeadStart);
-			E.Lap = Track.bClosed ? (int32)(E.HeadStart / Track.Length) : 0;
+			const double BaseS = StartOffset + E.HeadStart;
+			E.Distance = std::max(0.0, BaseS);
+			E.Segment = (BaseS <= 0.0 && SOff < 0.0) ? 0 : Track.SegmentAt(std::max(0.0, BaseS + SOff));
+			E.Lap = Track.bClosed ? (int32)(BaseS / Track.Length) : 0;
+			E.Checkpoint = (int32)std::floor(BaseS / Track.CheckpointSpacing);
 			E.Lateral = E.Lane;
 			E.TacticHoldUntilStep = 0;
 			E.HeldTargetLat = E.Lane;
 			E.PostResetSteps = 0;
-			Spawn(E, E.HeadStart + SOff);
+			Spawn(E, BaseS + SOff);
 			E.Racer->ResetToSpawn(m, d);
 		}
 	}
@@ -189,14 +192,16 @@ void FRaceRules::Setup(const mjModel* m, mjData* d, int32 RequestedLaps)
 			const double SOff = Poses[i].Key;
 			E.Aggression = Rng.Uniform();
 			E.HeadStart = bHandicap ? std::min(0.5 * Total, Total * (1.0 - E.Speed * E.Pace / Fastest)) : 0.0;
-			E.Distance = std::max(0.0, E.HeadStart);
-			E.Segment = (E.HeadStart <= 0.0 && SOff < 0.0) ? 0 : Track.SegmentAt(E.HeadStart);
-			E.Lap = Track.bClosed ? (int32)(E.HeadStart / Track.Length) : 0;
+			const double BaseS = StartOffset + E.HeadStart;
+			E.Distance = std::max(0.0, BaseS);
+			E.Segment = (BaseS <= 0.0 && SOff < 0.0) ? 0 : Track.SegmentAt(std::max(0.0, BaseS + SOff));
+			E.Lap = Track.bClosed ? (int32)(BaseS / Track.Length) : 0;
+			E.Checkpoint = (int32)std::floor(BaseS / Track.CheckpointSpacing);
 			E.Lateral = E.Lane;
 			E.TacticHoldUntilStep = 0;
 			E.HeldTargetLat = E.Lane;
 			E.PostResetSteps = 0;
-			Spawn(E, E.HeadStart + SOff);
+			Spawn(E, BaseS + SOff);
 			E.Racer->ResetToSpawn(m, d);
 		}
 	}
@@ -324,7 +329,7 @@ double FRaceRules::Room(int32 i, double Lat) const
 double FRaceRules::Tactic(int32 i, double Line)
 {
 	FRaceEntry& R = Entries[i];
-	const double Edge = Track.HalfWidth - Margin, Me = Line + R.Offset;
+	const double Edge = Track.HalfWidth - (bPredictiveTactics ? 0.70 : Margin), Me = Line + R.Offset;
 	if (R.State != ERacerState::Racing) { R.Intent.Reset(); R.Passing = -1; return Me; }	// no manoeuvres while stumbling
 	int32 Block = -1;
 	double BestGap = std::numeric_limits<double>::infinity();
@@ -548,6 +553,7 @@ void FRaceRules::PreStep(const mjModel* m, mjData* d)
 		// are a no-manoeuvre zone (sideways moves on the bank stalled the slope brain uphill: Unity F.8).
 		const double Line = E.Lane * Track.LaneScale(Dist);
 		const bool bBanked = std::abs(Track.BankAt(Dist)) > 0.5 || std::abs(Track.BankAt(Dist + Track.LookAhead)) > 0.5;
+		const bool bNearEdge = bPredictiveTactics && std::abs(Lateral) > Track.HalfWidth - 0.65;
 		if (bTactics)
 		{
 			double DesiredLat = Line;
@@ -555,6 +561,14 @@ void FRaceRules::PreStep(const mjModel* m, mjData* d)
 			{
 				DesiredLat = Line;
 				E.TacticHoldUntilStep = 0;
+			}
+			else if (bNearEdge)
+			{
+				// Edge containment override: pull firmly back toward track centerline instead of pushing into the curb.
+				DesiredLat = 0.0;
+				E.TacticHoldUntilStep = 0;
+				E.Intent.Reset();
+				E.Passing = -1;
 			}
 			else if (bPredictiveTactics && Step < E.TacticHoldUntilStep && !E.Intent.IsEmpty())
 			{
@@ -572,23 +586,35 @@ void FRaceRules::PreStep(const mjModel* m, mjData* d)
 			E.Offset = MoveTowards(E.Offset, bBanked ? 0.0 : DesiredLat - Line, OffsetSlew);
 		}
 		if (bBanked) { E.Intent.Reset(); E.Passing = -1; }
+		const double LookDist = (bPredictiveTactics && std::abs(Lateral) > Track.HalfWidth - 0.85)
+			? FMath::Clamp(Track.LookAhead * 0.60, 1.3, 2.5)
+			: Track.LookAhead;
 		FVector2D Tan;
-		const FVector2D Tp = Track.LanePoint(Dist + Track.LookAhead, E.Lane, Tan);
+		const FVector2D Tp = bNearEdge ? Track.PointAt(Dist + LookDist, Tan) : Track.LanePoint(Dist + LookDist, E.Lane, Tan);
 		const FVector2D Lt = FRaceTrack::Left(Tan);
-		const double Tx = Tp.X + Lt.X * E.Offset, Ty = Tp.Y + Lt.Y * E.Offset;
+		const double Tx = bNearEdge ? Tp.X : (Tp.X + Lt.X * E.Offset);
+		const double Ty = bNearEdge ? Tp.Y : (Tp.Y + Lt.Y * E.Offset);
 		const double Err = std::remainder(std::atan2(Ty - Pos.Y, Tx - Pos.X) - R.Yaw(d), 2.0 * Pi);
 		const double TiltUp = bPredictiveTactics ? R.UpZBase(d) : 1.0;
 		const double TiltDamp = bPredictiveTactics ? FMath::Clamp((TiltUp - 0.55) / 0.30, 0.25, 1.0) : 1.0;
-		const double YawRate = std::min(std::max(SteerGain * Err, -E.MaxYaw), E.MaxYaw) * TiltDamp;
-		const double LatErr = Line + E.Offset - Lateral;
-		double Vy = bTactics && !bBanked && std::abs(LatErr) > 0.1 && std::abs(Err) < 0.5 ? std::min(std::max(LatErr, -MaxLateral), MaxLateral) * TiltDamp : 0.0;
+		// Full yaw steering authority (never damp yaw during leans; boost slightly near curb to prevent understeering off-track).
+		const double YawGain = bNearEdge ? SteerGain * 1.35 : SteerGain;
+		const double YawRate = std::min(std::max(YawGain * Err, -E.MaxYaw), E.MaxYaw);
+		const double LatErr = (bNearEdge ? 0.0 : (Line + E.Offset)) - Lateral;
+		const double LatCap = bPredictiveTactics ? std::min(MaxLateral, E.MaxLat) : MaxLateral;
+		const double ErrLim = bPredictiveTactics ? 0.85 : 0.5;
+		double Vy = bTactics && !bBanked && std::abs(LatErr) > 0.1 && std::abs(Err) < ErrLim ? std::min(std::max(LatErr, -LatCap), LatCap) * TiltDamp : 0.0;
 		double ResetScale = 1.0;
 		if (E.PostResetSteps > 0)
 		{
 			--E.PostResetSteps;
 			ResetScale = 0.4 + 0.6 * (1.0 - static_cast<double>(E.PostResetSteps) / 250.0);
 		}
-		double Vx = E.Speed * ResetScale * (Yellow.bOut ? FYellowFlag::Scale : 1.0) * std::max(0.3, std::cos(Err));
+		const double HeadingScale = bPredictiveTactics
+			? (std::abs(Err) > 1.05 ? 0.05 : std::max(0.12, std::cos(Err)))
+			: std::max(0.3, std::cos(Err));
+		const double TurnScale = (bPredictiveTactics && std::abs(YawRate) > 0.30) ? 0.82 : 1.0;
+		double Vx = E.Speed * ResetScale * (Yellow.bOut ? FYellowFlag::Scale : 1.0) * HeadingScale * TurnScale;
 		// Slipstream drafting boost inside interactive predictive mode (strictly clamped to E.Cruise)
 		if (bPredictiveTactics && !Yellow.bOut && E.Passing < 0)
 		{
@@ -604,8 +630,8 @@ void FRaceRules::PreStep(const mjModel* m, mjData* d)
 				}
 			}
 		}
-		// Signal adaptive multi-skill gait downshift for humanoids (Yellow Flag or sharp steering)
-		R.bPreferWalkGait = Yellow.bOut || std::abs(YawRate) > 0.65;
+		// Keep locomotion policy stable in turns (only downshift to walk on Yellow Flag).
+		R.bPreferWalkGait = Yellow.bOut;
 		const bool bStuck = E.bUsesUnstick && R.Locomoting() && R.CmdX() > 1.0 && R.PlanarSpeed2(d) < StuckSpeed * StuckSpeed;
 		E.StuckSteps = bStuck ? E.StuckSteps + 1 : 0;
 		if (E.StuckSteps > StuckSteps)
@@ -621,9 +647,10 @@ void FRaceRules::PreStep(const mjModel* m, mjData* d)
 		R.Target[0] = Vx;
 		R.Target[1] = Vy;
 		R.Target[2] = YawRate;
-		if (std::abs(Lateral) > Track.HalfWidth + OffTrack)
+		const double OffLimit = bPredictiveTactics ? (Track.HalfWidth + 0.15) : (Track.HalfWidth + OffTrack);
+		if (std::abs(Lateral) > OffLimit)
 		{
-			if (bPredictiveTactics) SafeSpawn(i, E.Checkpoint * Track.CheckpointSpacing);
+			if (bPredictiveTactics) SafeSpawn(i, std::max(StartOffset, E.Checkpoint * Track.CheckpointSpacing));
 			R.ResetToSpawn(m, d);
 			Resync(E);
 			++E.OffTrack;

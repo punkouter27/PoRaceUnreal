@@ -47,9 +47,10 @@ public:
 	FVector Chase = FVector(5.5, 1.2, 2.8);
 
 	UPROPERTY(EditAnywhere, Category = "PoRace")
-	float LookHeight = 0.25f;
+	float LookHeight = 0.12f;
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	ERaceCameraMode CycleCameraMode();
@@ -111,6 +112,10 @@ private:
 	ERaceCameraMode CameraMode = ERaceCameraMode::Broadcast;
 	float OrbitAngleRad = 0.f;
 	FVector CamPos = FVector::ZeroVector, CamFwd = FVector::ForwardVector;
+	FVector CamLook = FVector::ZeroVector;
+	bool bHaveCamLook = false;
+	int32 HeldBattleIdx = -1;
+	float BattleHoldTimer = 0.f;
 	FVector FreeCamPos = FVector::ZeroVector, FreeLookOffset = FVector(600.0, 0.0, -120.0);
 	void CheckChaos();
 	void DisableUnusedRgbdCameras();

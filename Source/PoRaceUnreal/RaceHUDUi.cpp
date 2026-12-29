@@ -140,7 +140,7 @@ void ARaceHUD::SelectTrack(int32 i)
 {
 	if (!Tracks.IsValidIndex(i)) return;
 	SelTrack = i;
-	Laps = Tracks[i].bClosed ? FMath::Max(Laps, Tracks[i].DefaultLaps) : 1;
+	Laps = Tracks[i].bClosed ? FMath::Max(Laps, 1) : 1;
 	const TArray<const FRaceRacerInfo*> Eligible = EligibleForTrack(&Tracks[i]);
 	if (Eligible.Num() == 0)
 	{
@@ -253,7 +253,7 @@ void ARaceHUD::BuildMenu()
 	if (SelTrack < 0) SelTrack = Tracks.IndexOfByPredicate([](const FRaceTrackInfo& Tr) { return Tr.bBuilt; });
 	if (GI && GI->SlotBrains.Num() == NumRaceSlots) SlotBrains = GI->SlotBrains;
 	else FillQuickStartSlots();
-	Laps = GI && GI->Laps > 0 ? GI->Laps : Track() ? Track()->DefaultLaps : 1;
+	Laps = GI && GI->Laps > 0 ? GI->Laps : 1;
 	bHandicap = GI && GI->bHandicap;
 	SelectTrack(SelTrack);
 

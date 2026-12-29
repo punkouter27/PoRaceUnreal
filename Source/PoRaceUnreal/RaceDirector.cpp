@@ -84,6 +84,15 @@ void ARaceDirector::BeginPlay()
 	RefreshWeather();
 }
 
+void ARaceDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (AAMjManager* Mgr = AAMjManager::Instance; Mgr && Mgr->PhysicsEngine)
+	{
+		Mgr->PhysicsEngine->ClearCustomStepHandler();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void ARaceDirector::EnhanceBroadcastLighting()
 {
 	UWorld* World = GetWorld();
@@ -101,9 +110,9 @@ void ARaceDirector::EnhanceBroadcastLighting()
 			if (UDirectionalLightComponent* FC = Cast<UDirectionalLightComponent>(DL->GetLightComponent()))
 			{
 				FC->SetMobility(EComponentMobility::Movable);
-				DL->SetActorRotation(FRotator(-32.f, -138.f, 0.f));
-				FC->SetIntensity(2.4f);
-				FC->SetLightColor(FColor(200, 224, 255));
+				DL->SetActorRotation(FRotator(-28.f, -138.f, 0.f));
+				FC->SetIntensity(0.75f);
+				FC->SetLightColor(FColor(195, 220, 255));
 				FC->SetCastShadows(false);
 				FC->SetAtmosphereSunLight(false);
 				FC->ForwardShadingPriority = 0;
@@ -114,9 +123,9 @@ void ARaceDirector::EnhanceBroadcastLighting()
 		else if (UDirectionalLightComponent* SC = Cast<UDirectionalLightComponent>(DL->GetLightComponent()))
 		{
 			SC->SetMobility(EComponentMobility::Movable);
-			DL->SetActorRotation(FRotator(-48.f, 42.f, 0.f));
-			SC->SetIntensity(9.0f);
-			SC->SetLightColor(FColor(255, 246, 230));
+			DL->SetActorRotation(FRotator(-42.f, 42.f, 0.f));
+			SC->SetIntensity(3.8f);
+			SC->SetLightColor(FColor(255, 244, 224));
 			SC->ForwardShadingPriority = 1;
 			SC->MarkRenderStateDirty();
 		}
@@ -127,14 +136,14 @@ void ARaceDirector::EnhanceBroadcastLighting()
 	{
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (ADirectionalLight* Fill = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector::ZeroVector, FRotator(-32.f, -138.f, 0.f), Params))
+		if (ADirectionalLight* Fill = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector::ZeroVector, FRotator(-28.f, -138.f, 0.f), Params))
 		{
 			Fill->Tags.Add(TEXT("PoRaceFillSun"));
 			if (UDirectionalLightComponent* FC = Cast<UDirectionalLightComponent>(Fill->GetLightComponent()))
 			{
 				FC->SetMobility(EComponentMobility::Movable);
-				FC->SetIntensity(2.4f);
-				FC->SetLightColor(FColor(200, 224, 255));
+				FC->SetIntensity(0.75f);
+				FC->SetLightColor(FColor(195, 220, 255));
 				FC->SetCastShadows(false);
 				FC->SetAtmosphereSunLight(false);
 				FC->ForwardShadingPriority = 0;
@@ -144,34 +153,57 @@ void ARaceDirector::EnhanceBroadcastLighting()
 		}
 	}
 
-	// 3. Upgrade SkyLight with bright ground-bounce lower hemisphere (prevents crushed black silhouettes).
+	// 3. Upgrade SkyLight with moderate ground-bounce lower hemisphere (prevents crushed blacks without washing out colors).
 	for (TActorIterator<ASkyLight> It(World); It; ++It)
 	{
 		if (USkyLightComponent* SLC = It->GetLightComponent())
 		{
 			SLC->SetMobility(EComponentMobility::Movable);
 			SLC->SetRealTimeCapture(true);
-			SLC->SetIntensity(2.2f);
+			SLC->SetIntensity(0.85f);
 			SLC->bLowerHemisphereIsBlack = false;
-			SLC->LowerHemisphereColor = FLinearColor(0.28f, 0.31f, 0.36f, 1.f);
+			SLC->LowerHemisphereColor = FLinearColor(0.10f, 0.11f, 0.13f, 1.f);
 			SLC->MarkRenderStateDirty();
 			SLC->RecaptureSky();
 		}
 	}
 
-	// 4. Lift exposure & shadow gain so dark Go2/Unitree R1 armor reads clearly against bright sky.
+	// Keep initial atmospheric haze crisp so mid-ground track and stadium colors stay rich.
+	for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
+	{
+		if (UExponentialHeightFogComponent* Fog = It->GetComponent())
+		{
+			Fog->SetFogDensity(0.0006f);
+		}
+	}
+
+	// 4. Balanced ACES exposure & subtle grading so whites don't clip and colors stay rich while keeping shadows readable.
 	auto ApplyExposure = [](FPostProcessSettings& PP)
 	{
 		PP.bOverride_AutoExposureBias = true;
-		PP.AutoExposureBias = 0.45f;
+		PP.AutoExposureBias = -0.35f;
 		PP.bOverride_AutoExposureMinBrightness = true;
-		PP.AutoExposureMinBrightness = 0.40f;
+		PP.AutoExposureMinBrightness = 0.35f;
 		PP.bOverride_AutoExposureMaxBrightness = true;
-		PP.AutoExposureMaxBrightness = 1.25f;
+		PP.AutoExposureMaxBrightness = 3.5f;
+		PP.bOverride_BloomIntensity = true;
+		PP.BloomIntensity = 0.18f;
+		PP.bOverride_BloomThreshold = true;
+		PP.BloomThreshold = 2.0f;
 		PP.bOverride_VignetteIntensity = true;
-		PP.VignetteIntensity = 0.14f;
+		PP.VignetteIntensity = 0.22f;
+		PP.bOverride_ColorSaturation = true;
+		PP.ColorSaturation = FVector4(1.16, 1.16, 1.16, 1.0);
+		PP.bOverride_ColorContrast = true;
+		PP.ColorContrast = FVector4(1.08, 1.08, 1.08, 1.0);
+		PP.bOverride_ColorGamma = true;
+		PP.ColorGamma = FVector4(0.96, 0.96, 0.96, 1.0);
 		PP.bOverride_ColorGainShadows = true;
-		PP.ColorGainShadows = FVector4(1.16, 1.16, 1.20, 1.0);
+		PP.ColorGainShadows = FVector4(1.0, 1.0, 1.02, 1.0);
+		PP.bOverride_FilmSlope = true;
+		PP.FilmSlope = 0.92f;
+		PP.bOverride_FilmToe = true;
+		PP.FilmToe = 0.52f;
 	};
 
 	for (TActorIterator<APostProcessVolume> It(World); It; ++It)
@@ -182,7 +214,7 @@ void ARaceDirector::EnhanceBroadcastLighting()
 	{
 		ApplyExposure(Camera->GetCameraComponent()->PostProcessSettings);
 	}
-	UE_LOG(LogRace, Display, TEXT("[Director] applied broadcast 3-point stadium lighting (key=9.0, fill=2.4, sky=2.2, EV+0.45)"));
+	UE_LOG(LogRace, Display, TEXT("[Director] applied broadcast 3-point stadium lighting (key=3.8, fill=0.75, sky=0.85, EV-0.35, sat=1.16, fog=0.0006)"));
 }
 
 void ARaceDirector::RefreshWeather()
@@ -196,7 +228,7 @@ void ARaceDirector::RefreshWeather()
 		if (WeakThis->VisualFX) WeakThis->VisualFX->ApplyWeather(W);
 		for (TActorIterator<AExponentialHeightFog> It(WeakThis->GetWorld()); It; ++It)
 		{
-			if (UExponentialHeightFogComponent* Fog = It->GetComponent()) Fog->SetFogDensity(W.FogDensity);
+			if (UExponentialHeightFogComponent* Fog = It->GetComponent()) Fog->SetFogDensity(FMath::Min(W.FogDensity, 0.0012f));
 		}
 	}));
 }
@@ -276,6 +308,72 @@ void ARaceDirector::DisableUnusedRgbdCameras()
 		}
 	}
 	UE_LOG(LogRace, Display, TEXT("[Director] disabled %d unused RGBD cameras (pass -KeepRgbdCameras to retain)"), Disabled);
+
+	// Ensure real-time 1.0x Earth-gravity MuJoCo physics and drop unused ZMQ/SHM per-step serialization.
+	if (AAMjManager* Mgr = AAMjManager::Instance; Mgr && Mgr->PhysicsEngine)
+	{
+		double Dt = 0.0;
+		double Gx = 0.0, Gy = 0.0, Gz = 0.0;
+		{
+			FScopeLock Lock(&Mgr->PhysicsEngine->CallbackMutex);
+			Mgr->PhysicsEngine->SimSpeedPercent = 100.0f;
+			Mgr->StepMode = EStepMode::Live;
+			Mgr->EffectiveStepMode.store(EStepMode::Live, std::memory_order_release);
+			if (Mgr->PhysicsEngine->NumWorkerThreads != 0)
+			{
+				Mgr->PhysicsEngine->NumWorkerThreads = 0;
+				Mgr->PhysicsEngine->ApplyThreadPool();
+			}
+			if (mjModel* M = Mgr->PhysicsEngine->GetModel())
+			{
+				M->opt.gravity[0] = 0.0;
+				M->opt.gravity[1] = 0.0;
+				M->opt.gravity[2] = -9.81;
+				Dt = M->opt.timestep;
+				Gx = M->opt.gravity[0];
+				Gy = M->opt.gravity[1];
+				Gz = M->opt.gravity[2];
+			}
+		}
+		if (!FParse::Param(FCommandLine::Get(), TEXT("KeepUrlabTransports")))
+		{
+			Mgr->PhysicsEngine->ClearCallbacks();
+		}
+		const bool bCatchup = !FParse::Param(FCommandLine::Get(), TEXT("RaceTest"));
+		if (bCatchup)
+		{
+			TWeakObjectPtr<URacerController> WeakCtrl = Controller;
+			TSharedRef<double> LastWall = MakeShared<double>(0.0);
+			TSharedRef<double> Accum = MakeShared<double>(0.0);
+			Mgr->PhysicsEngine->SetCustomStepHandler([WeakCtrl, LastWall, Accum](mjModel* M, mjData* D)
+			{
+				// Step 0 uses controls already applied by AMjArticulation::ApplyControls() on this iteration.
+				mj_step(M, D);
+				const double DtStep = (M && M->opt.timestep > 0.0) ? M->opt.timestep : 0.004;
+				const double Now = FPlatformTime::Seconds();
+				if (*LastWall <= 0.0)
+				{
+					*LastWall = Now;
+					*Accum = 0.0;
+					return;
+				}
+				const double Elapsed = FMath::Clamp(Now - *LastWall, 0.0, 0.048);
+				*LastWall = Now;
+				*Accum = FMath::Clamp(*Accum + Elapsed - DtStep, 0.0, 0.048);
+				URacerController* Ctrl = WeakCtrl.Get();
+				int32 Extra = 0;
+				while (*Accum >= DtStep && Extra < 10)
+				{
+					if (Ctrl) Ctrl->ComputeAndApply(M, D, 0);
+					mj_step(M, D);
+					*Accum -= DtStep;
+					++Extra;
+				}
+			});
+		}
+		UE_LOG(LogRace, Display, TEXT("[Director] real-time Earth physics: dt=%.4fs (%.0f Hz), g=(%.2f, %.2f, %.2f), workers=0, SimSpeed=%.0f%%, realtimeCatchup=%s"),
+			Dt, Dt > 0.0 ? 1.0 / Dt : 0.0, Gx, Gy, Gz, Mgr->PhysicsEngine->SimSpeedPercent, bCatchup ? TEXT("on") : TEXT("off"));
+	}
 }
 
 void ARaceDirector::Fail(const FString& What)
@@ -461,45 +559,13 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		ReplayBuffer.Record(RF);
 	}
 
-	// Auto-trigger brief 0.25x bullet-time replay on photo-finish, top-3 tumble, or heavy collision (interactive only)
-	const bool bIsAutomated = FParse::Param(FCommandLine::Get(), TEXT("RaceTest")) || FParse::Param(FCommandLine::Get(), TEXT("RaceUiTest"));
-	if (!bIsAutomated && Race.Phase == ERacePhase::Racing && Race.Rows.Num() > 0)
-	{
-		if (Race.Bumps > LastBumpsReplay && Race.LastBumpImpulseN > 75.f && (Race.RaceTime - LastReplayAt) > 12.0)
-		{
-			LastBumpsReplay = Race.Bumps;
-			LastReplayAt = Race.RaceTime;
-			ShakeEnergy = FMath::Max(ShakeEnergy, 1.0f);
-			ReplayBuffer.TriggerReplay(2.0);
-		}
-		else if (Race.Rows.Num() >= 2 && Race.Total > 5.0 && (Race.Total - Race.Rows[0].Distance) < 3.0
-			&& FMath::Abs(Race.Rows[0].Distance - Race.Rows[1].Distance) < 1.2 && (Race.RaceTime - LastReplayAt) > 10.0)
-		{
-			LastReplayAt = Race.RaceTime;
-			ReplayBuffer.TriggerReplay(2.0);
-			CloudService.RequestCommentary(TEXT("photo_finish"), Race.Rows[0].Name, Race.Track,
-				FOnRaceCommentaryReady::CreateLambda([WeakThis = TWeakObjectPtr<ARaceDirector>(this)](const FString& Cap) { if (WeakThis.IsValid()) WeakThis->LatestCaption = Cap; }));
-		}
-		else if ((Race.RaceTime - LastTumbleReplayAt) > 14.0)
-		{
-			for (int32 ri = 0; ri < FMath::Min(3, Race.Rows.Num()); ++ri)
-			{
-				if (Race.Rows[ri].bGettingUp)
-				{
-					LastTumbleReplayAt = Race.RaceTime;
-					LastReplayAt = Race.RaceTime;
-					ReplayBuffer.TriggerReplay(1.8);
-					break;
-				}
-			}
-		}
-	}
+	// Keep live races strictly real-time (1.0x); replays play on demand via HIGHLIGHT on the Results Card.
 	const FRaceReplayFrame* ActiveReplay = ReplayBuffer.AdvanceReplay(DeltaSeconds);
 
-	// Detect closest active wheel-to-wheel battle for Battle Cam & lower-third duel pill
+	// Detect closest active wheel-to-wheel battle with hysteresis so Battle Cam never snaps back and forth.
 	ActiveBattleText.Reset();
 	int32 BattleIdx = -1;
-	float BestGap = 1.35f;
+	float BestGap = 1.20f;
 	if (Race.Phase == ERacePhase::Racing && Race.Rows.Num() >= 2)
 	{
 		for (int32 i = 0; i + 1 < Race.Rows.Num(); ++i)
@@ -516,6 +582,25 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		{
 			ActiveBattleText = FString::Printf(TEXT("BATTLE FOR P%d  ·  %s vs %s"), BattleIdx + 1, *Race.Rows[BattleIdx].Name, *Race.Rows[BattleIdx + 1].Name);
 		}
+	}
+	BattleHoldTimer = FMath::Max(0.f, BattleHoldTimer - DeltaSeconds);
+	if (BattleIdx >= 0)
+	{
+		if (HeldBattleIdx < 0 || BattleHoldTimer <= 0.f)
+		{
+			HeldBattleIdx = BattleIdx;
+			BattleHoldTimer = 4.0f;
+		}
+	}
+	else if (BattleHoldTimer <= 0.f)
+	{
+		HeldBattleIdx = -1;
+	}
+	if (!Race.Rows.IsValidIndex(HeldBattleIdx) || !Race.Rows.IsValidIndex(HeldBattleIdx + 1)
+		|| Race.Rows[HeldBattleIdx].FinishTime >= 0.0 || Race.Rows[HeldBattleIdx + 1].FinishTime >= 0.0)
+	{
+		HeldBattleIdx = -1;
+		BattleHoldTimer = 0.f;
 	}
 
 	// Push live telemetry to procedural audio synth
@@ -645,49 +730,34 @@ void ARaceDirector::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// Pre-fall ZMP instability whip-pan in Broadcast mode
+	// Keep broadcast framing steady (disable erratic pre-fall whip-pans that caused jerky jumps).
 	InstabilityCutCooldown = FMath::Max(0.f, InstabilityCutCooldown - DeltaSeconds);
-	int32 FocusIdx = -1;
-	float BestInstab = 0.68f;
-	if (CameraMode == ERaceCameraMode::Broadcast && Race.Phase == ERacePhase::Racing && !ActiveReplay)
-	{
-		for (int32 i = 0; i < Race.Rows.Num(); ++i)
-		{
-			if (Race.Rows[i].FinishTime < 0.0 && Race.Rows[i].InstabilityScore > BestInstab)
-			{
-				BestInstab = Race.Rows[i].InstabilityScore;
-				FocusIdx = i;
-			}
-		}
-	}
+	const int32 FocusIdx = -1;
 
 	FVector Target = FVector::ZeroVector;
 	if (ActiveReplay && ActiveReplay->Racers.IsValidIndex(ActiveReplay->FocusRacerIdx))
 	{
 		Target = ActiveReplay->Racers[ActiveReplay->FocusRacerIdx].PosUE;
 	}
-	else if (Race.Phase == ERacePhase::Finished && Race.Rows.Num() > 0)
+	else if (Race.Rows.Num() > 0 && Race.Phase == ERacePhase::Finished)
 	{
 		Target = Race.Rows[0].PosUE; // Podium winner orbit
 	}
-	else if (FocusIdx >= 0 && InstabilityCutCooldown <= 0.f)
+	else if (HeldBattleIdx == 0 && Race.Rows.Num() >= 2 && CameraMode == ERaceCameraMode::Broadcast && Race.Phase == ERacePhase::Racing)
 	{
-		Target = Race.Rows[FocusIdx].PosUE;
+		// Tight duel for P1: bias strongly toward the leader while keeping P2 in frame.
+		Target = Race.Rows[0].PosUE * 0.65 + Race.Rows[1].PosUE * 0.35;
 	}
-	else if (BattleIdx >= 0 && CameraMode == ERaceCameraMode::Broadcast && Race.Phase == ERacePhase::Racing)
+	else if (Race.Rows.Num() > 0)
 	{
-		Target = (Race.Rows[BattleIdx].PosUE + Race.Rows[BattleIdx + 1].PosUE) * 0.5;
-	}
-	else
-	{
-		int32 N = 0;
-		for (const FRaceHudRow& R : Race.Rows) if (R.FinishTime < 0.0) { Target += R.PosUE; ++N; }
-		if (!N) { for (const FRaceHudRow& R : Race.Rows) Target += R.PosUE; N = Race.Rows.Num(); }
-		Target /= N;
+		// Focus primarily on the race leader.
+		Target = Race.Rows[0].PosUE;
 	}
 
-	const float A = bHaveCamera ? 1.f - FMath::Exp((ActiveReplay || FocusIdx >= 0 ? -5.0f : -2.8f) * DeltaSeconds) : 1.f;
-	CamFwd = FMath::Lerp(CamFwd, Race.TangentUE.GetSafeNormal(), A).GetSafeNormal();
+	const float FwdAlpha = bHaveCamera ? 1.f - FMath::Exp(-1.1f * DeltaSeconds) : 1.f;
+	const float PosAlpha = bHaveCamera ? 1.f - FMath::Exp((ActiveReplay || CameraMode == ERaceCameraMode::Orbit ? -2.0f : -1.15f) * DeltaSeconds) : 1.f;
+	const float LookAlpha = bHaveCamLook ? 1.f - FMath::Exp(-1.6f * DeltaSeconds) : 1.f;
+	CamFwd = FMath::Lerp(CamFwd, Race.TangentUE.GetSafeNormal(), FwdAlpha).GetSafeNormal();
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, CamFwd);
 
 	if (CameraMode == ERaceCameraMode::Free)
@@ -726,45 +796,42 @@ void ARaceDirector::Tick(float DeltaSeconds)
 	}
 	else if (Race.Phase == ERacePhase::Countdown && CameraMode == ERaceCameraMode::Broadcast)
 	{
+		// Start smoothly in front of the leader facing their front body (no 180° flip at green light).
 		const float Sweep = FMath::Clamp(1.f - static_cast<float>(Race.CountdownLeft / 3.0), 0.f, 1.f);
-		Want = Target - CamFwd * FMath::Lerp(680.0, 420.0, Sweep) + Side * FMath::Lerp(-320.0, 180.0, Sweep) + FVector::UpVector * FMath::Lerp(145.0, 220.0, Sweep);
-		WantFov = 58.f;
+		Want = Target + CamFwd * FMath::Lerp(440.0, 390.0, Sweep) + Side * FMath::Lerp(190.0, 160.0, Sweep) + FVector::UpVector * FMath::Lerp(150.0, 125.0, Sweep);
+		WantFov = 54.f;
 	}
 	else if (CameraMode == ERaceCameraMode::Follow || FocusIdx >= 0)
 	{
-		Want = Target - CamFwd * (Chase.X * 0.72 * 100.0) + FVector::UpVector * (Chase.Z * 0.85 * 100.0);
-		WantFov = FocusIdx >= 0 ? 50.f : 66.f;
+		Want = Target + CamFwd * 360.0 + Side * 120.0 + FVector::UpVector * 130.0;
+		WantFov = FocusIdx >= 0 ? 50.f : 56.f;
 	}
-	else if (BattleIdx >= 0)
+	else if (HeldBattleIdx == 0)
 	{
-		// Battle Cam: tight telephoto framing on the closest wheel-to-wheel duel
-		Want = Target - CamFwd * 380.0 + Side * 220.0 + FVector::UpVector * 140.0;
-		WantFov = 46.f;
+		// Battle for the lead: smooth front-3/4 view pointing at P1 (and P2 behind/beside).
+		Want = Target + CamFwd * 380.0 + Side * 165.0 + FVector::UpVector * 120.0;
+		WantFov = 50.f;
 	}
 	else
 	{
 		ShotTimer += DeltaSeconds;
-		if (ShotTimer >= 4.5f) { ShotTimer = 0.f; ShotIndex = (ShotIndex + 1) % 5; }
+		if (ShotTimer >= 9.5f) { ShotTimer = 0.f; ShotIndex = (ShotIndex + 1) % 4; }
 		switch (ShotIndex)
 		{
-		case 0: // Low trackside dolly
-			Want = Target - CamFwd * 420.0 + Side * 290.0 + FVector::UpVector * 85.0;
+		case 0: // Hero front-3/4 tracking
+			Want = Target + CamFwd * 400.0 + Side * 170.0 + FVector::UpVector * 125.0;
+			WantFov = 54.f;
+			break;
+		case 1: // Low front tracking cart
+			Want = Target + CamFwd * 340.0 - Side * 150.0 + FVector::UpVector * 85.0;
+			WantFov = 52.f;
+			break;
+		case 2: // Elevated front-3/4 wide
+			Want = Target + CamFwd * 480.0 + Side * 220.0 + FVector::UpVector * 210.0;
 			WantFov = 58.f;
 			break;
-		case 1: // Hero 3/4 chase
-			Want = Target - CamFwd * Chase.X * 100.0 + Side * Chase.Y * 100.0 + FVector::UpVector * Chase.Z * 100.0;
-			WantFov = 68.f;
-			break;
-		case 2: // Apex telephoto ahead
-			Want = Target + CamFwd * 520.0 + Side * 260.0 + FVector::UpVector * 120.0;
-			WantFov = 42.f;
-			break;
-		case 3: // Spidercam overhead
-			Want = Target - CamFwd * 240.0 + FVector::UpVector * 720.0;
-			WantFov = 62.f;
-			break;
-		default: // Low front 3/4 hero
-			Want = Target + CamFwd * 360.0 - Side * 240.0 + FVector::UpVector * 95.0;
+		default: // Tight front-left hero
+			Want = Target + CamFwd * 360.0 - Side * 190.0 + FVector::UpVector * 135.0;
 			WantFov = 52.f;
 			break;
 		}
@@ -772,16 +839,18 @@ void ARaceDirector::Tick(float DeltaSeconds)
 
 	ShakeEnergy = FMath::Max(0.f, ShakeEnergy - DeltaSeconds * 2.2f);
 	const FVector Shake = ShakeEnergy > 0.01f
-		? FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-0.6f, 0.6f)) * (ShakeEnergy * 10.f)
+		? FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-0.6f, 0.6f)) * (ShakeEnergy * 3.5f)
 		: FVector::ZeroVector;
 
-	CamPos = bHaveCamera ? FMath::Lerp(CamPos, Want, A) : Want;
-	CurrentFov = FMath::Lerp(CurrentFov, WantFov, FMath::Clamp(DeltaSeconds * 3.5f, 0.f, 1.f));
+	CamPos = bHaveCamera ? FMath::Lerp(CamPos, Want, PosAlpha) : Want;
+	const FVector WantLook = Target + FVector::UpVector * LookHeight * 100.0;
+	CamLook = bHaveCamLook ? FMath::Lerp(CamLook, WantLook, LookAlpha) : WantLook;
+	bHaveCamLook = true;
+	CurrentFov = FMath::Lerp(CurrentFov, WantFov, FMath::Clamp(DeltaSeconds * 1.35f, 0.f, 1.f));
 	bHaveCamera = true;
 	if (Camera)
 	{
-		const FVector Look = Target + FVector::UpVector * LookHeight * 100.0;
-		Camera->SetActorLocationAndRotation(CamPos + Shake, (Look - CamPos).Rotation());
+		Camera->SetActorLocationAndRotation(CamPos + Shake, (CamLook - CamPos).Rotation());
 		if (UCameraComponent* CC = Camera->GetCameraComponent())
 		{
 			CC->SetFieldOfView(CurrentFov);
@@ -791,7 +860,7 @@ void ARaceDirector::Tick(float DeltaSeconds)
 			if (bTelephoto)
 			{
 				CC->PostProcessSettings.DepthOfFieldFstop = 4.0f;
-				CC->PostProcessSettings.DepthOfFieldFocalDistance = static_cast<float>(FVector::Dist(CamPos, Look));
+				CC->PostProcessSettings.DepthOfFieldFocalDistance = static_cast<float>(FVector::Dist(CamPos, CamLook));
 			}
 		}
 	}

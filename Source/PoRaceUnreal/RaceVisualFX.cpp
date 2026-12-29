@@ -303,24 +303,14 @@ void URaceVisualFXComponent::UpdateFX(float DeltaSeconds, const FRaceHud& Hud, c
 			for (int32 i = 0; i < Hud.Rows.Num(); ++i)
 			{
 				const FRaceHudRow& R = Hud.Rows[i];
-				// Capture-point ground marker for featured leader
-				if (i == 0 && bShowRibbons)
-				{
-					MarkerISM->AddInstance(FTransform(FRotator::ZeroRotator, R.CapturePointUE, FVector(0.22f, 0.22f, 0.025f)), true);
-				}
-				// Torque-stress / pre-fall X-Ray rim orb above stressed joints + amber ground balance ring for stumbles
+				// Torque-stress / pre-fall X-Ray rim orb above stressed joints (only when FX X-Ray toggled on).
 				if (bShowTorqueXRay && (R.TorqueStress > 0.72f || R.InstabilityScore > 0.60f || R.bGettingUp))
 				{
 					const float Pulse = 0.055f + 0.025f * std::sin(SimTime * 12.f);
 					const float Scale = R.bGettingUp ? 0.10f : FMath::Min(0.095f, Pulse + R.TorqueStress * 0.03f);
 					MarkerISM->AddInstance(FTransform(FRotator::ZeroRotator, R.PosUE + FVector(0, 0, 72.f), FVector(Scale)), true);
 				}
-				if (R.State == ERacerState::Stumble || R.bGettingUp)
-				{
-					const float RingS = 0.36f + 0.08f * std::sin(SimTime * 16.f);
-					MarkerISM->AddInstance(FTransform(FRotator::ZeroRotator, FVector(R.PosUE.X, R.PosUE.Y, 2.f), FVector(RingS, RingS, 0.015f)), true);
-				}
-				// Footstep dust/smoke + fluid puddle ripple injection + scuff decals
+				// Footstep dust/smoke + fluid puddle ripple injection (ground discs & dark scuff rectangles removed for clean broadcast look).
 				if (Hud.Phase == ERacePhase::Racing && R.FootImpulseN > 35.f)
 				{
 					LastRipplePosUE = FVector(R.PosUE.X, R.PosUE.Y, 0.f);
@@ -330,15 +320,6 @@ void URaceVisualFXComponent::UpdateFX(float DeltaSeconds, const FRaceHud& Hud, c
 						SpawnDust(FVector(R.PosUE.X, R.PosUE.Y, 2.5f), FVector(FMath::FRandRange(-35.f, 35.f), FMath::FRandRange(-35.f, 35.f), 10.f),
 							0.025f + TrackWetness * 0.015f, FMath::FRandRange(0.25f, 0.48f));
 					}
-					if (ScuffAccum > 0.18f && ScuffISM)
-					{
-						const FTransform T(FRotator(0.f, -FMath::RadiansToDegrees(R.YawRad), 0.f),
-							FVector(R.PosUE.X, R.PosUE.Y, 0.6f), FVector(0.24f, 0.11f, 0.008f));
-						if (ScuffTransforms.Num() < MaxScuffs) ScuffTransforms.Add(T);
-						else ScuffTransforms[ScuffCursor] = T;
-						ScuffCursor = (ScuffCursor + 1) % MaxScuffs;
-						ScuffAccum = 0.f;
-					}
 				}
 			}
 		}
@@ -347,7 +328,6 @@ void URaceVisualFXComponent::UpdateFX(float DeltaSeconds, const FRaceHud& Hud, c
 	if (ScuffISM)
 	{
 		ScuffISM->ClearInstances();
-		for (const FTransform& T : ScuffTransforms) ScuffISM->AddInstance(T, true);
 	}
 
 	UpdateParticles(DeltaSeconds);

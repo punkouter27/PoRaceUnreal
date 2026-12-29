@@ -21,7 +21,7 @@ struct FRaceEntry
 	FString Name;
 	FLinearColor Color = FLinearColor::White;
 	FRacer* Racer = nullptr;
-	double Cruise = 1.5, MaxYaw = 1.2;
+	double Cruise = 1.5, MaxYaw = 1.2, MaxLat = 0.25;
 	bool bUsesUnstick = true;
 	bool bHoldsHeading = false;	// steer to the track heading during the countdown (a brain that drifts on a zero command)
 	double ImpRatio = 100.0;		// the impratio its brain was trained at; the race runs at the grid's lowest
@@ -118,6 +118,7 @@ public:
 	bool bHandicap = false;
 	bool bAudit = false;
 	int64 IntroSteps = 0;			// racers stand on the grid this long before the countdown (the racer intro)
+	double StartOffset = 0.0;		// optional rolling grid offset along the track (interactive short races; 0 in tests)
 	int64 FinishWindowSteps = 0;	// interactive: the race is called this long after the winner (0: off, as in tests)
 	int64 LimitSteps = TestLimitSteps;	// the race is called this long after the start
 
