@@ -854,6 +854,23 @@
       "robot_ready": false,
       "morphology_sha256_16": "ccea7b99b8459269",
       "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+    },
+    {
+      "name": "go2_getup_v3",
+      "path": "unite/brains/go2_getup_v3/policy.onnx",
+      "app": "UNITE",
+      "creature": "go2",
+      "skill": "getup",
+      "tier": "release",
+      "n_obs": 67,
+      "n_action": 12,
+      "interface_sha256_16": "c2983d90877a34a1",
+      "policy_sha256": "6607992be70df7b7a7ae24816d89280700c7aa9839b2f0170d10927971412a2f",
+      "status": "release",
+      "portable": true,
+      "robot_ready": false,
+      "morphology_sha256_16": "ccea7b99b8459269",
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
     }
   ]
 }

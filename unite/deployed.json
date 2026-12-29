@@ -22,14 +22,15 @@
       "files": 23,
       "brains": [
         "go2_getup_v2",
+        "go2_getup_v3",
         "go2_hold_centre_v1",
         "go2_hop_in_place_v1",
         "go2_stand_v1",
         "go2_trotting_pace_v1",
         "go2_walk_v2"
       ],
-      "deployed_at": "2026-12-29T21:05:48Z",
-      "source_commit": "58a55782a8e254a4db9dfd229c107cb38fa117eb",
+      "deployed_at": "2026-12-29T21:27:28Z",
+      "source_commit": "341a224f4d6a6fdcefe87c627851e7812de0a039",
       "source_dirty": false
     },
     "unitree_r1_a5": {
