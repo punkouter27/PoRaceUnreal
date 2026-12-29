@@ -13,9 +13,15 @@
 #include "RaceModel.h"
 #include "RacerGo2.h"
 #include "RacerHumanoid.h"
+#include "RacerUnite.h"
 #include "RaceNames.h"
 #include "RaceSha256.h"
+#include "Unite/armored_racing_crab.gen.h"
 #include "Unite/go2.gen.h"
+#include "Unite/racing_beetle_bot.gen.h"
+#include "Unite/racing_cheetah.gen.h"
+#include "Unite/racing_greyhound.gen.h"
+#include "Unite/robot_ostrich_racer.gen.h"
 #include "Unite/unitree_r1_a5.gen.h"
 
 DEFINE_LOG_CATEGORY(LogRace);
@@ -161,29 +167,43 @@ namespace
 		return true;
 	}
 
+#define PORACE_MAKE_CONTRACT_DESC(NS) \
+	FUniteContractDesc{ \
+		NS::kCreature, NS::kContractVersion, NS::kMujocoVersion, \
+		NS::kNObs, NS::kNAction, NS::kNRoles, NS::kControlDt, \
+		NS::kRoleMask, NS::kRoleDefaults, \
+		&NS::BuildObs, &NS::MapAction, &NS::VerifySidecarHashes }
+
+	const FUniteContractDesc* FindUniteContract(const FString& CreatureId)
+	{
+		static const FUniteContractDesc kContracts[] = {
+			PORACE_MAKE_CONTRACT_DESC(UniteContract_go2),
+			PORACE_MAKE_CONTRACT_DESC(UniteContract_unitree_r1_a5),
+			PORACE_MAKE_CONTRACT_DESC(UniteContract_racing_cheetah),
+			PORACE_MAKE_CONTRACT_DESC(UniteContract_racing_greyhound),
+			PORACE_MAKE_CONTRACT_DESC(UniteContract_robot_ostrich_racer),
+			PORACE_MAKE_CONTRACT_DESC(UniteContract_armored_racing_crab),
+			PORACE_MAKE_CONTRACT_DESC(UniteContract_racing_beetle_bot),
+		};
+		for (const FUniteContractDesc& Desc : kContracts)
+		{
+			if (CreatureId == UTF8_TO_TCHAR(Desc.Creature)) return &Desc;
+		}
+		return nullptr;
+	}
+#undef PORACE_MAKE_CONTRACT_DESC
+
 	bool VerifyUniteSidecar(const FString& CreatureId, const FString& OnnxFullPath, FString& OutError)
 	{
-		if (CreatureId == UTF8_TO_TCHAR(UniteContract_go2::kCreature))
+		if (const FUniteContractDesc* Desc = FindUniteContract(CreatureId))
 		{
 			return VerifyUniteSidecarFields(
 				CreatureId,
-				UniteContract_go2::kContractVersion,
-				UniteContract_go2::kMujocoVersion,
-				UniteContract_go2::kNObs,
-				UniteContract_go2::kNAction,
-				&UniteContract_go2::VerifySidecarHashes,
-				OnnxFullPath,
-				OutError);
-		}
-		if (CreatureId == UTF8_TO_TCHAR(UniteContract_unitree_r1_a5::kCreature))
-		{
-			return VerifyUniteSidecarFields(
-				CreatureId,
-				UniteContract_unitree_r1_a5::kContractVersion,
-				UniteContract_unitree_r1_a5::kMujocoVersion,
-				UniteContract_unitree_r1_a5::kNObs,
-				UniteContract_unitree_r1_a5::kNAction,
-				&UniteContract_unitree_r1_a5::VerifySidecarHashes,
+				Desc->ContractVersion,
+				Desc->MujocoVersion,
+				Desc->NObs,
+				Desc->NAction,
+				Desc->VerifySidecarHashes,
 				OnnxFullPath,
 				OutError);
 		}
@@ -394,6 +414,12 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			BrainCache.Add(Name, OutBrain);
 			return true;
 		};
+		auto LoadOptionalBrain = [&](const TCHAR* OptName, FRaceBrain& OutBrain)
+		{
+			if (!OptName || !*OptName) return;
+			const FString OptFull = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.onnx"), OptName)));
+			if (FPaths::FileExists(OptFull)) LoadVerifiedBrain(OptName, OutBrain);
+		};
 		const FString Kind = Card->GetStringField(TEXT("kind"));
 		TUniquePtr<FRacer> Racer;
 		if (CreatureId == TEXT("go2"))
@@ -402,13 +428,10 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			bOk &= G->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
 			bOk &= LoadVerifiedBrain(LocoName, G->Loco);
 			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, G->Getup);
-			auto LoadOptionalBrain = [&](const TCHAR* OptName, FRaceBrain& OutBrain)
-			{
-				const FString OptFull = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.onnx"), OptName)));
-				if (FPaths::FileExists(OptFull)) LoadVerifiedBrain(OptName, OutBrain);
-			};
+			if (LocoName != TEXT("go2_walk_v2")) LoadOptionalBrain(TEXT("go2_walk_v2"), G->WalkBrain);
 			LoadOptionalBrain(TEXT("go2_hop_in_place_v1"), G->VictoryHop);
-			LoadOptionalBrain(TEXT("go2_hold_centre_v1"), G->HoldPose);
+			LoadOptionalBrain(TEXT("go2_stand_v1"), G->HoldPose);
+			if (!G->HoldPose.IsValid()) LoadOptionalBrain(TEXT("go2_hold_centre_v1"), G->HoldPose);
 			Racer = MoveTemp(G);
 		}
 		else if (CreatureId == TEXT("unitree_r1_a5"))
@@ -417,14 +440,42 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			bOk &= H->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
 			bOk &= LoadVerifiedBrain(LocoName, H->Loco);
 			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, H->Getup);
-			auto LoadOptionalBrain = [&](const TCHAR* OptName, FRaceBrain& OutBrain)
-			{
-				const FString OptFull = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.onnx"), OptName)));
-				if (FPaths::FileExists(OptFull)) LoadVerifiedBrain(OptName, OutBrain);
-			};
 			if (LocoName != TEXT("r1_walk_v12_portable")) LoadOptionalBrain(TEXT("r1_walk_v12_portable"), H->WalkBrain);
 			LoadOptionalBrain(TEXT("r1_stand_v5_portable"), H->HoldPose);
 			Racer = MoveTemp(H);
+		}
+		else if (const FUniteContractDesc* Desc = FindUniteContract(CreatureId))
+		{
+			TUniquePtr<FUniteRacer> U = MakeUnique<FUniteRacer>();
+			bOk &= U->Bind(m, Prefix, *Desc, R.GetNumberField(TEXT("homeHeight")));
+			bOk &= LoadVerifiedBrain(LocoName, U->Loco);
+			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, U->Getup);
+			if (CreatureId == TEXT("racing_cheetah"))
+			{
+				if (LocoName != TEXT("racing_cheetah_base_walk_v1")) LoadOptionalBrain(TEXT("racing_cheetah_base_walk_v1"), U->WalkBrain);
+				LoadOptionalBrain(TEXT("racing_cheetah_victory_bow_v1"), U->VictoryPose);
+				LoadOptionalBrain(TEXT("racing_cheetah_grid_stand_v1"), U->HoldPose);
+			}
+			else if (CreatureId == TEXT("racing_greyhound"))
+			{
+				if (LocoName != TEXT("racing_greyhound_base_walk_v1")) LoadOptionalBrain(TEXT("racing_greyhound_base_walk_v1"), U->WalkBrain);
+				LoadOptionalBrain(TEXT("racing_greyhound_victory_bow_v1"), U->VictoryPose);
+				LoadOptionalBrain(TEXT("racing_greyhound_grid_stand_v1"), U->HoldPose);
+			}
+			else if (CreatureId == TEXT("robot_ostrich_racer"))
+			{
+				LoadOptionalBrain(TEXT("robot_ostrich_racer_finish_cheer_v1"), U->VictoryPose);
+				LoadOptionalBrain(TEXT("robot_ostrich_racer_grid_stand_v1"), U->HoldPose);
+			}
+			else if (CreatureId == TEXT("armored_racing_crab"))
+			{
+				LoadOptionalBrain(TEXT("armored_racing_crab_grid_stand_v1"), U->HoldPose);
+			}
+			else if (CreatureId == TEXT("racing_beetle_bot"))
+			{
+				LoadOptionalBrain(TEXT("racing_beetle_bot_grid_stand_v1"), U->HoldPose);
+			}
+			Racer = MoveTemp(U);
 		}
 		else
 		{

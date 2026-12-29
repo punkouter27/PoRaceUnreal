@@ -100,6 +100,7 @@ const FRaceBrain& FGo2Racer::SelectActiveBrain() const
 	if (bRecoveringMode && Getup.IsValid()) return Getup;
 	if (PostFinishMode == ERacePostFinishMode::Celebrate && VictoryHop.IsValid()) return VictoryHop;
 	if (PostFinishMode == ERacePostFinishMode::Hold && HoldPose.IsValid()) return HoldPose;
+	if (bPreferWalkGait && WalkBrain.IsValid()) return WalkBrain;
 	return Loco;
 }
 

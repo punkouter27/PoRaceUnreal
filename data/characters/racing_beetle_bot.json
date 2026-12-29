@@ -1,0 +1,39 @@
+{
+ "id": "racing_beetle_bot",
+ "displayName": "Racing Beetle",
+ "racerName": "Beetle",
+ "height": 0.32,
+ "racerColor": [
+  0.00,
+  0.62,
+  0.45
+ ],
+ "fingerprint": "data/models/racing_beetle_bot_fingerprint.json",
+ "model": "unite/models/racing_beetle_bot/creature.xml",
+ "rootBody": "root_body",
+ "homeHeight": 0.255,
+ "cruise": 0.8,
+ "maxYawRate": 0.5,
+ "usesUnstick": true,
+ "holdsHeadingAtRest": false,
+ "impratio": 1.0,
+ "pace": 1.0,
+ "width": 0.48,
+ "kind": "free",
+ "terrains": [
+  "flat"
+ ],
+ "brains": {
+  "flat": "racing_beetle_bot_track_sprint_v1",
+  "getup": "racing_beetle_bot_crash_recovery_v1"
+ },
+ "_brains_note": "Racing Beetle Bot uses verified UNITE v4 portable release brains under unite/brains/racing_beetle_bot_*.",
+ "footGeoms": [
+  "fl_foot",
+  "ml_foot",
+  "rl_foot",
+  "fr_foot",
+  "mr_foot",
+  "rr_foot"
+ ]
+}

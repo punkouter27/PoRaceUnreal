@@ -82,20 +82,32 @@ def main():
     entries, parked = [], []
     for r in fp["racers"]:
         card = json.loads((ROOT / "data" / "characters" / f"{r['card']}.json").read_text())
-        if card["kind"] not in ("go2", "humanoid"):
+        if card["kind"] not in ("go2", "humanoid", "quadruped", "arachnid", "free"):
             raise ValueError(f"unsupported non-UNITE racer kind {card['kind']!r} ({r['card']})")
         getup_name = r.get("getupBrain") or ""
         getup_policy = brain(getup_name) if getup_name else None
+        cid = r["creature"]
+        victory_map = {
+            "go2": "go2_hop_in_place_v1",
+            "racing_cheetah": "racing_cheetah_victory_bow_v1",
+            "racing_greyhound": "racing_greyhound_victory_bow_v1",
+            "robot_ostrich_racer": "robot_ostrich_racer_finish_cheer_v1",
+        }
+        hold_map = {
+            "go2": "go2_stand_v1",
+            "unitree_r1_a5": "r1_stand_v5_portable",
+            "racing_cheetah": "racing_cheetah_grid_stand_v1",
+            "racing_greyhound": "racing_greyhound_grid_stand_v1",
+            "robot_ostrich_racer": "robot_ostrich_racer_grid_stand_v1",
+            "armored_racing_crab": "armored_racing_crab_grid_stand_v1",
+            "racing_beetle_bot": "racing_beetle_bot_grid_stand_v1",
+        }
+        v_name = victory_map.get(cid)
+        h_name = hold_map.get(cid)
         victory_hop = (
-            brain("go2_hop_in_place_v1")
-            if r["creature"] == "go2" and (ROOT / "unite" / "brains" / "go2_hop_in_place_v1" / "policy.onnx").is_file()
-            else None
+            brain(v_name) if v_name and (ROOT / "unite" / "brains" / v_name / "policy.onnx").is_file() else None
         )
-        hold_pose = (
-            brain("go2_hold_centre_v1")
-            if r["creature"] == "go2" and (ROOT / "unite" / "brains" / "go2_hold_centre_v1" / "policy.onnx").is_file()
-            else None
-        )
+        hold_pose = brain(h_name) if h_name and (ROOT / "unite" / "brains" / h_name / "policy.onnx").is_file() else None
         racer = UniteRacer(
             m,
             d,

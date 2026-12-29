@@ -38,6 +38,11 @@ export function displayName(creature) {
   if (creature === "go2") return "Go2";
   if (creature === "unitree_r1_a5") return "Unitree R1";
   if (creature === "audience_worm3") return "Audience Worm3";
+  if (creature === "racing_cheetah") return "Racing Cheetah";
+  if (creature === "racing_greyhound") return "Racing Greyhound";
+  if (creature === "robot_ostrich_racer") return "Robot Ostrich";
+  if (creature === "armored_racing_crab") return "Racing Crab";
+  if (creature === "racing_beetle_bot") return "Racing Beetle";
   return String(creature || "Unknown").replaceAll("_", " ");
 }
 
@@ -67,15 +72,58 @@ export function createRng(seed) {
   };
 }
 
-/** Fill `numSlots` distinct-first across eligible UNITE locomotion packages, duplicating round-robin as needed. */
+function racerSkillRank(skill) {
+  const sk = String(skill || "").trim().toLowerCase();
+  if (sk === "run" || sk === "sprint") return 0;
+  if (sk === "walk") return 1;
+  if (sk === "trotting_pace" || sk === "trot" || sk === "jog") return 2;
+  if (sk === "walk_slow") return 3;
+  return 4;
+}
+
+function creatureOrderRank(creature) {
+  if (creature === "go2") return 0;
+  if (creature === "unitree_r1_a5") return 1;
+  return 2;
+}
+
+/** Fill `numSlots` distinct-creature-first across eligible UNITE locomotion packages, then remaining brains round-robin. */
 export function quickStartLineup(packages, numSlots = 8) {
   const racers = (packages || []).filter((p) => p.eligibleForRace);
   if (racers.length === 0) {
     throw new Error("no eligible UNITE locomotion agents deployed");
   }
+  const bestByCreature = new Map();
+  for (const pkg of racers) {
+    const cur = bestByCreature.get(pkg.creature);
+    if (!cur) {
+      bestByCreature.set(pkg.creature, pkg);
+    } else {
+      const rn = racerSkillRank(pkg.skill);
+      const rc = racerSkillRank(cur.skill);
+      if (rn < rc || (rn === rc && pkg.name < cur.name)) {
+        bestByCreature.set(pkg.creature, pkg);
+      }
+    }
+  }
+  const creatureIds = [...bestByCreature.keys()].sort((a, b) => {
+    const ra = creatureOrderRank(a);
+    const rb = creatureOrderRank(b);
+    return ra !== rb ? ra - rb : a < b ? -1 : a > b ? 1 : 0;
+  });
+  const ordered = [];
+  const chosen = new Set();
+  for (const cid of creatureIds) {
+    const best = bestByCreature.get(cid);
+    ordered.push(best);
+    chosen.add(best.name);
+  }
+  for (const pkg of racers) {
+    if (!chosen.has(pkg.name)) ordered.push(pkg);
+  }
   const out = [];
   for (let i = 0; i < numSlots; i++) {
-    const pkg = racers[i % racers.length];
+    const pkg = ordered[i % ordered.length];
     out.push({
       slot: i,
       label: `${displayName(pkg.creature)} #${i + 1}`,

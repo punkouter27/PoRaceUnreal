@@ -30,9 +30,46 @@ namespace
 		if (Creature == TEXT("go2")) return TEXT("Go2");
 		if (Creature == TEXT("unitree_r1_a5")) return TEXT("Unitree R1");
 		if (Creature == TEXT("audience_worm3")) return TEXT("Audience Worm3");
+		if (Creature == TEXT("racing_cheetah")) return TEXT("Racing Cheetah");
+		if (Creature == TEXT("racing_greyhound")) return TEXT("Racing Greyhound");
+		if (Creature == TEXT("robot_ostrich_racer")) return TEXT("Robot Ostrich");
+		if (Creature == TEXT("armored_racing_crab")) return TEXT("Racing Crab");
+		if (Creature == TEXT("racing_beetle_bot")) return TEXT("Racing Beetle");
 		FString Out = Creature;
 		Out.ReplaceInline(TEXT("_"), TEXT(" "));
 		return Out;
+	}
+
+	int32 RacerSkillRank(const FString& Skill)
+	{
+		const FString Sk = Skill.TrimStartAndEnd().ToLower();
+		if (Sk == TEXT("run") || Sk == TEXT("sprint")) return 0;
+		if (Sk == TEXT("walk")) return 1;
+		if (Sk == TEXT("trotting_pace") || Sk == TEXT("trot") || Sk == TEXT("jog")) return 2;
+		if (Sk == TEXT("walk_slow")) return 3;
+		return 4;
+	}
+
+	int32 CreatureOrderRank(const FString& Creature)
+	{
+		if (Creature == TEXT("go2")) return 0;
+		if (Creature == TEXT("unitree_r1_a5")) return 1;
+		return 2;
+	}
+
+	int32 TrailingVersionNumber(const FString& Name)
+	{
+		TArray<FString> Parts;
+		Name.ParseIntoArray(Parts, TEXT("_"));
+		for (int32 i = Parts.Num() - 1; i >= 0; --i)
+		{
+			if (Parts[i].StartsWith(TEXT("v")) && Parts[i].Len() > 1)
+			{
+				const FString Digits = Parts[i].Mid(1);
+				if (Digits.IsNumeric()) return FCString::Atoi(*Digits);
+			}
+		}
+		return 0;
 	}
 
 	/** A creature fingerprint's mass: its own bodies (not the "optional" scene around it). */
@@ -64,12 +101,13 @@ ERacePackageRole RaceRegistry::ClassifySkill(const FString& Skill, const FString
 	{
 		return ERacePackageRole::Spectator;
 	}
-	if (Sk == TEXT("getup") || Sk == TEXT("get_up") || Sk == TEXT("stand_up") || Sk == TEXT("recover"))
+	if (Sk == TEXT("getup") || Sk == TEXT("get_up") || Sk == TEXT("stand_up") || Sk == TEXT("recover")
+		|| Sk.StartsWith(TEXT("self_right")))
 	{
 		return ERacePackageRole::Getup;
 	}
 	if (Sk == TEXT("walk") || Sk == TEXT("run") || Sk == TEXT("sprint") || Sk == TEXT("walk_slow")
-		|| Sk == TEXT("loco") || Sk == TEXT("jog") || Sk == TEXT("trot"))
+		|| Sk == TEXT("loco") || Sk == TEXT("jog") || Sk == TEXT("trot") || Sk == TEXT("trotting_pace"))
 	{
 		return ERacePackageRole::Racer;
 	}
@@ -105,9 +143,46 @@ bool RaceRegistry::QuickStartLineup(const TArray<FRaceRacerInfo>& All, int32 Num
 		if (Why) *Why = TEXT("no eligible UNITE locomotion agents deployed");
 		return false;
 	}
+	TMap<FString, const FRaceRacerInfo*> BestByCreature;
+	for (const FRaceRacerInfo* R : Eligible)
+	{
+		const FRaceRacerInfo** Cur = BestByCreature.Find(R->Creature);
+		if (!Cur)
+		{
+			BestByCreature.Add(R->Creature, R);
+		}
+		else
+		{
+			const int32 RankNew = RacerSkillRank(R->Skill);
+			const int32 RankCur = RacerSkillRank((*Cur)->Skill);
+			if (RankNew < RankCur || (RankNew == RankCur && R->Brain < (*Cur)->Brain))
+			{
+				*Cur = R;
+			}
+		}
+	}
+	TArray<const FRaceRacerInfo*> Ordered;
+	TSet<FString> ChosenBrains;
+	TArray<FString> CreatureKeys;
+	BestByCreature.GetKeys(CreatureKeys);
+	CreatureKeys.Sort([](const FString& A, const FString& B)
+	{
+		const int32 RA = CreatureOrderRank(A), RB = CreatureOrderRank(B);
+		return RA != RB ? RA < RB : A < B;
+	});
+	for (const FString& Cid : CreatureKeys)
+	{
+		const FRaceRacerInfo* Best = BestByCreature[Cid];
+		Ordered.Add(Best);
+		ChosenBrains.Add(Best->Brain);
+	}
+	for (const FRaceRacerInfo* R : Eligible)
+	{
+		if (!ChosenBrains.Contains(R->Brain)) Ordered.Add(R);
+	}
 	for (int32 i = 0; i < NumSlots; ++i)
 	{
-		const FRaceRacerInfo& R = *Eligible[i % Eligible.Num()];
+		const FRaceRacerInfo& R = *Ordered[i % Ordered.Num()];
 		FRaceQuickStartSlot& S = OutSlots.AddDefaulted_GetRef();
 		S.Slot = i;
 		const FString Base = R.Name.IsEmpty() ? CreatureDisplayName(R.Creature) : R.Name;
@@ -195,7 +270,7 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 	IFileManager::Get().FindFiles(PkgDirs, *FPaths::Combine(BrainsDir, TEXT("*")), false, true);
 	PkgDirs.Sort();
 
-	TMap<FString, FString> GetupByCreature;
+	TMap<FString, TPair<FString, FString>> GetupByCreature;
 	for (const FString& BrainName : PkgDirs)
 	{
 		const FString PkgDir = FPaths::Combine(BrainsDir, BrainName);
@@ -292,7 +367,23 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 		{
 			R.bReady = false;
 			R.Blocked = TEXT("fall-recovery brain (paired automatically)");
-			GetupByCreature.Add(R.Creature, R.Brain);
+			const FString SkLow = R.Skill.TrimStartAndEnd().ToLower();
+			const int32 NewPrio = (SkLow == TEXT("getup") || SkLow.StartsWith(TEXT("self_right"))) ? 0 : 1;
+			const int32 NewVer = TrailingVersionNumber(R.Brain);
+			if (TPair<FString, FString>* Cur = GetupByCreature.Find(R.Creature))
+			{
+				const FString CurSk = Cur->Key.TrimStartAndEnd().ToLower();
+				const int32 CurPrio = (CurSk == TEXT("getup") || CurSk.StartsWith(TEXT("self_right"))) ? 0 : 1;
+				const int32 CurVer = TrailingVersionNumber(Cur->Value);
+				if (NewPrio < CurPrio || (NewPrio == CurPrio && (NewVer > CurVer || (NewVer == CurVer && R.Brain < Cur->Value))))
+				{
+					*Cur = TPair<FString, FString>(R.Skill, R.Brain);
+				}
+			}
+			else
+			{
+				GetupByCreature.Add(R.Creature, TPair<FString, FString>(R.Skill, R.Brain));
+			}
 		}
 		else if (R.Role == ERacePackageRole::Spectator)
 		{
@@ -310,7 +401,7 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 	{
 		if (R.Role == ERacePackageRole::Racer)
 		{
-			if (const FString* G = GetupByCreature.Find(R.Creature)) R.GetupBrain = *G;
+			if (const TPair<FString, FString>* G = GetupByCreature.Find(R.Creature)) R.GetupBrain = G->Value;
 		}
 	}
 

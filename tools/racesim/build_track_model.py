@@ -191,8 +191,8 @@ def build(track_id, racer_cards=None, slot_specs=None, num_slots=8):
         setattr(o, k, getattr(scene.opt, k))
     for k in OPT_VECTORS:
         getattr(o, k)[:] = getattr(scene.opt, k)
-    if any(s["creature"] == "unitree_r1_a5" for s in slots):
-        # Shared implicitfast solver verified stable for BOTH go2 and unitree_r1_a5 at 4 ms / 50 Hz.
+    if any(s["creature"] != "go2" for s in slots):
+        # Shared implicitfast solver verified stable for Go2 and all UNITE v4 racers at 4 ms / 50 Hz.
         o.timestep = 0.004
         o.integrator = 3  # mjINT_IMPLICITFAST
         o.solver = 2  # mjSOL_NEWTON
@@ -256,7 +256,7 @@ def build(track_id, racer_cards=None, slot_specs=None, num_slots=8):
                 "homeHeight": c["homeHeight"],
                 "usesUnstick": c["usesUnstick"],
                 "holdsHeadingAtRest": c.get("holdsHeadingAtRest", False),
-                "impratio": 1.0 if any(s["creature"] == "unitree_r1_a5" for s in slots) else c.get("impratio", 100.0),
+                "impratio": 1.0 if any(s["creature"] != "go2" for s in slots) else c.get("impratio", 100.0),
                 "kind": c["kind"],
                 "brain": brain_name,
                 "getupBrain": slot["getupBrain"] or c["brains"].get("getup", ""),

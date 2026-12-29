@@ -16,8 +16,8 @@ REPO = pathlib.Path(__file__).resolve().parents[3]
 CONTRACT_MAJOR = 4
 REQUIRED_PACKAGE_FILES = ("policy.onnx", "policy.json", "policy.training.json", "train_log.csv")
 
-RACING_SKILLS = frozenset({"walk", "run", "sprint", "walk_slow", "loco", "jog", "trot"})
-GETUP_SKILLS = frozenset({"getup", "get_up", "stand_up", "recover"})
+RACING_SKILLS = frozenset({"walk", "run", "sprint", "walk_slow", "loco", "jog", "trot", "trotting_pace"})
+GETUP_SKILLS = frozenset({"getup", "get_up", "stand_up", "recover", "self_right_ostrich", "self_right_beetle"})
 SPECTATOR_SKILLS = frozenset({"crawl_patrol"})
 
 # Color-blind-safe 8-slot palette (Okabe-Ito-inspired high-contrast RGB floats).
@@ -74,6 +74,11 @@ def _display_name(creature: str) -> str:
         "go2": "Go2",
         "unitree_r1_a5": "Unitree R1",
         "audience_worm3": "Audience Worm3",
+        "racing_cheetah": "Racing Cheetah",
+        "racing_greyhound": "Racing Greyhound",
+        "robot_ostrich_racer": "Robot Ostrich",
+        "armored_racing_crab": "Racing Crab",
+        "racing_beetle_bot": "Racing Beetle",
     }
     return known.get(creature, creature.replace("_", " ").title())
 
@@ -84,7 +89,7 @@ def classify_skill(skill: str, creature: str) -> str:
     cid = (creature or "").strip().lower()
     if cid.startswith("audience_") or sk in SPECTATOR_SKILLS:
         return "spectator"
-    if sk in GETUP_SKILLS:
+    if sk in GETUP_SKILLS or sk.startswith("self_right"):
         return "getup"
     if sk in RACING_SKILLS:
         return "racer"
@@ -108,7 +113,7 @@ def discover_roster(repo_root: pathlib.Path = REPO) -> list[BrainPackage]:
         return []
 
     packages: list[BrainPackage] = []
-    getup_by_creature: dict[str, str] = {}
+    getup_candidates: dict[str, list[tuple[str, str]]] = {}
 
     for pkg_dir in sorted(p for p in brains_root.iterdir() if p.is_dir()):
         onnx_path = pkg_dir / "policy.onnx"
@@ -171,7 +176,7 @@ def discover_roster(repo_root: pathlib.Path = REPO) -> list[BrainPackage]:
         elif role == "getup":
             eligible = False
             reason = "fall-recovery brain (paired automatically)"
-            getup_by_creature[creature] = pkg_dir.name
+            getup_candidates.setdefault(creature, []).append((skill.lower(), pkg_dir.name))
         elif role == "spectator":
             eligible = False
             reason = "sideline spectator only"
@@ -196,6 +201,18 @@ def discover_roster(repo_root: pathlib.Path = REPO) -> list[BrainPackage]:
             )
         )
 
+    def _getup_rank(item: tuple[str, str]) -> tuple[int, int, str]:
+        sk, name = item
+        sk_prio = 0 if (sk == "getup" or sk.startswith("self_right")) else 1
+        # Extract trailing _vN version descending so go2_getup_v3 beats go2_getup_v2.
+        ver = 0
+        for part in reversed(name.split("_")):
+            if part.startswith("v") and part[1:].isdigit():
+                ver = int(part[1:])
+                break
+        return (sk_prio, -ver, name)
+
+    getup_by_creature = {c: min(cands, key=_getup_rank)[1] for c, cands in getup_candidates.items()}
     for pkg in packages:
         if pkg.role == "racer" and pkg.creature in getup_by_creature:
             pkg.getup_brain = getup_by_creature[pkg.creature]
@@ -209,16 +226,42 @@ def eligible_racers(roster: Sequence[BrainPackage]) -> list[BrainPackage]:
     return [p for p in roster if p.eligible_for_race]
 
 
+def _racer_skill_rank(skill: str) -> int:
+    return {"run": 0, "sprint": 0, "walk": 1, "trotting_pace": 2, "trot": 2, "jog": 2, "walk_slow": 3}.get(
+        (skill or "").strip().lower(), 4
+    )
+
+
+def _creature_order_key(creature: str) -> tuple[int, str]:
+    if creature == "go2":
+        return (0, creature)
+    if creature == "unitree_r1_a5":
+        return (1, creature)
+    return (2, creature)
+
+
 def quick_start_lineup(roster: Sequence[BrainPackage], num_slots: int = 8) -> list[QuickStartSlot]:
-    """Fill `num_slots` racing slots distinct-first across eligible racers, duplicating round-robin as needed."""
+    """Fill `num_slots` distinct-creature-first across eligible racers, then remaining brains round-robin."""
     racers = eligible_racers(roster)
     if not racers:
         raise ValueError("no eligible UNITE locomotion agents deployed")
     if num_slots <= 0:
         return []
+    by_creature: dict[str, list[BrainPackage]] = {}
+    for pkg in racers:
+        by_creature.setdefault(pkg.creature, []).append(pkg)
+    ordered: list[BrainPackage] = []
+    chosen_names: set[str] = set()
+    for cid in sorted(by_creature, key=_creature_order_key):
+        best = min(by_creature[cid], key=lambda p: (_racer_skill_rank(p.skill), p.name))
+        ordered.append(best)
+        chosen_names.add(best.name)
+    for pkg in racers:
+        if pkg.name not in chosen_names:
+            ordered.append(pkg)
     slots: list[QuickStartSlot] = []
     for i in range(num_slots):
-        pkg = racers[i % len(racers)]
+        pkg = ordered[i % len(ordered)]
         base = _display_name(pkg.creature)
         slots.append(
             QuickStartSlot(

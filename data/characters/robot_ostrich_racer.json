@@ -1,0 +1,41 @@
+{
+ "id": "robot_ostrich_racer",
+ "displayName": "Robot Ostrich",
+ "racerName": "Ostrich",
+ "height": 1.15,
+ "racerColor": [
+  0.80,
+  0.47,
+  0.65
+ ],
+ "fingerprint": "data/models/robot_ostrich_racer_fingerprint.json",
+ "model": "unite/models/robot_ostrich_racer/creature.xml",
+ "rootBody": "torso",
+ "homeHeight": 0.938,
+ "cruise": 0.8,
+ "maxYawRate": 0.5,
+ "usesUnstick": false,
+ "holdsHeadingAtRest": false,
+ "impratio": 1.0,
+ "pace": 1.0,
+ "width": 0.45,
+ "kind": "free",
+ "terrains": [
+  "flat"
+ ],
+ "brains": {
+  "flat": "robot_ostrich_racer_track_sprint_v1",
+  "getup": "robot_ostrich_racer_crash_recovery_v1"
+ },
+ "_brains_note": "Robot Ostrich uses verified UNITE v4 portable release brains under unite/brains/robot_ostrich_racer_*.",
+ "footGeoms": [
+  "left_tarsus",
+  "left_foot_main",
+  "left_toe_inner",
+  "left_toe_outer",
+  "right_tarsus",
+  "right_foot_main",
+  "right_toe_inner",
+  "right_toe_outer"
+ ]
+}

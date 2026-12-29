@@ -47,7 +47,16 @@ GROUPS = ("api", "data", "service")
 KINDS = ("files", "version", "none", "inference")
 ORT_URL = "https://unpkg.com/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs"  # the viewer's import (viewer.js)
 MAX_POLICY_DIFF = 1e-4
-WEB_CREATURES = ("go2", "unitree_r1_a5", "audience_worm3")
+WEB_CREATURES = (
+    "go2",
+    "unitree_r1_a5",
+    "audience_worm3",
+    "racing_cheetah",
+    "racing_greyhound",
+    "robot_ostrich_racer",
+    "armored_racing_crab",
+    "racing_beetle_bot",
+)
 WEB_TRACKS = ("planar_sprint", "flat_oval")
 
 
@@ -481,6 +490,19 @@ def build_roster_and_contracts(dist: Path, version: str, commit: str) -> list[st
         if pkg.onnx_path.is_file():
             shutil.copyfile(pkg.onnx_path, dist / policy_rel)
             copied_urls.append(policy_rel)
+        vx_max, wz_max = None, None
+        tcard = pkg.onnx_path.parent / "policy.training.json"
+        if tcard.is_file():
+            try:
+                ranges = json.loads(tcard.read_text(encoding="utf-8")).get("skill", {}).get("command_ranges", {})
+                vx = ranges.get("vx")
+                wz = ranges.get("wz")
+                if isinstance(vx, list) and len(vx) >= 2:
+                    vx_max = float(vx[1])
+                if isinstance(wz, list) and len(wz) >= 2:
+                    wz_max = float(wz[1])
+            except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                pass
         packages.append(
             {
                 "name": pkg.name,
@@ -494,6 +516,8 @@ def build_roster_and_contracts(dist: Path, version: str, commit: str) -> list[st
                 "nAction": pkg.n_action,
                 "policySha256": pkg.policy_sha256,
                 "getupBrain": pkg.getup_brain,
+                "vxMax": vx_max,
+                "wzMax": wz_max,
             }
         )
 
@@ -503,24 +527,30 @@ def build_roster_and_contracts(dist: Path, version: str, commit: str) -> list[st
     }
     models = {cid: build_web_model_template(cid, dist) for cid in WEB_CREATURES}
 
-    # Build-time validation: compile and step a mixed go2 + unitree_r1_a5 + audience_worm3 XML.
+    # Build-time validation: compile and step all deployed WEB_CREATURES together.
+    smoke_defaults = "\n    ".join(models[cid]["defaultXml"] for cid in WEB_CREATURES)
+    smoke_bodies = "\n    ".join(
+        models[cid]["bodyXml"].replace("__P__", f"c{idx}_") for idx, cid in enumerate(WEB_CREATURES)
+    )
+    smoke_contacts = "\n    ".join(
+        models[cid]["contactXml"].replace("__P__", f"c{idx}_")
+        for idx, cid in enumerate(WEB_CREATURES)
+        if models[cid]["contactXml"]
+    )
+    smoke_actuators = "\n    ".join(
+        models[cid]["actuatorXml"].replace("__P__", f"c{idx}_") for idx, cid in enumerate(WEB_CREATURES)
+    )
     test_xml = (
         '<mujoco model="web_smoke">\n'
         '  <compiler angle="radian" autolimits="true"/>\n'
         '  <option timestep="0.004" integrator="implicitfast" solver="Newton" iterations="10" ls_iterations="20" impratio="1.0" gravity="0 0 -9.81"/>\n'
-        f"  <default>\n    {models['go2']['defaultXml']}\n    {models['unitree_r1_a5']['defaultXml']}\n    {models['audience_worm3']['defaultXml']}\n  </default>\n"
+        f"  <default>\n    {smoke_defaults}\n  </default>\n"
         "  <worldbody>\n"
         '    <geom name="floor" type="plane" size="0 0 0.01" friction="1.0 0.005 0.0001"/>\n'
-        f"    {models['go2']['bodyXml'].replace('__P__', 'slot0_')}\n"
-        f"    {models['unitree_r1_a5']['bodyXml'].replace('__P__', 'slot1_')}\n"
-        f"    {models['audience_worm3']['bodyXml'].replace('__P__', 'worm0_')}\n"
+        f"    {smoke_bodies}\n"
         "  </worldbody>\n"
-        f"  <contact>\n    {models['unitree_r1_a5']['contactXml'].replace('__P__', 'slot1_')}\n  </contact>\n"
-        "  <actuator>\n"
-        f"    {models['go2']['actuatorXml'].replace('__P__', 'slot0_')}\n"
-        f"    {models['unitree_r1_a5']['actuatorXml'].replace('__P__', 'slot1_')}\n"
-        f"    {models['audience_worm3']['actuatorXml'].replace('__P__', 'worm0_')}\n"
-        "  </actuator>\n"
+        + (f"  <contact>\n    {smoke_contacts}\n  </contact>\n" if smoke_contacts else "")
+        + f"  <actuator>\n    {smoke_actuators}\n  </actuator>\n"
         "</mujoco>\n"
     )
     m_test = mujoco.MjModel.from_xml_string(test_xml)

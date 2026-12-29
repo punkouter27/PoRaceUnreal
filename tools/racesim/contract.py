@@ -247,18 +247,28 @@ namespace RaceContract
 """
 
 
-def unitree_r1_a5_fingerprint():
-    r1_dir = ROOT / "unite" / "models" / "unitree_r1_a5"
-    c = json.loads((r1_dir / "contract.json").read_text(encoding="utf-8"))
-    m = mujoco.MjModel.from_xml_path(str(r1_dir / "scene.xml"))
+UNITE_RACER_CREATURES = (
+    "unitree_r1_a5",
+    "racing_cheetah",
+    "racing_greyhound",
+    "robot_ostrich_racer",
+    "armored_racing_crab",
+    "racing_beetle_bot",
+)
+
+
+def unite_fingerprint(creature_id: str):
+    c_dir = ROOT / "unite" / "models" / creature_id
+    c = json.loads((c_dir / "contract.json").read_text(encoding="utf-8"))
+    m = mujoco.MjModel.from_xml_path(str(c_dir / "scene.xml"))
     joints = [j["name"] for j in c["morphology"]["joints"]]
     actuators = [j["actuator"] for j in c["morphology"]["joints"]]
     default_pose = [float(j.get("default") or 0.0) for j in c["morphology"]["joints"]]
     root_body = c["morphology"]["root_body"]
     return {
-        "creature": "unitree_r1_a5",
+        "creature": creature_id,
         "mujoco": MUJOCO_VERSION,
-        "source": "unite/models/unitree_r1_a5/scene.xml",
+        "source": f"unite/models/{creature_id}/scene.xml",
         "option": option(m),
         "decimation": int(c["physics"]["decimation"]),
         "root_body": root_body,
@@ -273,9 +283,12 @@ def unitree_r1_a5_fingerprint():
 
 TARGETS = {
     ROOT / "data" / "models" / "go2_fingerprint.json": lambda: json.dumps(go2_fingerprint(), indent=1) + "\n",
-    ROOT / "data" / "models" / "unitree_r1_a5_fingerprint.json": lambda: (
-        json.dumps(unitree_r1_a5_fingerprint(), indent=1) + "\n"
-    ),
+    **{
+        ROOT / "data" / "models" / f"{cid}_fingerprint.json": (
+            lambda cid=cid: json.dumps(unite_fingerprint(cid), indent=1) + "\n"
+        )
+        for cid in UNITE_RACER_CREATURES
+    },
     ROOT / "Source" / "PoRaceUnreal" / "RaceContract.gen.h": header,
 }
 

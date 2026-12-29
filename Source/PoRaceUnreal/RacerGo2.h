@@ -19,6 +19,7 @@ public:
 	static constexpr int32 UprightRecoveryDecisions = 25;
 
 	FRaceBrain Loco;
+	FRaceBrain WalkBrain;	// optional downshift gait (e.g. go2_walk_v2 when racing with go2_trotting_pace_v1)
 	FRaceBrain Getup;	// optional verified UNITE v4 fall-recovery brain
 	FRaceBrain VictoryHop;	// optional verified UNITE v4 post-finish victory hop (1st place)
 	FRaceBrain HoldPose;	// optional verified UNITE v4 post-finish hold pose

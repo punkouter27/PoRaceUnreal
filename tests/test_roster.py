@@ -58,10 +58,22 @@ def test_live_repo_roster_classification():
     found = {p.name: p for p in roster.discover_roster(ROOT)}
     assert found["go2_walk_v2"].role == "racer"
     assert found["go2_walk_v2"].eligible_for_race is True
+    assert found["go2_walk_v2"].getup_brain == "go2_getup_v3"
+    assert found["go2_trotting_pace_v1"].role == "racer"
+    assert found["go2_trotting_pace_v1"].eligible_for_race is True
     assert found["r1_walk_v12_portable"].role == "racer"
     assert found["r1_walk_v12_portable"].eligible_for_race is True
     assert found["unitree_r1_a5_walk_slow_v1"].role == "racer"
     assert found["unitree_r1_a5_walk_slow_v1"].eligible_for_race is True
+    assert found["racing_cheetah_race_sprint_v1"].role == "racer"
+    assert found["racing_cheetah_race_sprint_v1"].getup_brain == "racing_cheetah_crash_recovery_v1"
+    assert found["racing_greyhound_race_sprint_v1"].role == "racer"
+    assert found["racing_greyhound_race_sprint_v1"].getup_brain == "racing_greyhound_crash_recovery_v1"
+    assert found["robot_ostrich_racer_track_sprint_v1"].role == "racer"
+    assert found["robot_ostrich_racer_track_sprint_v1"].getup_brain == "robot_ostrich_racer_crash_recovery_v1"
+    assert found["armored_racing_crab_track_sprint_v1"].role == "racer"
+    assert found["racing_beetle_bot_track_sprint_v1"].role == "racer"
+    assert found["racing_beetle_bot_track_sprint_v1"].getup_brain == "racing_beetle_bot_crash_recovery_v1"
     assert found["audience_worm3_crawl_patrol_v1"].role == "spectator"
     assert found["audience_worm3_crawl_patrol_v1"].eligible_for_race is False
     assert found["r1_stand_v5_portable"].role == "other"

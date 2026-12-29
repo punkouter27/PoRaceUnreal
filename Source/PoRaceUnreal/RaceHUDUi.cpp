@@ -298,7 +298,7 @@ void ARaceHUD::BuildMenu()
 		{
 			if (!Self.IsValid() || !Self->SlotBrains.IsValidIndex(s)) return T(TEXT("none"));
 			if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Self->Roster, Self->SlotBrains[s]))
-				return T(R->Creature == TEXT("unitree_r1_a5") ? TEXT("Unitree R1") : TEXT("Go2"));
+				return T(R->Name.IsEmpty() ? R->Creature : R->Name);
 			return T(Self->SlotBrains[s]);
 		};
 		auto SlotSub = [Self, s]() -> FText
@@ -307,6 +307,7 @@ void ARaceHUD::BuildMenu()
 			if (const FRaceRacerInfo* R = RaceRegistry::FindRacer(Self->Roster, Self->SlotBrains[s]))
 			{
 				const FString ShortSkill = R->Skill == TEXT("walk_slow") ? TEXT("Slow Walk")
+					: R->Skill == TEXT("trotting_pace") ? TEXT("Fast Trot")
 					: R->Skill == TEXT("run") ? TEXT("Run")
 					: R->Skill == TEXT("walk") ? TEXT("Walk") : R->Skill;
 				return T(ShortSkill);

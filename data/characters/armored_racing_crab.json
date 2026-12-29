@@ -1,0 +1,40 @@
+{
+ "id": "armored_racing_crab",
+ "displayName": "Racing Crab",
+ "racerName": "Crab",
+ "height": 0.28,
+ "racerColor": [
+  0.84,
+  0.37,
+  0.00
+ ],
+ "fingerprint": "data/models/armored_racing_crab_fingerprint.json",
+ "model": "unite/models/armored_racing_crab/creature.xml",
+ "rootBody": "torso",
+ "homeHeight": 0.185,
+ "cruise": 0.8,
+ "maxYawRate": 0.5,
+ "usesUnstick": true,
+ "holdsHeadingAtRest": false,
+ "impratio": 1.0,
+ "pace": 1.0,
+ "width": 0.50,
+ "kind": "arachnid",
+ "terrains": [
+  "flat"
+ ],
+ "brains": {
+  "flat": "armored_racing_crab_track_sprint_v1"
+ },
+ "_brains_note": "Armored Racing Crab uses verified UNITE v4 portable release brains under unite/brains/armored_racing_crab_*.",
+ "footGeoms": [
+  "l1_foot",
+  "l2_foot",
+  "l3_foot",
+  "l4_foot",
+  "r1_foot",
+  "r2_foot",
+  "r3_foot",
+  "r4_foot"
+ ]
+}

@@ -414,8 +414,11 @@ async function startRace(cfg) {
   let fastest = 0;
   const entries = slots.map((s, i) => {
     const tpl = models[s.creature];
+    const pkg = pkgByName.get(s.brain);
     const actor = resolveActor(s.creature, `slot${i}_`, tpl);
-    const speed = tpl.cruise * (1.0 - SPEED_SPREAD * rng.uniform());
+    const baseCruise = pkg?.vxMax > 0 ? Math.min(tpl.cruise, pkg.vxMax) : tpl.cruise;
+    const baseYaw = pkg?.wzMax > 0 ? Math.min(tpl.maxYawRate, pkg.wzMax) : tpl.maxYawRate;
+    const speed = baseCruise * (1.0 - SPEED_SPREAD * rng.uniform());
     fastest = Math.max(fastest, speed);
     return {
       slot: i,
@@ -423,15 +426,15 @@ async function startRace(cfg) {
       color: s.color,
       creature: s.creature,
       brain: s.brain,
-      locoUrl: pkgByName.get(s.brain).policyUrl,
+      locoUrl: pkg.policyUrl,
       getupUrl: s.getupBrain && pkgByName.has(s.getupBrain) ? pkgByName.get(s.getupBrain).policyUrl : null,
-      maxYaw: tpl.maxYawRate,
+      maxYaw: baseYaw,
       actor,
       sOff: 0,
       lane: 0,
       speed,
       aggression: rng.uniform(),
-      width: s.creature === "unitree_r1_a5" ? 0.45 : 0.35,
+      width: tpl.width || 0.35,
       offset: 0,
       intent: "",
       passing: -1,

@@ -649,7 +649,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "0cfa51fc3f068d51",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "robot_ostrich_racer_bump_balance_v1",
@@ -666,7 +670,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "0cfa51fc3f068d51",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "robot_ostrich_racer_crash_recovery_v1",
@@ -683,7 +691,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "0cfa51fc3f068d51",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "robot_ostrich_racer_finish_cheer_v1",
@@ -700,7 +712,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "0cfa51fc3f068d51",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "robot_ostrich_racer_grid_stand_v1",
@@ -717,7 +733,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "0cfa51fc3f068d51",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "robot_ostrich_racer_track_sprint_v1",
@@ -734,7 +754,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "0cfa51fc3f068d51",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "armored_racing_crab_grid_stand_v1",
@@ -751,7 +775,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "5ee9d853a1495a33",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "armored_racing_crab_track_sprint_v1",
@@ -768,7 +796,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "5ee9d853a1495a33",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "racing_beetle_bot_crash_recovery_v1",
@@ -785,7 +817,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "276bb2bc36cc2560",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "racing_beetle_bot_grid_stand_v1",
@@ -802,7 +838,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "276bb2bc36cc2560",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "racing_beetle_bot_track_sprint_v1",
@@ -819,7 +859,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "276bb2bc36cc2560",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "1a51633ee6bd284b"
     },
     {
       "name": "go2_stand_v1",
@@ -836,7 +880,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "ccea7b99b8459269",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "9736a404c19337c7"
     },
     {
       "name": "go2_trotting_pace_v1",
@@ -853,7 +901,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "ccea7b99b8459269",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "9736a404c19337c7"
     },
     {
       "name": "go2_getup_v3",
@@ -870,7 +922,11 @@
       "portable": true,
       "robot_ready": false,
       "morphology_sha256_16": "ccea7b99b8459269",
-      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo"
+      "source": "shared brain store (R44), copied by PoPunkouterSoftware Export to repo",
+      "active": true,
+      "scope": "portable",
+      "contract_version": 4,
+      "physics_sha256_16": "9736a404c19337c7"
     }
   ]
 }

@@ -12,8 +12,13 @@
 #include "RaceRegistry.h"
 #include "RaceSha256.h"
 #include "RaceShowcase.h"
+#include "Unite/armored_racing_crab.gen.h"
 #include "Unite/audience_worm3.gen.h"
 #include "Unite/go2.gen.h"
+#include "Unite/racing_beetle_bot.gen.h"
+#include "Unite/racing_cheetah.gen.h"
+#include "Unite/racing_greyhound.gen.h"
+#include "Unite/robot_ostrich_racer.gen.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -78,6 +83,31 @@ bool FRaceAudienceWormContractTest::RunTest(const FString& Parameters)
 			"0000000000000000000000000000000000000000000000000000000000000000",
 			UniteContract_go2::kMorphologySha256,
 			UniteContract_go2::kPhysicsSha256));
+	TestTrue(TEXT("accepts matching racing_cheetah contract hashes"),
+		UniteContract_racing_cheetah::VerifySidecarHashes(
+			UniteContract_racing_cheetah::kInterfaceSha256,
+			UniteContract_racing_cheetah::kMorphologySha256,
+			UniteContract_racing_cheetah::kPhysicsSha256));
+	TestTrue(TEXT("accepts matching racing_greyhound contract hashes"),
+		UniteContract_racing_greyhound::VerifySidecarHashes(
+			UniteContract_racing_greyhound::kInterfaceSha256,
+			UniteContract_racing_greyhound::kMorphologySha256,
+			UniteContract_racing_greyhound::kPhysicsSha256));
+	TestTrue(TEXT("accepts matching robot_ostrich_racer contract hashes"),
+		UniteContract_robot_ostrich_racer::VerifySidecarHashes(
+			UniteContract_robot_ostrich_racer::kInterfaceSha256,
+			UniteContract_robot_ostrich_racer::kMorphologySha256,
+			UniteContract_robot_ostrich_racer::kPhysicsSha256));
+	TestTrue(TEXT("accepts matching armored_racing_crab contract hashes"),
+		UniteContract_armored_racing_crab::VerifySidecarHashes(
+			UniteContract_armored_racing_crab::kInterfaceSha256,
+			UniteContract_armored_racing_crab::kMorphologySha256,
+			UniteContract_armored_racing_crab::kPhysicsSha256));
+	TestTrue(TEXT("accepts matching racing_beetle_bot contract hashes"),
+		UniteContract_racing_beetle_bot::VerifySidecarHashes(
+			UniteContract_racing_beetle_bot::kInterfaceSha256,
+			UniteContract_racing_beetle_bot::kMorphologySha256,
+			UniteContract_racing_beetle_bot::kPhysicsSha256));
 	return true;
 }
 
@@ -88,7 +118,10 @@ bool FRaceUniteRosterTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("walk is racer"), RaceRegistry::ClassifySkill(TEXT("walk"), TEXT("go2")), ERacePackageRole::Racer);
 	TestEqual(TEXT("walk_slow is racer"), RaceRegistry::ClassifySkill(TEXT("walk_slow"), TEXT("unitree_r1_a5")), ERacePackageRole::Racer);
+	TestEqual(TEXT("trotting_pace is racer"), RaceRegistry::ClassifySkill(TEXT("trotting_pace"), TEXT("go2")), ERacePackageRole::Racer);
 	TestEqual(TEXT("getup is getup"), RaceRegistry::ClassifySkill(TEXT("getup"), TEXT("go2")), ERacePackageRole::Getup);
+	TestEqual(TEXT("self_right_ostrich is getup"), RaceRegistry::ClassifySkill(TEXT("self_right_ostrich"), TEXT("robot_ostrich_racer")), ERacePackageRole::Getup);
+	TestEqual(TEXT("self_right_beetle is getup"), RaceRegistry::ClassifySkill(TEXT("self_right_beetle"), TEXT("racing_beetle_bot")), ERacePackageRole::Getup);
 	TestEqual(TEXT("crawl_patrol is spectator"), RaceRegistry::ClassifySkill(TEXT("crawl_patrol"), TEXT("audience_worm3")), ERacePackageRole::Spectator);
 	TestEqual(TEXT("stand is other"), RaceRegistry::ClassifySkill(TEXT("stand"), TEXT("unitree_r1_a5")), ERacePackageRole::Other);
 

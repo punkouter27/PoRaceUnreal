@@ -1,0 +1,41 @@
+{
+ "id": "racing_cheetah",
+ "displayName": "Racing Cheetah",
+ "racerName": "Cheetah",
+ "height": 0.75,
+ "racerColor": [
+  0.94,
+  0.72,
+  0.14
+ ],
+ "fingerprint": "data/models/racing_cheetah_fingerprint.json",
+ "model": "unite/models/racing_cheetah/creature.xml",
+ "rootBody": "torso",
+ "homeHeight": 0.699,
+ "cruise": 1.2,
+ "maxYawRate": 0.6,
+ "usesUnstick": true,
+ "holdsHeadingAtRest": false,
+ "impratio": 1.0,
+ "pace": 1.0,
+ "width": 0.42,
+ "kind": "quadruped",
+ "terrains": [
+  "flat"
+ ],
+ "brains": {
+  "flat": "racing_cheetah_race_sprint_v1",
+  "getup": "racing_cheetah_crash_recovery_v1"
+ },
+ "_brains_note": "Racing Cheetah uses verified UNITE v4 portable release brains under unite/brains/racing_cheetah_*.",
+ "footGeoms": [
+  "fl_foot_geom",
+  "fl_toe_pad",
+  "fr_foot_geom",
+  "fr_toe_pad",
+  "rl_foot_geom",
+  "rl_toe_pad",
+  "rr_foot_geom",
+  "rr_toe_pad"
+ ]
+}

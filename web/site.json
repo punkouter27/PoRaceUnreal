@@ -10,7 +10,7 @@
   "facts": [
     ["Engine", "Unreal Engine 5.9, Windows and Android"],
     ["Physics", "MuJoCo 4.2.0 inside Unreal (URLab plugin); Chaos is off"],
-    ["Brains", "UNITE v4 contracts and portable release brains for Go2, Unitree R1, and Audience Worm3"],
+    ["Brains", "UNITE v4 contracts and portable release brains for Go2, Unitree R1, Racing Cheetah, Racing Greyhound, Robot Ostrich, Racing Crab, Racing Beetle, and Audience Worm3"],
     ["Checks", "CPU MuJoCo 4.2.0 reference rollouts and UNITE contract locks verified in CI"]
   ],
   "screenshots": [

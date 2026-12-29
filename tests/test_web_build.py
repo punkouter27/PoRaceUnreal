@@ -92,14 +92,25 @@ def test_web_race_assets_and_mujoco_xml_compile(tmp_path):
         "models/go2.xml",
         "models/unitree_r1_a5.xml",
         "models/audience_worm3.xml",
+        "models/racing_cheetah.xml",
+        "models/racing_greyhound.xml",
+        "models/robot_ostrich_racer.xml",
+        "models/armored_racing_crab.xml",
+        "models/racing_beetle_bot.xml",
     ):
         assert (dist / rel).is_file(), f"missing {rel} in web dist"
 
     roster = json.loads((dist / "data" / "roster.gen.json").read_text(encoding="utf-8"))
     by_name = {p["name"]: p for p in roster["packages"]}
     assert by_name["go2_walk_v2"]["eligibleForRace"] is True
+    assert by_name["go2_trotting_pace_v1"]["eligibleForRace"] is True
     assert by_name["r1_walk_v12_portable"]["eligibleForRace"] is True
     assert by_name["unitree_r1_a5_walk_slow_v1"]["eligibleForRace"] is True
+    assert by_name["racing_cheetah_race_sprint_v1"]["eligibleForRace"] is True
+    assert by_name["racing_greyhound_race_sprint_v1"]["eligibleForRace"] is True
+    assert by_name["robot_ostrich_racer_track_sprint_v1"]["eligibleForRace"] is True
+    assert by_name["armored_racing_crab_track_sprint_v1"]["eligibleForRace"] is True
+    assert by_name["racing_beetle_bot_track_sprint_v1"]["eligibleForRace"] is True
     assert by_name["audience_worm3_crawl_patrol_v1"]["role"] == "spectator"
     assert by_name["r1_stand_v5_portable"]["eligibleForRace"] is False
 
