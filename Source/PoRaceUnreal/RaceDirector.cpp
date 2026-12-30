@@ -19,6 +19,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "RaceAudienceWorm.h"
+#include "RaceAudienceSpider.h"
 #include "RaceNames.h"
 #include "RaceProceduralAudio.h"
 #include "RaceRegistry.h"
@@ -424,6 +425,40 @@ void ARaceDirector::SpawnAudienceWorm()
 		}
 	}
 	UE_LOG(LogRace, Display, TEXT("[AudienceWorm] spawned %d sideline spectators beside %s"), Spawned, *Race.TrackId);
+
+	if (!FParse::Param(FCommandLine::Get(), TEXT("NoAudienceSpider")) && !TActorIterator<ARaceAudienceSpider>(GetWorld()))
+	{
+		const FSidelineSlot SpiderClosedSlots[2] = {
+			{ FMath::Min(10.0, L * 0.17),  1.0, 1.0f },
+			{ L * 0.60, -1.0, -1.0f },
+		};
+		const FSidelineSlot SpiderOpenSlots[2] = {
+			{ FMath::Min(10.0, L * 0.15),  1.0, 1.0f },
+			{ L * 0.60, -1.0, -1.0f },
+		};
+		const FString LatestBob = RaceRegistry::LatestBrainForSkills(TEXT("audience_spider8"), { TEXT("bob_dance"), TEXT("bounce_cheer"), TEXT("stand") });
+		const FString LatestCheer = RaceRegistry::LatestBrainForSkills(TEXT("audience_spider8"), { TEXT("bounce_cheer"), TEXT("leg_wave"), TEXT("bob_dance") });
+		const FString SpiderBrains[2] = {
+			LatestBob.IsEmpty() ? TEXT("unite/brains/audience_spider8_bob_dance_v2/policy.onnx") : FString::Printf(TEXT("unite/brains/%s/policy.onnx"), *LatestBob),
+			LatestCheer.IsEmpty() ? TEXT("unite/brains/audience_spider8_bounce_cheer_v1/policy.onnx") : FString::Printf(TEXT("unite/brains/%s/policy.onnx"), *LatestCheer),
+		};
+		const FSidelineSlot* SSlots = Track.bClosed ? SpiderClosedSlots : SpiderOpenSlots;
+		int32 SpiderSpawned = 0;
+		for (int32 i = 0; i < 2; ++i)
+		{
+			FVector2D Tan;
+			const FVector2D Pt = Track.PointAt(SSlots[i].S, Tan);
+			const FVector2D PosMj = Pt + FRaceTrack::Left(Tan) * (SSlots[i].Side * (Clearance + 0.15));
+			const double FaceTrackYaw = std::atan2(Tan.Y, Tan.X) - SSlots[i].Side * (PI * 0.5);
+			if (ARaceAudienceSpider* Spider = GetWorld()->SpawnActorDeferred<ARaceAudienceSpider>(ARaceAudienceSpider::StaticClass(), FTransform::Identity))
+			{
+				Spider->ConfigureForTrack(PosMj, FaceTrackYaw, SpiderBrains[i]);
+				UGameplayStatics::FinishSpawningActor(Spider, FTransform::Identity);
+				++SpiderSpawned;
+			}
+		}
+		UE_LOG(LogRace, Display, TEXT("[AudienceSpider] spawned %d sideline spectators beside %s"), SpiderSpawned, *Race.TrackId);
+	}
 }
 
 void ARaceDirector::CheckChaos()

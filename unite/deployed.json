@@ -12,7 +12,12 @@
       ],
       "deployed_at": "2026-12-23T02:10:09Z",
       "source_commit": "55dc90e0cd5a36fa20b0f9aebeccb9f032e109ba",
-      "source_dirty": false
+      "source_dirty": false,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "audience_worm3_crawl_patrol_v1": 1
+      }
     },
     "go2": {
       "model_sha256": "af920a20314c23f26c0b8a5b8bb89c3acb9f142b4cb35c0bca1708c005983625",
@@ -31,7 +36,18 @@
       ],
       "deployed_at": "2026-12-29T21:27:28Z",
       "source_commit": "341a224f4d6a6fdcefe87c627851e7812de0a039",
-      "source_dirty": false
+      "source_dirty": false,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "go2_getup_v2": 2,
+        "go2_getup_v3": 3,
+        "go2_hold_centre_v1": 1,
+        "go2_hop_in_place_v1": 1,
+        "go2_stand_v1": 1,
+        "go2_trotting_pace_v1": 1,
+        "go2_walk_v2": 2
+      }
     },
     "unitree_r1_a5": {
       "model_sha256": "1b7e281e3707a6fbd6dc9d12acc6f089d7f304ce8ee0d3efb7090ad0ce6050eb",
@@ -45,7 +61,13 @@
       ],
       "deployed_at": "2026-12-27T21:29:31Z",
       "source_commit": "44606928d5d98237d4c76fbeeace5f7cde5b1d54",
-      "source_dirty": false
+      "source_dirty": false,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "r1_stand_v5_portable": 5,
+        "r1_walk_v12_portable": 12
+      }
     },
     "racing_greyhound": {
       "model_sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
@@ -67,7 +89,21 @@
       ],
       "deployed_at": "2026-12-29T15:09:40Z",
       "source_commit": "bf2d644b78be25bbdf4e6bf1bf955e2db52ed413",
-      "source_dirty": true
+      "source_dirty": true,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "racing_greyhound_base_walk_v1": 1,
+        "racing_greyhound_bump_balance_v1": 1,
+        "racing_greyhound_crash_recovery_v1": 1,
+        "racing_greyhound_fast_trot_v1": 1,
+        "racing_greyhound_grid_stand_v1": 1,
+        "racing_greyhound_hurdle_hop_v1": 1,
+        "racing_greyhound_pit_sit_v1": 1,
+        "racing_greyhound_quick_pivot_v1": 1,
+        "racing_greyhound_race_sprint_v1": 1,
+        "racing_greyhound_victory_bow_v1": 1
+      }
     },
     "racing_cheetah": {
       "model_sha256": "6947554924762f3b2e6f05ea49dc4b250c6e26b5ced2017af119ec8f52e2dc6b",
@@ -90,7 +126,22 @@
       ],
       "deployed_at": "2026-12-29T15:09:40Z",
       "source_commit": "bf2d644b78be25bbdf4e6bf1bf955e2db52ed413",
-      "source_dirty": true
+      "source_dirty": true,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "racing_cheetah_base_walk_v1": 1,
+        "racing_cheetah_bump_balance_v1": 1,
+        "racing_cheetah_crash_recovery_v1": 1,
+        "racing_cheetah_fast_trot_v1": 1,
+        "racing_cheetah_get_up_v1": 1,
+        "racing_cheetah_grid_stand_v1": 1,
+        "racing_cheetah_hurdle_hop_v1": 1,
+        "racing_cheetah_pit_sit_v1": 1,
+        "racing_cheetah_quick_pivot_v1": 1,
+        "racing_cheetah_race_sprint_v1": 1,
+        "racing_cheetah_victory_bow_v1": 1
+      }
     },
     "robot_ostrich_racer": {
       "model_sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
@@ -104,11 +155,29 @@
         "robot_ostrich_racer_crash_recovery_v1",
         "robot_ostrich_racer_finish_cheer_v1",
         "robot_ostrich_racer_grid_stand_v1",
-        "robot_ostrich_racer_track_sprint_v1"
+        "robot_ostrich_racer_head_nod_v1",
+        "robot_ostrich_racer_quick_pivot_v1",
+        "robot_ostrich_racer_stride_hop_v1",
+        "robot_ostrich_racer_track_sprint_v1",
+        "robot_ostrich_racer_victory_sway_v1"
       ],
-      "deployed_at": "2026-12-29T21:00:11Z",
-      "source_commit": "58a55782a8e254a4db9dfd229c107cb38fa117eb",
-      "source_dirty": false
+      "deployed_at": "2026-12-30T20:55:36Z",
+      "source_commit": "eab1895a0201bcf2aa0b0313d1259acaf7192a30",
+      "source_dirty": true,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "robot_ostrich_racer_aero_lean_v1": 1,
+        "robot_ostrich_racer_bump_balance_v1": 1,
+        "robot_ostrich_racer_crash_recovery_v1": 1,
+        "robot_ostrich_racer_finish_cheer_v1": 1,
+        "robot_ostrich_racer_grid_stand_v1": 1,
+        "robot_ostrich_racer_head_nod_v1": 1,
+        "robot_ostrich_racer_quick_pivot_v1": 1,
+        "robot_ostrich_racer_stride_hop_v1": 1,
+        "robot_ostrich_racer_track_sprint_v1": 1,
+        "robot_ostrich_racer_victory_sway_v1": 1
+      }
     },
     "armored_racing_crab": {
       "model_sha256": "c1b3889fcc13398e8585f5c75d84e2ad2f886674cdd968ed69cbdff179c1c902",
@@ -117,12 +186,36 @@
       "physics_sha256_16": "1a51633ee6bd284b",
       "files": 7,
       "brains": [
+        "armored_racing_crab_aero_crouch_v1",
+        "armored_racing_crab_bounce_cheer_v1",
+        "armored_racing_crab_bump_balance_v1",
+        "armored_racing_crab_claw_wave_v1",
         "armored_racing_crab_grid_stand_v1",
-        "armored_racing_crab_track_sprint_v1"
+        "armored_racing_crab_high_stance_v1",
+        "armored_racing_crab_lateral_dodge_v1",
+        "armored_racing_crab_quick_pivot_v1",
+        "armored_racing_crab_tip_lean_v1",
+        "armored_racing_crab_track_sprint_v1",
+        "armored_racing_crab_victory_bob_v1"
       ],
-      "deployed_at": "2026-12-29T21:02:00Z",
-      "source_commit": "58a55782a8e254a4db9dfd229c107cb38fa117eb",
-      "source_dirty": false
+      "deployed_at": "2026-12-30T20:55:36Z",
+      "source_commit": "eab1895a0201bcf2aa0b0313d1259acaf7192a30",
+      "source_dirty": true,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "armored_racing_crab_aero_crouch_v1": 1,
+        "armored_racing_crab_bounce_cheer_v1": 1,
+        "armored_racing_crab_bump_balance_v1": 1,
+        "armored_racing_crab_claw_wave_v1": 1,
+        "armored_racing_crab_grid_stand_v1": 1,
+        "armored_racing_crab_high_stance_v1": 1,
+        "armored_racing_crab_lateral_dodge_v1": 1,
+        "armored_racing_crab_quick_pivot_v1": 1,
+        "armored_racing_crab_tip_lean_v1": 1,
+        "armored_racing_crab_track_sprint_v1": 1,
+        "armored_racing_crab_victory_bob_v1": 1
+      }
     },
     "racing_beetle_bot": {
       "model_sha256": "9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522",
@@ -131,13 +224,70 @@
       "physics_sha256_16": "1a51633ee6bd284b",
       "files": 7,
       "brains": [
+        "racing_beetle_bot_aero_lean_v1",
+        "racing_beetle_bot_bump_balance_v1",
         "racing_beetle_bot_crash_recovery_v1",
+        "racing_beetle_bot_finish_cheer_v1",
         "racing_beetle_bot_grid_stand_v1",
-        "racing_beetle_bot_track_sprint_v1"
+        "racing_beetle_bot_head_nod_v1",
+        "racing_beetle_bot_quick_pivot_v1",
+        "racing_beetle_bot_track_sprint_v1",
+        "racing_beetle_bot_turbo_hop_v1",
+        "racing_beetle_bot_victory_sway_v1"
       ],
-      "deployed_at": "2026-12-29T21:03:12Z",
-      "source_commit": "58a55782a8e254a4db9dfd229c107cb38fa117eb",
-      "source_dirty": false
+      "deployed_at": "2026-12-30T20:55:36Z",
+      "source_commit": "eab1895a0201bcf2aa0b0313d1259acaf7192a30",
+      "source_dirty": true,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "racing_beetle_bot_aero_lean_v1": 1,
+        "racing_beetle_bot_bump_balance_v1": 1,
+        "racing_beetle_bot_crash_recovery_v1": 1,
+        "racing_beetle_bot_finish_cheer_v1": 1,
+        "racing_beetle_bot_grid_stand_v1": 1,
+        "racing_beetle_bot_head_nod_v1": 1,
+        "racing_beetle_bot_quick_pivot_v1": 1,
+        "racing_beetle_bot_track_sprint_v1": 1,
+        "racing_beetle_bot_turbo_hop_v1": 1,
+        "racing_beetle_bot_victory_sway_v1": 1
+      }
+    },
+    "audience_spider8": {
+      "model_sha256": "47d6af37caa6b5a285079787ddb69b6bd14835094f2de3b6245e3a3c5a013965",
+      "interface_sha256_16": "3c81eb4dded6dfe3",
+      "morphology_sha256_16": "2e03bb01de958dc0",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "files": 7,
+      "brains": [
+        "audience_spider8_bob_dance_v1",
+        "audience_spider8_bob_dance_v2",
+        "audience_spider8_bounce_cheer_v1",
+        "audience_spider8_crouch_hide_v1",
+        "audience_spider8_hold_centre_v1",
+        "audience_spider8_leg_wave_v1",
+        "audience_spider8_side_scuttle_v1",
+        "audience_spider8_spin_around_v1",
+        "audience_spider8_stand_v1",
+        "audience_spider8_stretch_tall_v1"
+      ],
+      "deployed_at": "2026-12-30T20:55:36Z",
+      "source_commit": "eab1895a0201bcf2aa0b0313d1259acaf7192a30",
+      "source_dirty": true,
+      "model_version": 1,
+      "skin_detail_level": 0,
+      "brain_versions": {
+        "audience_spider8_bob_dance_v1": 1,
+        "audience_spider8_bob_dance_v2": 2,
+        "audience_spider8_bounce_cheer_v1": 1,
+        "audience_spider8_crouch_hide_v1": 1,
+        "audience_spider8_hold_centre_v1": 1,
+        "audience_spider8_leg_wave_v1": 1,
+        "audience_spider8_side_scuttle_v1": 1,
+        "audience_spider8_spin_around_v1": 1,
+        "audience_spider8_stand_v1": 1,
+        "audience_spider8_stretch_tall_v1": 1
+      }
     }
   },
   "data": {

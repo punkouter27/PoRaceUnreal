@@ -30,6 +30,7 @@ namespace
 		if (Creature == TEXT("go2")) return TEXT("Go2");
 		if (Creature == TEXT("unitree_r1_a5")) return TEXT("Unitree R1");
 		if (Creature == TEXT("audience_worm3")) return TEXT("Audience Worm3");
+		if (Creature == TEXT("audience_spider8")) return TEXT("Audience Spider8");
 		if (Creature == TEXT("racing_cheetah")) return TEXT("Racing Cheetah");
 		if (Creature == TEXT("racing_greyhound")) return TEXT("Racing Greyhound");
 		if (Creature == TEXT("robot_ostrich_racer")) return TEXT("Robot Ostrich");
@@ -155,7 +156,9 @@ bool RaceRegistry::QuickStartLineup(const TArray<FRaceRacerInfo>& All, int32 Num
 		{
 			const int32 RankNew = RacerSkillRank(R->Skill);
 			const int32 RankCur = RacerSkillRank((*Cur)->Skill);
-			if (RankNew < RankCur || (RankNew == RankCur && R->Brain < (*Cur)->Brain))
+			if (RankNew < RankCur
+				|| (RankNew == RankCur && (R->BrainVersion > (*Cur)->BrainVersion
+					|| (R->BrainVersion == (*Cur)->BrainVersion && R->Brain < (*Cur)->Brain))))
 			{
 				*Cur = R;
 			}
@@ -192,6 +195,8 @@ bool RaceRegistry::QuickStartLineup(const TArray<FRaceRacerInfo>& All, int32 Num
 		S.Creature = R.Creature;
 		S.Skill = R.Skill;
 		S.GetupBrain = R.GetupBrain;
+		S.BrainVersion = R.BrainVersion;
+		S.ModelVersion = R.ModelVersion;
 	}
 	if (Why) Why->Reset();
 	return true;
@@ -247,6 +252,40 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 {
 	TArray<FRaceRacerInfo> Out;
 	const FString ProjDir = FPaths::ProjectDir();
+	TMap<FString, int32> ModelVersions;
+	if (const TSharedPtr<FJsonObject> Dep = Race::ReadJson(FPaths::Combine(ProjDir, TEXT("unite/deployed.json"))))
+	{
+		const TSharedPtr<FJsonObject>* ModelsObj = nullptr;
+		if (Dep->TryGetObjectField(TEXT("models"), ModelsObj) && ModelsObj && (*ModelsObj).IsValid())
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*ModelsObj)->Values)
+			{
+				const TSharedPtr<FJsonObject> MO = Pair.Value.IsValid() ? Pair.Value->AsObject() : nullptr;
+				if (!MO.IsValid()) continue;
+				int32 MVer = 0, SkinLv = 0;
+				MO->TryGetNumberField(TEXT("model_version"), MVer);
+				MO->TryGetNumberField(TEXT("skin_detail_level"), SkinLv);
+				ModelVersions.Add(Pair.Key, FMath::Max(1, FMath::Max(MVer, 1 + SkinLv)));
+			}
+		}
+	}
+	TMap<FString, int32> RegistryVersions;
+	if (const TSharedPtr<FJsonObject> Reg = Race::ReadJson(FPaths::Combine(ProjDir, TEXT("agents/registry.json"))))
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Pols = nullptr;
+		if (Reg->TryGetArrayField(TEXT("policies"), Pols) && Pols)
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Pols)
+			{
+				const TSharedPtr<FJsonObject> PO = V.IsValid() ? V->AsObject() : nullptr;
+				if (!PO.IsValid()) continue;
+				const FString PName = RegJsonStr(*PO, TEXT("name"));
+				int32 PVer = 0;
+				if (!PName.IsEmpty() && PO->TryGetNumberField(TEXT("version"), PVer) && PVer > 0)
+					RegistryVersions.Add(PName, PVer);
+			}
+		}
+	}
 	TMap<FString, TSharedPtr<FJsonObject>> LockedHashes;
 	if (const TSharedPtr<FJsonObject> Lock = Race::ReadJson(FPaths::Combine(ProjDir, TEXT("contracts.lock.json"))))
 	{
@@ -280,6 +319,9 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 
 		FRaceRacerInfo& R = Out.AddDefaulted_GetRef();
 		R.Brain = BrainName;
+		const int32* RegV = RegistryVersions.Find(BrainName);
+		const int32 ParsedV = TrailingVersionNumber(BrainName);
+		R.BrainVersion = (RegV && *RegV > 0) ? *RegV : (ParsedV > 0 ? ParsedV : 1);
 
 		TArray<FString> Problems;
 		for (const TCHAR* Req : { TEXT("policy.onnx"), TEXT("policy.json"), TEXT("policy.training.json") })
@@ -292,6 +334,7 @@ TArray<FRaceRacerInfo> RaceRegistry::Racers()
 		if (Sc)
 		{
 			R.Creature = RegJsonStr(*Sc, TEXT("creature")).TrimStartAndEnd();
+			if (const int32* MV = ModelVersions.Find(R.Creature)) R.ModelVersion = *MV;
 			R.Skill = RegJsonStr(*Sc, TEXT("skill")).TrimStartAndEnd();
 			R.Role = ClassifySkill(R.Skill, R.Creature);
 			R.Card = R.Creature;
@@ -434,4 +477,50 @@ const FRaceRacerInfo* RaceRegistry::FindRacer(const TArray<FRaceRacerInfo>& All,
 			|| R.Creature.Equals(Name, ESearchCase::IgnoreCase)
 			|| R.Brain.Equals(Name, ESearchCase::IgnoreCase);
 	});
+}
+
+int32 RaceRegistry::DeployedModelVersion(const FString& Creature)
+{
+	const TSharedPtr<FJsonObject> Dep = Race::ReadJson(FPaths::Combine(FPaths::ProjectDir(), TEXT("unite/deployed.json")));
+	const TSharedPtr<FJsonObject>* ModelsObj = nullptr;
+	const TSharedPtr<FJsonObject>* EntryObj = nullptr;
+	if (Dep && Dep->TryGetObjectField(TEXT("models"), ModelsObj) && ModelsObj && (*ModelsObj).IsValid()
+		&& (*ModelsObj)->TryGetObjectField(Creature, EntryObj) && EntryObj && (*EntryObj).IsValid())
+	{
+		int32 MVer = 0, SkinLv = 0;
+		(*EntryObj)->TryGetNumberField(TEXT("model_version"), MVer);
+		(*EntryObj)->TryGetNumberField(TEXT("skin_detail_level"), SkinLv);
+		return FMath::Max(1, FMath::Max(MVer, 1 + SkinLv));
+	}
+	return 1;
+}
+
+FString RaceRegistry::LatestBrainForSkills(const FString& Creature, const TArray<FString>& Skills)
+{
+	if (Creature.IsEmpty() || Skills.Num() == 0) return FString();
+	const TArray<FRaceRacerInfo> All = Racers();
+	FString BestBrain;
+	int32 BestSkillIdx = MAX_int32;
+	int32 BestVer = -1;
+	for (const FRaceRacerInfo& R : All)
+	{
+		if (!R.Creature.Equals(Creature, ESearchCase::IgnoreCase)) continue;
+		// Accept any verified brain (including Stand / Victory / Spectator / Getup roles).
+		if (!R.Blocked.IsEmpty() && R.Blocked.Contains(TEXT("mismatch"))) continue;
+		if (!R.Blocked.IsEmpty() && R.Blocked.Contains(TEXT("missing"))) continue;
+		int32 MatchIdx = INDEX_NONE;
+		for (int32 s = 0; s < Skills.Num(); ++s)
+		{
+			if (R.Skill.Equals(Skills[s], ESearchCase::IgnoreCase)) { MatchIdx = s; break; }
+		}
+		if (MatchIdx == INDEX_NONE) continue;
+		if (MatchIdx < BestSkillIdx
+			|| (MatchIdx == BestSkillIdx && (R.BrainVersion > BestVer || (R.BrainVersion == BestVer && R.Brain > BestBrain))))
+		{
+			BestSkillIdx = MatchIdx;
+			BestVer = R.BrainVersion;
+			BestBrain = R.Brain;
+		}
+	}
+	return BestBrain;
 }

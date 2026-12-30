@@ -393,12 +393,17 @@ async function startRace(cfg) {
     if (s.getupBrain && pkgByName.has(s.getupBrain)) brainUrls.add(pkgByName.get(s.getupBrain).policyUrl);
   }
   const wormPkg = includeAudience ? packages.find((p) => p.role === "spectator" && p.creature === "audience_worm3") : null;
+  const spiderPkg = includeAudience
+    ? (packages.find((p) => p.name === "audience_spider8_bob_dance_v2")
+      || packages.find((p) => p.role === "spectator" && p.creature === "audience_spider8"))
+    : null;
   if (wormPkg) brainUrls.add(wormPkg.policyUrl);
+  if (spiderPkg) brainUrls.add(spiderPkg.policyUrl);
   await Promise.all([...brainUrls].map((u) => getSession(u)));
   if (token !== simLoopToken) return;
 
   freeModel();
-  const xml = composeRaceXml(track, slots, models, { includeAudience: Boolean(wormPkg) });
+  const xml = composeRaceXml(track, slots, models, { includeAudience: Boolean(wormPkg || spiderPkg) });
   mujoco.FS.writeFile("/working/race.xml", xml);
   model = mujoco.MjModel.loadFromXML("/working/race.xml");
   data = new mujoco.MjData(model);
@@ -496,6 +501,20 @@ async function startRace(cfg) {
     }
   }
 
+  const spiders = [];
+  if (spiderPkg && models.audience_spider8) {
+    const spiderTpl = models.audience_spider8;
+    const lat = track.halfWidth + 1.05;
+    for (let sp = 0; sp < 2; sp++) {
+      const actor = resolveActor("audience_spider8", `spider${sp}_`, spiderTpl);
+      const sx = sp === 0 ? 12.0 : 22.0;
+      const sy = sp === 0 ? lat : -lat;
+      const syaw = sp === 0 ? -Math.PI / 2 : Math.PI / 2;
+      resetActorToSpawn(actor, sx, sy, spiderTpl.homeHeight, syaw);
+      spiders.push({ actor, url: spiderPkg.policyUrl });
+    }
+  }
+
   mujoco.mj_forward(model, data);
 
   state = {
@@ -505,6 +524,7 @@ async function startRace(cfg) {
     seed,
     entries,
     worms,
+    spiders,
     phase: "Countdown",
     step: 0,
     raceStart: -1,
@@ -788,6 +808,15 @@ async function stepOnce() {
       if (wx > w.centerX + 4) w.dir = -1;
       else if (wx < w.centerX - 4) w.dir = 1;
       pushBatch(w.url, a, [0.12 * w.dir, 0, 0]);
+    }
+    a.phase++;
+  }
+
+  // Sideline Audience Spider8 spectators cheer along the rails.
+  for (const sp of state.spiders || []) {
+    const a = sp.actor;
+    if (a.phase % DECIMATION === 0) {
+      pushBatch(sp.url, a, [0, 0, 0]);
     }
     a.phase++;
   }

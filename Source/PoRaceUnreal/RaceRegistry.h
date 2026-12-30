@@ -31,6 +31,7 @@ struct FRaceRacerInfo
 	ERacePackageRole Role = ERacePackageRole::Racer;
 	FLinearColor Color = FLinearColor::White;
 	double Height = 0.0, Mass = 0.0;	// m, kg
+	int32 BrainVersion = 1, ModelVersion = 1;
 	bool bReady = false;
 	TArray<FString> Terrains;
 };
@@ -38,6 +39,7 @@ struct FRaceRacerInfo
 struct FRaceQuickStartSlot
 {
 	int32 Slot = 0;
+	int32 BrainVersion = 1, ModelVersion = 1;
 	FString Label, Brain, Creature, Skill, GetupBrain;
 	FLinearColor Color = FLinearColor::White;
 };
@@ -57,5 +59,9 @@ namespace RaceRegistry
 	/** Can this racer be on this track's grid? Why it cannot, in a few words, when not. */
 	bool CanRace(const FRaceRacerInfo& R, const FRaceTrackInfo& T, FString* Why = nullptr);
 	const FRaceRacerInfo* FindRacer(const TArray<FRaceRacerInfo>& All, const FString& Name);
+	/** Return the highest-versioned deployed brain for Creature matching Skills (in priority order), or empty if none. */
+	FString LatestBrainForSkills(const FString& Creature, const TArray<FString>& Skills);
+	/** Deployed model version (v1, v2, ...) from unite/deployed.json, or 1 if absent. */
+	int32 DeployedModelVersion(const FString& Creature);
 	FString LevelOf(const FString& TrackId);
 }

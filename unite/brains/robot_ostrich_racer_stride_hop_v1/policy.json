@@ -1,0 +1,33 @@
+{
+  "policy_name": "policy",
+  "creature": "robot_ostrich_racer",
+  "n_obs": 63,
+  "n_action": 11,
+  "opset": 17,
+  "input": "obs[1, 63]",
+  "output": "actions[1, 11]",
+  "interface_sha256": "ee5b0991dc411de39007aab374d86d523a8e40c27d5b0164f37855d347a586fa",
+  "interface_sha256_16": "ee5b0991dc411de3",
+  "morphology_sha256": "0cfa51fc3f068d514f280a30b2ea41f99b9f662c76a753463c6e252a2f3d6959",
+  "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+  "policy_sha256": "ba12626a110a660192e047a819ee60cf8a0f81a1500005dda76eb279eec3baa7",
+  "mujoco": "4.1.0",
+  "contract_version": 4,
+  "unite_version": "v4.0",
+  "contract_path": "PoPunkouterSoftware/unite/creatures/robot_ostrich_racer/contract.json",
+  "status": "conforming",
+  "training_card": "policy.training.json",
+  "training_card_sha256": "11c05b54ce80d34f67619c96d7d90d3941f8efdbd0dc804096ba91df2e9440e5",
+  "envelope_version": 6,
+  "envelope_sha256_16": "e596a4b47a4d360a",
+  "tier": "release",
+  "skill": "hop_bob",
+  "scope": "portable",
+  "ready": true,
+  "not_ready_reasons": [],
+  "portable": true,
+  "robot_ready": false,
+  "not_robot_ready_reasons": [
+    "tier 'release' is not 'robot'; a physical robot needs tier robot (R43)"
+  ]
+}

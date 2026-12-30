@@ -38,6 +38,7 @@ export function displayName(creature) {
   if (creature === "go2") return "Go2";
   if (creature === "unitree_r1_a5") return "Unitree R1";
   if (creature === "audience_worm3") return "Audience Worm3";
+  if (creature === "audience_spider8") return "Audience Spider8";
   if (creature === "racing_cheetah") return "Racing Cheetah";
   if (creature === "racing_greyhound") return "Racing Greyhound";
   if (creature === "robot_ostrich_racer") return "Robot Ostrich";
@@ -454,7 +455,9 @@ export function safeSpawnLane(entries, idx, s, halfWidth) {
 export function composeRaceXml(track, slots, models, { includeAudience = true } = {}) {
   const usedCreatures = new Set(slots.map((s) => s.creature));
   const useAudience = Boolean(includeAudience && models.audience_worm3);
+  const useSpider = Boolean(includeAudience && models.audience_spider8);
   if (useAudience) usedCreatures.add("audience_worm3");
+  if (useSpider) usedCreatures.add("audience_spider8");
 
   const defaults = [];
   for (const cid of usedCreatures) {
@@ -488,6 +491,16 @@ export function composeRaceXml(track, slots, models, { includeAudience = true } 
       bodies.push(wormTpl.bodyXml.replaceAll("__P__", prefix));
       if (wormTpl.contactXml) contacts.push(wormTpl.contactXml.replaceAll("__P__", prefix));
       if (wormTpl.actuatorXml) actuators.push(wormTpl.actuatorXml.replaceAll("__P__", prefix));
+    }
+  }
+
+  if (useSpider) {
+    const spiderTpl = models.audience_spider8;
+    for (let sp = 0; sp < 2; sp++) {
+      const prefix = `spider${sp}_`;
+      bodies.push(spiderTpl.bodyXml.replaceAll("__P__", prefix));
+      if (spiderTpl.contactXml) contacts.push(spiderTpl.contactXml.replaceAll("__P__", prefix));
+      if (spiderTpl.actuatorXml) actuators.push(spiderTpl.actuatorXml.replaceAll("__P__", prefix));
     }
   }
 

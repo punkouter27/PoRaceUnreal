@@ -87,23 +87,36 @@ def main():
         getup_name = r.get("getupBrain") or ""
         getup_policy = brain(getup_name) if getup_name else None
         cid = r["creature"]
-        victory_map = {
-            "go2": "go2_hop_in_place_v1",
-            "racing_cheetah": "racing_cheetah_victory_bow_v1",
-            "racing_greyhound": "racing_greyhound_victory_bow_v1",
-            "robot_ostrich_racer": "robot_ostrich_racer_finish_cheer_v1",
-        }
-        hold_map = {
-            "go2": "go2_stand_v1",
-            "unitree_r1_a5": "r1_stand_v5_portable",
-            "racing_cheetah": "racing_cheetah_grid_stand_v1",
-            "racing_greyhound": "racing_greyhound_grid_stand_v1",
-            "robot_ostrich_racer": "robot_ostrich_racer_grid_stand_v1",
-            "armored_racing_crab": "armored_racing_crab_grid_stand_v1",
-            "racing_beetle_bot": "racing_beetle_bot_grid_stand_v1",
-        }
-        v_name = victory_map.get(cid)
-        h_name = hold_map.get(cid)
+
+        def _latest_skill_brain(creature: str, skills: tuple[str, ...]) -> str | None:
+            import re as _re
+
+            best = None
+            broot = ROOT / "unite" / "brains"
+            if not broot.is_dir():
+                return None
+            for d in broot.iterdir():
+                sc_p = d / "policy.json"
+                if not sc_p.is_file() or not (d / "policy.onnx").is_file():
+                    continue
+                try:
+                    sc = json.loads(sc_p.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                if sc.get("creature") != creature:
+                    continue
+                sk = str(sc.get("skill") or "").lower()
+                if sk not in skills:
+                    continue
+                m_ver = _re.search(r"_v(\d+)(?:_|$)", d.name)
+                ver = int(m_ver.group(1)) if m_ver else 1
+                key = (-skills.index(sk), ver, d.name)
+                if best is None or key > best[0]:
+                    best = (key, d.name)
+            return best[1] if best else None
+
+        v_name = _latest_skill_brain(cid, ("bow_play", "cheer_shake", "bob_dance", "sway_dance", "bounce_cheer", "hop_in_place"))
+        h_name = _latest_skill_brain(cid, ("stand", "hold_centre"))
         victory_hop = (
             brain(v_name) if v_name and (ROOT / "unite" / "brains" / v_name / "policy.onnx").is_file() else None
         )

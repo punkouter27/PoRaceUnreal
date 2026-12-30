@@ -1,0 +1,33 @@
+{
+  "policy_name": "policy",
+  "creature": "audience_spider8",
+  "n_obs": 115,
+  "n_action": 24,
+  "opset": 17,
+  "input": "obs[1, 115]",
+  "output": "actions[1, 24]",
+  "interface_sha256": "3c81eb4dded6dfe37f6fc132815a8cf1a7da130d1c594b9e9d4d6b82c96ff7ac",
+  "interface_sha256_16": "3c81eb4dded6dfe3",
+  "morphology_sha256": "2e03bb01de958dc026e2cd846132a90c50dfb1bef0b92420a887539233fa6291",
+  "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+  "policy_sha256": "9cf2d9b7519bc71120912adb04ad7d720ce20c0bb1b35ae0caeea3302d60a1cc",
+  "mujoco": "4.1.0",
+  "contract_version": 4,
+  "unite_version": "v4.0",
+  "contract_path": "PoPunkouterSoftware/unite/creatures/audience_spider8/contract.json",
+  "status": "conforming",
+  "training_card": "policy.training.json",
+  "training_card_sha256": "bf1ff45db83d1b9e856134ee85c9d12bcf9aacd0f6096a3bbc98055c6e341195",
+  "envelope_version": 6,
+  "envelope_sha256_16": "e596a4b47a4d360a",
+  "tier": "release",
+  "skill": "spin_around",
+  "scope": "portable",
+  "ready": true,
+  "not_ready_reasons": [],
+  "portable": true,
+  "robot_ready": false,
+  "not_robot_ready_reasons": [
+    "tier 'release' is not 'robot'; a physical robot needs tier robot (R43)"
+  ]
+}

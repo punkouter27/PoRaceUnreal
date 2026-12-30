@@ -1,0 +1,44 @@
+{
+  "creature": "audience_spider8",
+  "model_sha256": "47d6af37caa6b5a285079787ddb69b6bd14835094f2de3b6245e3a3c5a013965",
+  "interface_sha256_16": "3c81eb4dded6dfe3",
+  "morphology_sha256_16": "2e03bb01de958dc0",
+  "physics_sha256_16": "1a51633ee6bd284b",
+  "files": [
+    {
+      "path": "contract.json",
+      "sha256": "e64672ff1ff6260e888ccc82d69a9edc52ebaf310870f128c5dea036a4919d12",
+      "bytes": 41181
+    },
+    {
+      "path": "creature.xml",
+      "sha256": "e475ab4d62831ee568f94a7adb2c8cceb2b29169260a56d324f112aef8feb10b",
+      "bytes": 14806
+    },
+    {
+      "path": "golden_role_obs.npz",
+      "sha256": "8cc5abdfad332430309e7f958c92c90fca91f7292fc7e1475ba320953339bedb",
+      "bytes": 122681
+    },
+    {
+      "path": "import/import.json",
+      "sha256": "c0d239015e7d22775573c27d5b9cbbe7a34382bc97b394ab06fc79f09fe5f266",
+      "bytes": 976
+    },
+    {
+      "path": "import/source.xml",
+      "sha256": "eec9c6e9686aa1e9e67f85fc81253e6cbde15c0f21a259e81bbc2bee3254e991",
+      "bytes": 14514
+    },
+    {
+      "path": "role_map.json",
+      "sha256": "07c67c9b14ce12ff70805467d5e9060722f1f9226d0f7cdb0a1b5483793b3d42",
+      "bytes": 849
+    },
+    {
+      "path": "scene.xml",
+      "sha256": "209bcf8b08e8fb44e82c799c7b7c81122939f075eb80e15ad58bc9bb10aa72e9",
+      "bytes": 1067
+    }
+  ]
+}

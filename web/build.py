@@ -51,6 +51,7 @@ WEB_CREATURES = (
     "go2",
     "unitree_r1_a5",
     "audience_worm3",
+    "audience_spider8",
     "racing_cheetah",
     "racing_greyhound",
     "robot_ostrich_racer",

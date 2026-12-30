@@ -1,0 +1,33 @@
+{
+  "policy_name": "policy",
+  "creature": "racing_beetle_bot",
+  "n_obs": 91,
+  "n_action": 18,
+  "opset": 17,
+  "input": "obs[1, 91]",
+  "output": "actions[1, 18]",
+  "interface_sha256": "d1719911d5ce54b90989267da72b9fdcaefa6822f3129530708cb4936291534e",
+  "interface_sha256_16": "d1719911d5ce54b9",
+  "morphology_sha256": "276bb2bc36cc256070f56eeb71c8570505953054bf00ee574fa86df56ab8507c",
+  "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+  "policy_sha256": "6ccab7bc79cae74c2b5bd56cceeb2c914141dd8c4589d37ab21cd3f094d68186",
+  "mujoco": "4.1.0",
+  "contract_version": 4,
+  "unite_version": "v4.0",
+  "contract_path": "PoPunkouterSoftware/unite/creatures/racing_beetle_bot/contract.json",
+  "status": "conforming",
+  "training_card": "policy.training.json",
+  "training_card_sha256": "f078fda82b19c2f904b81f1bdf7bfd72e0118ac9873abd6b9edb4e29e51277f4",
+  "envelope_version": 6,
+  "envelope_sha256_16": "e596a4b47a4d360a",
+  "tier": "release",
+  "skill": "spin_pivot",
+  "scope": "portable",
+  "ready": true,
+  "not_ready_reasons": [],
+  "portable": true,
+  "robot_ready": false,
+  "not_robot_ready_reasons": [
+    "tier 'release' is not 'robot'; a physical robot needs tier robot (R43)"
+  ]
+}

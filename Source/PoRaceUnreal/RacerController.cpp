@@ -420,6 +420,11 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			const FString OptFull = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), FString::Printf(TEXT("unite/brains/%s/policy.onnx"), OptName)));
 			if (FPaths::FileExists(OptFull)) LoadVerifiedBrain(OptName, OutBrain);
 		};
+		auto LoadLatestSkillBrain = [&](const TArray<FString>& Skills, FRaceBrain& OutBrain, const FString& SkipName = FString())
+		{
+			const FString Latest = RaceRegistry::LatestBrainForSkills(CreatureId, Skills);
+			if (!Latest.IsEmpty() && Latest != SkipName) LoadOptionalBrain(*Latest, OutBrain);
+		};
 		const FString Kind = Card->GetStringField(TEXT("kind"));
 		TUniquePtr<FRacer> Racer;
 		if (CreatureId == TEXT("go2"))
@@ -428,10 +433,9 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			bOk &= G->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
 			bOk &= LoadVerifiedBrain(LocoName, G->Loco);
 			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, G->Getup);
-			if (LocoName != TEXT("go2_walk_v2")) LoadOptionalBrain(TEXT("go2_walk_v2"), G->WalkBrain);
-			LoadOptionalBrain(TEXT("go2_hop_in_place_v1"), G->VictoryHop);
-			LoadOptionalBrain(TEXT("go2_stand_v1"), G->HoldPose);
-			if (!G->HoldPose.IsValid()) LoadOptionalBrain(TEXT("go2_hold_centre_v1"), G->HoldPose);
+			LoadLatestSkillBrain({ TEXT("walk") }, G->WalkBrain, LocoName);
+			LoadLatestSkillBrain({ TEXT("hop_in_place"), TEXT("bow_play") }, G->VictoryHop);
+			LoadLatestSkillBrain({ TEXT("stand"), TEXT("hold_centre") }, G->HoldPose);
 			Racer = MoveTemp(G);
 		}
 		else if (CreatureId == TEXT("unitree_r1_a5"))
@@ -440,8 +444,8 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			bOk &= H->Bind(m, Prefix, R.GetNumberField(TEXT("homeHeight")));
 			bOk &= LoadVerifiedBrain(LocoName, H->Loco);
 			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, H->Getup);
-			if (LocoName != TEXT("r1_walk_v12_portable")) LoadOptionalBrain(TEXT("r1_walk_v12_portable"), H->WalkBrain);
-			LoadOptionalBrain(TEXT("r1_stand_v5_portable"), H->HoldPose);
+			LoadLatestSkillBrain({ TEXT("walk") }, H->WalkBrain, LocoName);
+			LoadLatestSkillBrain({ TEXT("stand"), TEXT("hold_centre") }, H->HoldPose);
 			Racer = MoveTemp(H);
 		}
 		else if (const FUniteContractDesc* Desc = FindUniteContract(CreatureId))
@@ -450,31 +454,9 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 			bOk &= U->Bind(m, Prefix, *Desc, R.GetNumberField(TEXT("homeHeight")));
 			bOk &= LoadVerifiedBrain(LocoName, U->Loco);
 			if (!GetupName.IsEmpty()) LoadVerifiedBrain(GetupName, U->Getup);
-			if (CreatureId == TEXT("racing_cheetah"))
-			{
-				if (LocoName != TEXT("racing_cheetah_base_walk_v1")) LoadOptionalBrain(TEXT("racing_cheetah_base_walk_v1"), U->WalkBrain);
-				LoadOptionalBrain(TEXT("racing_cheetah_victory_bow_v1"), U->VictoryPose);
-				LoadOptionalBrain(TEXT("racing_cheetah_grid_stand_v1"), U->HoldPose);
-			}
-			else if (CreatureId == TEXT("racing_greyhound"))
-			{
-				if (LocoName != TEXT("racing_greyhound_base_walk_v1")) LoadOptionalBrain(TEXT("racing_greyhound_base_walk_v1"), U->WalkBrain);
-				LoadOptionalBrain(TEXT("racing_greyhound_victory_bow_v1"), U->VictoryPose);
-				LoadOptionalBrain(TEXT("racing_greyhound_grid_stand_v1"), U->HoldPose);
-			}
-			else if (CreatureId == TEXT("robot_ostrich_racer"))
-			{
-				LoadOptionalBrain(TEXT("robot_ostrich_racer_finish_cheer_v1"), U->VictoryPose);
-				LoadOptionalBrain(TEXT("robot_ostrich_racer_grid_stand_v1"), U->HoldPose);
-			}
-			else if (CreatureId == TEXT("armored_racing_crab"))
-			{
-				LoadOptionalBrain(TEXT("armored_racing_crab_grid_stand_v1"), U->HoldPose);
-			}
-			else if (CreatureId == TEXT("racing_beetle_bot"))
-			{
-				LoadOptionalBrain(TEXT("racing_beetle_bot_grid_stand_v1"), U->HoldPose);
-			}
+			LoadLatestSkillBrain({ TEXT("walk") }, U->WalkBrain, LocoName);
+			LoadLatestSkillBrain({ TEXT("bow_play"), TEXT("cheer_shake"), TEXT("bob_dance"), TEXT("sway_dance"), TEXT("bounce_cheer") }, U->VictoryPose);
+			LoadLatestSkillBrain({ TEXT("stand"), TEXT("hold_centre") }, U->HoldPose);
 			Racer = MoveTemp(U);
 		}
 		else
@@ -511,8 +493,9 @@ bool URacerController::BindRace(mjModel* m, mjData* d)
 		if (Card->TryGetArrayField(TEXT("footGeoms"), Feet))
 			for (const TSharedPtr<FJsonValue>& F : *Feet) E.Feet.Add(Prefix + F->AsString());
 		E.Racer = Racer.Get();
-		UE_LOG(LogRace, Log, TEXT("racer %s (%s, %s): brain %s, cruise %.2f m/s, impratio %g"), *E.Name, *Prefix, *Kind,
-			*LocoName, E.Cruise, E.ImpRatio);
+		const int32 ModelVer = RaceRegistry::DeployedModelVersion(CreatureId);
+		UE_LOG(LogRace, Log, TEXT("racer %s (%s, %s, model v%d): brain %s, cruise %.2f m/s, impratio %g"), *E.Name, *Prefix, *Kind,
+			ModelVer, *LocoName, E.Cruise, E.ImpRatio);
 		Racers.Add(MoveTemp(Racer));
 	}
 	mj_setConst(m, d);
