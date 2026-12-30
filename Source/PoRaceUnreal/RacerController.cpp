@@ -21,6 +21,7 @@
 #include "Unite/racing_beetle_bot.gen.h"
 #include "Unite/racing_cheetah.gen.h"
 #include "Unite/racing_greyhound.gen.h"
+#include "Unite/racing_panther.gen.h"
 #include "Unite/robot_ostrich_racer.gen.h"
 #include "Unite/unitree_r1_a5.gen.h"
 
@@ -184,6 +185,7 @@ namespace
 			PORACE_MAKE_CONTRACT_DESC(UniteContract_robot_ostrich_racer),
 			PORACE_MAKE_CONTRACT_DESC(UniteContract_armored_racing_crab),
 			PORACE_MAKE_CONTRACT_DESC(UniteContract_racing_beetle_bot),
+			PORACE_MAKE_CONTRACT_DESC(UniteContract_racing_panther),
 		};
 		for (const FUniteContractDesc& Desc : kContracts)
 		{

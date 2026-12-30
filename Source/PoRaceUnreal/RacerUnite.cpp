@@ -35,7 +35,8 @@ bool FUniteRacer::Bind(const mjModel* m, const FString& InPrefix, const FUniteCo
 	const TSharedPtr<FJsonObject>* MorphObj = nullptr;
 	const TArray<TSharedPtr<FJsonValue>>* RoleNames = nullptr;
 	const TArray<TSharedPtr<FJsonValue>>* Joints = nullptr;
-	if (!CJson->TryGetObjectField(TEXT("roles"), RolesObj) || !(*RolesObj)->TryGetArrayField(TEXT("names"), RoleNames)
+	if (!CJson->TryGetObjectField(TEXT("roles"), RolesObj)
+		|| (!(*RolesObj)->TryGetArrayField(TEXT("canonical_order"), RoleNames) && !(*RolesObj)->TryGetArrayField(TEXT("names"), RoleNames))
 		|| !CJson->TryGetObjectField(TEXT("morphology"), MorphObj) || !(*MorphObj)->TryGetArrayField(TEXT("joints"), Joints))
 	{
 		UE_LOG(LogRace, Error, TEXT("UNITE %s \"%s\": malformed contract.json"), *CreatureStr, *Prefix);

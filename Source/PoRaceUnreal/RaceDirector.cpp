@@ -386,8 +386,6 @@ void ARaceDirector::Fail(const FString& What)
 void ARaceDirector::SpawnAudienceWorm()
 {
 	bAudienceSpawned = true;
-	if (FParse::Param(FCommandLine::Get(), TEXT("NoAudienceWorm"))) return;
-	if (TActorIterator<ARaceAudienceWorm>(GetWorld())) return;
 	if (Race.TrackId.IsEmpty()) return;
 	const TSharedPtr<FJsonObject> TrackJson = Race::LoadJson(FString::Printf(TEXT("data/tracks/%s.json"), *Race.TrackId));
 	FRaceTrack Track;
@@ -396,35 +394,38 @@ void ARaceDirector::SpawnAudienceWorm()
 	struct FSidelineSlot { double S; double Side; float Dir; };
 	const double L = Track.Length;
 	const double Clearance = Track.HalfWidth + 0.65;
-	const FSidelineSlot ClosedSlots[4] = {
-		{ FMath::Min(6.0, L * 0.12),  1.0,  1.0f },
-		{ FMath::Min(14.0, L * 0.22), -1.0, -1.0f },
-		{ L * 0.56,  1.0,  1.0f },
-		{ L * 0.64, -1.0, -1.0f },
-	};
-	const FSidelineSlot OpenSlots[4] = {
-		{ FMath::Min(6.0, L * 0.10),  1.0,  1.0f },
-		{ FMath::Min(14.0, L * 0.20), -1.0, -1.0f },
-		{ L * 0.45,  1.0,  1.0f },
-		{ L * 0.75, -1.0, -1.0f },
-	};
-	const FSidelineSlot* Slots = Track.bClosed ? ClosedSlots : OpenSlots;
-
-	int32 Spawned = 0;
-	for (int32 i = 0; i < 4; ++i)
+	if (!FParse::Param(FCommandLine::Get(), TEXT("NoAudienceWorm")) && !TActorIterator<ARaceAudienceWorm>(GetWorld()))
 	{
-		FVector2D Tan;
-		const FVector2D Pt = Track.PointAt(Slots[i].S, Tan);
-		const FVector2D PosMj = Pt + FRaceTrack::Left(Tan) * (Slots[i].Side * Clearance);
-		const double YawRad = std::atan2(Tan.Y, Tan.X);
-		if (ARaceAudienceWorm* Worm = GetWorld()->SpawnActorDeferred<ARaceAudienceWorm>(ARaceAudienceWorm::StaticClass(), FTransform::Identity))
+		const FSidelineSlot ClosedSlots[4] = {
+			{ FMath::Min(6.0, L * 0.12),  1.0,  1.0f },
+			{ FMath::Min(14.0, L * 0.22), -1.0, -1.0f },
+			{ L * 0.56,  1.0,  1.0f },
+			{ L * 0.64, -1.0, -1.0f },
+		};
+		const FSidelineSlot OpenSlots[4] = {
+			{ FMath::Min(6.0, L * 0.10),  1.0,  1.0f },
+			{ FMath::Min(14.0, L * 0.20), -1.0, -1.0f },
+			{ L * 0.45,  1.0,  1.0f },
+			{ L * 0.75, -1.0, -1.0f },
+		};
+		const FSidelineSlot* Slots = Track.bClosed ? ClosedSlots : OpenSlots;
+
+		int32 Spawned = 0;
+		for (int32 i = 0; i < 4; ++i)
 		{
-			Worm->ConfigureForTrack(PosMj, YawRad, Slots[i].Dir);
-			UGameplayStatics::FinishSpawningActor(Worm, FTransform::Identity);
-			++Spawned;
+			FVector2D Tan;
+			const FVector2D Pt = Track.PointAt(Slots[i].S, Tan);
+			const FVector2D PosMj = Pt + FRaceTrack::Left(Tan) * (Slots[i].Side * Clearance);
+			const double YawRad = std::atan2(Tan.Y, Tan.X);
+			if (ARaceAudienceWorm* Worm = GetWorld()->SpawnActorDeferred<ARaceAudienceWorm>(ARaceAudienceWorm::StaticClass(), FTransform::Identity))
+			{
+				Worm->ConfigureForTrack(PosMj, YawRad, Slots[i].Dir);
+				UGameplayStatics::FinishSpawningActor(Worm, FTransform::Identity);
+				++Spawned;
+			}
 		}
+		UE_LOG(LogRace, Display, TEXT("[AudienceWorm] spawned %d sideline spectators beside %s"), Spawned, *Race.TrackId);
 	}
-	UE_LOG(LogRace, Display, TEXT("[AudienceWorm] spawned %d sideline spectators beside %s"), Spawned, *Race.TrackId);
 
 	if (!FParse::Param(FCommandLine::Get(), TEXT("NoAudienceSpider")) && !TActorIterator<ARaceAudienceSpider>(GetWorld()))
 	{

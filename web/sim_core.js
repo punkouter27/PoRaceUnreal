@@ -44,6 +44,7 @@ export function displayName(creature) {
   if (creature === "robot_ostrich_racer") return "Robot Ostrich";
   if (creature === "armored_racing_crab") return "Racing Crab";
   if (creature === "racing_beetle_bot") return "Racing Beetle";
+  if (creature === "racing_panther") return "Racing Panther";
   return String(creature || "Unknown").replaceAll("_", " ");
 }
 

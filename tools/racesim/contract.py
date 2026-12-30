@@ -254,6 +254,7 @@ UNITE_RACER_CREATURES = (
     "robot_ostrich_racer",
     "armored_racing_crab",
     "racing_beetle_bot",
+    "racing_panther",
 )
 
 

@@ -144,6 +144,8 @@
       }
     },
     "robot_ostrich_racer": {
+      "model_version": 1,
+      "skin_detail_level": 0,
       "model_sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
       "interface_sha256_16": "ee5b0991dc411de3",
       "morphology_sha256_16": "0cfa51fc3f068d51",
@@ -151,9 +153,11 @@
       "files": 7,
       "brains": [
         "robot_ostrich_racer_aero_lean_v1",
+        "robot_ostrich_racer_aero_lean_v2",
         "robot_ostrich_racer_bump_balance_v1",
         "robot_ostrich_racer_crash_recovery_v1",
         "robot_ostrich_racer_finish_cheer_v1",
+        "robot_ostrich_racer_finish_cheer_v2",
         "robot_ostrich_racer_grid_stand_v1",
         "robot_ostrich_racer_head_nod_v1",
         "robot_ostrich_racer_quick_pivot_v1",
@@ -161,30 +165,32 @@
         "robot_ostrich_racer_track_sprint_v1",
         "robot_ostrich_racer_victory_sway_v1"
       ],
-      "deployed_at": "2026-12-30T20:55:36Z",
-      "source_commit": "eab1895a0201bcf2aa0b0313d1259acaf7192a30",
-      "source_dirty": true,
-      "model_version": 1,
-      "skin_detail_level": 0,
       "brain_versions": {
         "robot_ostrich_racer_aero_lean_v1": 1,
+        "robot_ostrich_racer_aero_lean_v2": 2,
         "robot_ostrich_racer_bump_balance_v1": 1,
         "robot_ostrich_racer_crash_recovery_v1": 1,
         "robot_ostrich_racer_finish_cheer_v1": 1,
+        "robot_ostrich_racer_finish_cheer_v2": 2,
         "robot_ostrich_racer_grid_stand_v1": 1,
         "robot_ostrich_racer_head_nod_v1": 1,
         "robot_ostrich_racer_quick_pivot_v1": 1,
         "robot_ostrich_racer_stride_hop_v1": 1,
         "robot_ostrich_racer_track_sprint_v1": 1,
         "robot_ostrich_racer_victory_sway_v1": 1
-      }
+      },
+      "deployed_at": "2026-12-30T22:20:19Z",
+      "source_commit": "a35ade222fa568c53973767073988a457a00dea2",
+      "source_dirty": true
     },
     "armored_racing_crab": {
-      "model_sha256": "c1b3889fcc13398e8585f5c75d84e2ad2f886674cdd968ed69cbdff179c1c902",
+      "model_version": 2,
+      "skin_detail_level": 1,
+      "model_sha256": "558810c7d78dd8afc38159e9df69d83aa1af4843fe1c5f05659373f598db555b",
       "interface_sha256_16": "44e72a469e502288",
       "morphology_sha256_16": "5ee9d853a1495a33",
       "physics_sha256_16": "1a51633ee6bd284b",
-      "files": 7,
+      "files": 11,
       "brains": [
         "armored_racing_crab_aero_crouch_v1",
         "armored_racing_crab_bounce_cheer_v1",
@@ -198,11 +204,6 @@
         "armored_racing_crab_track_sprint_v1",
         "armored_racing_crab_victory_bob_v1"
       ],
-      "deployed_at": "2026-12-30T20:55:36Z",
-      "source_commit": "eab1895a0201bcf2aa0b0313d1259acaf7192a30",
-      "source_dirty": true,
-      "model_version": 1,
-      "skin_detail_level": 0,
       "brain_versions": {
         "armored_racing_crab_aero_crouch_v1": 1,
         "armored_racing_crab_bounce_cheer_v1": 1,
@@ -215,7 +216,11 @@
         "armored_racing_crab_tip_lean_v1": 1,
         "armored_racing_crab_track_sprint_v1": 1,
         "armored_racing_crab_victory_bob_v1": 1
-      }
+      },
+      "deployed_at": "2026-12-30T22:20:19Z",
+      "source_commit": "a35ade222fa568c53973767073988a457a00dea2",
+      "source_dirty": true,
+      "skin_bones": 25
     },
     "racing_beetle_bot": {
       "model_sha256": "9c64f1b5523702f413764ecba7d1f0375912499ef7b20ea4efba0bfeed86c522",
@@ -288,6 +293,27 @@
         "audience_spider8_stand_v1": 1,
         "audience_spider8_stretch_tall_v1": 1
       }
+    },
+    "racing_panther": {
+      "model_version": 3,
+      "skin_detail_level": 2,
+      "model_sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
+      "interface_sha256_16": "70c742a5cd874dd4",
+      "morphology_sha256_16": "349a6a0d7f888f99",
+      "physics_sha256_16": "1a51633ee6bd284b",
+      "files": 8,
+      "brains": [
+        "racing_panther_stand_v1",
+        "racing_panther_walk_v1"
+      ],
+      "brain_versions": {
+        "racing_panther_stand_v1": 1,
+        "racing_panther_walk_v1": 1
+      },
+      "deployed_at": "2026-12-30T22:12:46Z",
+      "source_commit": "a35ade222fa568c53973767073988a457a00dea2",
+      "source_dirty": true,
+      "skin_bones": 15
     }
   },
   "data": {

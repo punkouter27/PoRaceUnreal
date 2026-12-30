@@ -1,5 +1,7 @@
 {
   "creature": "robot_ostrich_racer",
+  "model_version": 1,
+  "skin_detail_level": 0,
   "model_sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
   "interface_sha256_16": "ee5b0991dc411de3",
   "morphology_sha256_16": "0cfa51fc3f068d51",

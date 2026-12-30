@@ -2590,15 +2590,37 @@
   },
   {
    "slot": 6,
-   "name": "Robot Ostrich #7",
-   "card": "robot_ostrich_racer",
+   "name": "Racing Panther #7",
+   "card": "racing_panther",
    "prefix": "slot6_",
-   "creature": "robot_ostrich_racer",
-   "fingerprint": "data/models/robot_ostrich_racer_fingerprint.json",
+   "creature": "racing_panther",
+   "fingerprint": "data/models/racing_panther_fingerprint.json",
    "color": [
     0.94,
     0.89,
     0.26
+   ],
+   "cruise": 0.8,
+   "maxYawRate": 0.5,
+   "homeHeight": 0.519,
+   "usesUnstick": true,
+   "holdsHeadingAtRest": false,
+   "impratio": 1.0,
+   "kind": "quadruped",
+   "brain": "racing_panther_walk_v1",
+   "getupBrain": ""
+  },
+  {
+   "slot": 7,
+   "name": "Robot Ostrich #8",
+   "card": "robot_ostrich_racer",
+   "prefix": "slot7_",
+   "creature": "robot_ostrich_racer",
+   "fingerprint": "data/models/robot_ostrich_racer_fingerprint.json",
+   "color": [
+    0.95,
+    0.95,
+    0.95
    ],
    "cruise": 0.8,
    "maxYawRate": 0.5,
@@ -2609,28 +2631,6 @@
    "kind": "free",
    "brain": "robot_ostrich_racer_track_sprint_v1",
    "getupBrain": "robot_ostrich_racer_crash_recovery_v1"
-  },
-  {
-   "slot": 7,
-   "name": "Go2 #8",
-   "card": "go2",
-   "prefix": "slot7_",
-   "creature": "go2",
-   "fingerprint": "data/models/go2_fingerprint.json",
-   "color": [
-    0.95,
-    0.95,
-    0.95
-   ],
-   "cruise": 1.4,
-   "maxYawRate": 1.2,
-   "homeHeight": 0.27,
-   "usesUnstick": true,
-   "holdsHeadingAtRest": false,
-   "impratio": 1.0,
-   "kind": "go2",
-   "brain": "go2_trotting_pace_v1",
-   "getupBrain": "go2_getup_v3"
   }
  ]
 }

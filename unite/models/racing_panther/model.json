@@ -1,0 +1,104 @@
+{
+  "creature": "racing_panther",
+  "model_version": 3,
+  "skin_detail_level": 2,
+  "model_sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
+  "interface_sha256_16": "70c742a5cd874dd4",
+  "morphology_sha256_16": "349a6a0d7f888f99",
+  "physics_sha256_16": "1a51633ee6bd284b",
+  "files": [
+    {
+      "path": "contract.json",
+      "sha256": "477f758b156e60e551e2956a8926310e5b635bf677717076f2f710ecd694235a",
+      "bytes": 23498
+    },
+    {
+      "path": "creature.xml",
+      "sha256": "ef29b5db6eaf5aa5c1e2738b756dee644a2cb2083837a70150bf299d888fd709",
+      "bytes": 10650
+    },
+    {
+      "path": "golden_role_obs.npz",
+      "sha256": "ac7bcbbca71f2adcc4c40464ad6d2fddbf383cfaee524effbdf09b9cb396361c",
+      "bytes": 70856
+    },
+    {
+      "path": "import/import.json",
+      "sha256": "0754d3fdf7108fd02300dd6beec1b25f9d635bb9d401975f960435a53d5d42da",
+      "bytes": 1561
+    },
+    {
+      "path": "import/source.xml",
+      "sha256": "30dc23b5b8409bc67890ec59a99125de8876e72efc31246b6b98edbc8edb4064",
+      "bytes": 10338
+    },
+    {
+      "path": "role_map.json",
+      "sha256": "92a51fed12e884953b6f8409741b7b915e01a7010a56b63f9765d4e1060dbfcd",
+      "bytes": 506
+    },
+    {
+      "path": "scene.xml",
+      "sha256": "cf7e4045e7e35f3227384f1809fa14a37881349268932e94d781e690e48ca512",
+      "bytes": 1039
+    },
+    {
+      "path": "skin.glb",
+      "sha256": "7dc4549f8a103ec8edc8adcdcad431d000d7ace1c3c4232e6d4f47d5816f0d5e",
+      "bytes": 1505828
+    }
+  ],
+  "skin": {
+    "file": "skin.glb",
+    "sha256": "7dc4549f8a103ec8edc8adcdcad431d000d7ace1c3c4232e6d4f47d5816f0d5e",
+    "detail_level": 2,
+    "generator": "",
+    "morphology_sha256": "349a6a0d7f888f9902ec663139ef787e7d10ef8191ae4142e2decfc9ec6bec08",
+    "root_node": "unite_root",
+    "root_bone": "panther",
+    "bone_count": 15,
+    "bones": [
+      "panther",
+      "head",
+      "tail",
+      "fl_hip_body",
+      "fl_thigh_body",
+      "fl_calf_body",
+      "fr_hip_body",
+      "fr_thigh_body",
+      "fr_calf_body",
+      "rl_hip_body",
+      "rl_thigh_body",
+      "rl_calf_body",
+      "rr_hip_body",
+      "rr_thigh_body",
+      "rr_calf_body"
+    ],
+    "bone_parents": {
+      "panther": null,
+      "head": "panther",
+      "tail": "panther",
+      "fl_hip_body": "panther",
+      "fl_thigh_body": "fl_hip_body",
+      "fl_calf_body": "fl_thigh_body",
+      "fr_hip_body": "panther",
+      "fr_thigh_body": "fr_hip_body",
+      "fr_calf_body": "fr_thigh_body",
+      "rl_hip_body": "panther",
+      "rl_thigh_body": "rl_hip_body",
+      "rl_calf_body": "rl_thigh_body",
+      "rr_hip_body": "panther",
+      "rr_thigh_body": "rr_hip_body",
+      "rr_calf_body": "rr_thigh_body"
+    },
+    "bind_pose": "contract.action.default",
+    "gltf_up_axis": "+Y",
+    "mujoco_up_axis": "+Z",
+    "mujoco_to_ue": {
+      "scale": 100.0,
+      "negate_y": true,
+      "quat_order": "(w, -x, y, -z)",
+      "physics_asset_mode": "query_only_kinematic"
+    }
+  }
+}

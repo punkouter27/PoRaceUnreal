@@ -36,6 +36,7 @@ namespace
 		if (Creature == TEXT("robot_ostrich_racer")) return TEXT("Robot Ostrich");
 		if (Creature == TEXT("armored_racing_crab")) return TEXT("Racing Crab");
 		if (Creature == TEXT("racing_beetle_bot")) return TEXT("Racing Beetle");
+		if (Creature == TEXT("racing_panther")) return TEXT("Racing Panther");
 		FString Out = Creature;
 		Out.ReplaceInline(TEXT("_"), TEXT(" "));
 		return Out;

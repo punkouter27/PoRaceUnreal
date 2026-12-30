@@ -57,6 +57,7 @@ WEB_CREATURES = (
     "robot_ostrich_racer",
     "armored_racing_crab",
     "racing_beetle_bot",
+    "racing_panther",
 )
 WEB_TRACKS = ("planar_sprint", "flat_oval")
 

@@ -1,0 +1,40 @@
+{
+ "id": "racing_panther",
+ "displayName": "Racing Panther",
+ "racerName": "Panther",
+ "height": 0.61,
+ "racerColor": [
+  0.18,
+  0.18,
+  0.22
+ ],
+ "fingerprint": "data/models/racing_panther_fingerprint.json",
+ "model": "unite/models/racing_panther/creature.xml",
+ "rootBody": "panther",
+ "homeHeight": 0.519,
+ "cruise": 1.0,
+ "maxYawRate": 0.6,
+ "usesUnstick": true,
+ "holdsHeadingAtRest": false,
+ "impratio": 1.0,
+ "pace": 1.0,
+ "width": 0.40,
+ "kind": "quadruped",
+ "terrains": [
+  "flat"
+ ],
+ "brains": {
+  "flat": "racing_panther_walk_v1"
+ },
+ "_brains_note": "Racing Panther uses verified UNITE v4 portable release brains under unite/brains/racing_panther_* (upgraded automatically when run/getup publish).",
+ "footGeoms": [
+  "fl_paw",
+  "fl_pad",
+  "fr_paw",
+  "fr_pad",
+  "rl_paw",
+  "rl_pad",
+  "rr_paw",
+  "rr_pad"
+ ]
+}
