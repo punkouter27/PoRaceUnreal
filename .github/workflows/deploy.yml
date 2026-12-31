@@ -48,6 +48,30 @@ jobs:
           node --test web/idle.test.mjs web/race.test.mjs
           python -m pytest
 
+      - name: Sim2Sim standalone ONNX gate (CPU ORT + contract check)
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, sys
+          import numpy as np
+          import onnxruntime as ort
+
+          brains = sorted(pathlib.Path("unite/brains").glob("*/policy.onnx"))
+          if not brains:
+              print("No tracked unite/brains/*/policy.onnx found")
+              sys.exit(0)
+          for onnx_path in brains:
+              side = onnx_path.with_suffix(".json")
+              assert side.is_file(), f"missing sidecar for {onnx_path}"
+              sc = json.loads(side.read_text(encoding="utf-8"))
+              sha = hashlib.sha256(onnx_path.read_bytes()).hexdigest()
+              assert sc.get("policy_sha256") == sha, f"{onnx_path}: sidecar sha mismatch"
+              sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+              inp, out = sess.get_inputs()[0], sess.get_outputs()[0]
+              y = sess.run([out.name], {inp.name: np.zeros((1, int(inp.shape[-1])), dtype=np.float32)})[0]
+              assert np.isfinite(y).all(), f"{onnx_path}: non-finite ONNX output"
+          print(f"OK sim2sim_onnx: verified {len(brains)} brain(s) in CPU ORT")
+          PY
+
       - name: Build showcase site
         run: python web/build.py
 
