@@ -125,6 +125,7 @@
         "robot_ostrich_racer_quick_pivot_v1",
         "robot_ostrich_racer_stride_hop_v1",
         "robot_ostrich_racer_track_sprint_v1",
+        "robot_ostrich_racer_track_sprint_v2",
         "robot_ostrich_racer_victory_sway_v1"
       ],
       "brain_versions": {
@@ -139,11 +140,12 @@
         "robot_ostrich_racer_quick_pivot_v1": 1,
         "robot_ostrich_racer_stride_hop_v1": 1,
         "robot_ostrich_racer_track_sprint_v1": 1,
+        "robot_ostrich_racer_track_sprint_v2": 2,
         "robot_ostrich_racer_victory_sway_v1": 1
       },
-      "deployed_at": "2026-12-30T22:20:19Z",
-      "source_commit": "a35ade222fa568c53973767073988a457a00dea2",
-      "source_dirty": true
+      "deployed_at": "2026-12-31T02:26:47Z",
+      "source_commit": "",
+      "source_dirty": false
     },
     "armored_racing_crab": {
       "model_version": 2,
