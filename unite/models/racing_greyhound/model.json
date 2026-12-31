@@ -1,5 +1,7 @@
 {
   "creature": "racing_greyhound",
+  "model_version": 1,
+  "skin_detail_level": 0,
   "model_sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
   "interface_sha256_16": "0d5d212b0c376006",
   "morphology_sha256_16": "ab7bccc5c92fc656",

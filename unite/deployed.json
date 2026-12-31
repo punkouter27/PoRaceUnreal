@@ -70,6 +70,8 @@
       }
     },
     "racing_greyhound": {
+      "model_version": 1,
+      "skin_detail_level": 0,
       "model_sha256": "b9099302b78e55538ca8d92a3a10eafc8aed771b55e8991b636bb5f36724cd94",
       "interface_sha256_16": "0d5d212b0c376006",
       "morphology_sha256_16": "ab7bccc5c92fc656",
@@ -85,13 +87,10 @@
         "racing_greyhound_pit_sit_v1",
         "racing_greyhound_quick_pivot_v1",
         "racing_greyhound_race_sprint_v1",
-        "racing_greyhound_victory_bow_v1"
+        "racing_greyhound_race_sprint_v2",
+        "racing_greyhound_victory_bow_v1",
+        "racing_greyhound_walk_v2"
       ],
-      "deployed_at": "2026-12-29T15:09:40Z",
-      "source_commit": "bf2d644b78be25bbdf4e6bf1bf955e2db52ed413",
-      "source_dirty": true,
-      "model_version": 1,
-      "skin_detail_level": 0,
       "brain_versions": {
         "racing_greyhound_base_walk_v1": 1,
         "racing_greyhound_bump_balance_v1": 1,
@@ -102,8 +101,13 @@
         "racing_greyhound_pit_sit_v1": 1,
         "racing_greyhound_quick_pivot_v1": 1,
         "racing_greyhound_race_sprint_v1": 1,
-        "racing_greyhound_victory_bow_v1": 1
-      }
+        "racing_greyhound_race_sprint_v2": 2,
+        "racing_greyhound_victory_bow_v1": 1,
+        "racing_greyhound_walk_v2": 2
+      },
+      "deployed_at": "2026-12-31T02:25:21Z",
+      "source_commit": "",
+      "source_dirty": false
     },
     "racing_cheetah": {
       "model_sha256": "6947554924762f3b2e6f05ea49dc4b250c6e26b5ced2017af119ec8f52e2dc6b",
