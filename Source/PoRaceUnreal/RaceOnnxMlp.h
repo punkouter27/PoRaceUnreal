@@ -29,6 +29,8 @@ private:
 		Sub,
 		Mul,
 		Div,
+		Min,
+		Max,
 		Elu,
 		Relu,
 		Tanh,

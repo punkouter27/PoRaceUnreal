@@ -503,6 +503,8 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 		else if (RN.OpType == TEXT("Sub")) N.Op = EOp::Sub;
 		else if (RN.OpType == TEXT("Mul")) N.Op = EOp::Mul;
 		else if (RN.OpType == TEXT("Div")) N.Op = EOp::Div;
+		else if (RN.OpType == TEXT("Min")) N.Op = EOp::Min;
+		else if (RN.OpType == TEXT("Max")) N.Op = EOp::Max;
 		else if (RN.OpType == TEXT("Elu")) N.Op = EOp::Elu;
 		else if (RN.OpType == TEXT("Relu")) N.Op = EOp::Relu;
 		else if (RN.OpType == TEXT("Tanh")) N.Op = EOp::Tanh;
@@ -525,6 +527,11 @@ bool FRaceOnnxMlp::Load(TArrayView<const uint8> OnnxBytes, FString* OutError)
 		N.NumInputs = FMath::Min(RN.Inputs.Num(), 3);
 		for (int32 i = 0; i < N.NumInputs; ++i)
 		{
+			if (N.Op == EOp::Clip && i > 0 && RN.Inputs[i].IsEmpty())
+			{
+				N.InputIdx[i] = -1;
+				continue;
+			}
 			if (!NameToSlot.Contains(RN.Inputs[i]))
 			{
 				if (OutError) *OutError = FString::Printf(TEXT("op %s references unknown input '%s'"), *RN.OpType, *RN.Inputs[i]);
@@ -720,9 +727,22 @@ bool FRaceOnnxMlp::RunBatch(const float* InObsBatch, float* OutActionBatch, int3
 		}
 		case EOp::Clip:
 		{
-			const float* X = ReadPtr(N.InputIdx[0]);
-			const int32 Total = OutLen * BatchSize;
-			for (int32 i = 0; i < Total; ++i) YBase[i] = FMath::Clamp(X[i], N.ClipMin, N.ClipMax);
+			const float* XBase = ReadPtr(N.InputIdx[0]);
+			const float* MinPtr = (N.NumInputs >= 2 && N.InputIdx[1] >= 0 && SlotIsConst[N.InputIdx[1]]) ? ReadPtr(N.InputIdx[1]) : nullptr;
+			const int32 MinLen = MinPtr ? SlotSize[N.InputIdx[1]] : 0;
+			const float* MaxPtr = (N.NumInputs >= 3 && N.InputIdx[2] >= 0 && SlotIsConst[N.InputIdx[2]]) ? ReadPtr(N.InputIdx[2]) : nullptr;
+			const int32 MaxLen = MaxPtr ? SlotSize[N.InputIdx[2]] : 0;
+			for (int32 b = 0; b < BatchSize; ++b)
+			{
+				const float* X = XBase + static_cast<int64>(b) * OutLen;
+				float* Y = YBase + static_cast<int64>(b) * OutLen;
+				for (int32 i = 0; i < OutLen; ++i)
+				{
+					const float Lo = (MinPtr && MinLen > 0) ? MinPtr[MinLen == 1 ? 0 : i] : N.ClipMin;
+					const float Hi = (MaxPtr && MaxLen > 0) ? MaxPtr[MaxLen == 1 ? 0 : i] : N.ClipMax;
+					Y[i] = FMath::Clamp(X[i], Lo, Hi);
+				}
+			}
 			break;
 		}
 		case EOp::LayerNormalization:
@@ -754,6 +774,8 @@ bool FRaceOnnxMlp::RunBatch(const float* InObsBatch, float* OutActionBatch, int3
 		case EOp::Sub:
 		case EOp::Mul:
 		case EOp::Div:
+		case EOp::Min:
+		case EOp::Max:
 		{
 			const float* ABase = ReadPtr(N.InputIdx[0]);
 			const float* BBase = ReadPtr(N.InputIdx[1]);
@@ -770,7 +792,9 @@ bool FRaceOnnxMlp::RunBatch(const float* InObsBatch, float* OutActionBatch, int3
 					if (N.Op == EOp::Add) Y[i] = A[i] + bv;
 					else if (N.Op == EOp::Sub) Y[i] = A[i] - bv;
 					else if (N.Op == EOp::Mul) Y[i] = A[i] * bv;
-					else Y[i] = A[i] / bv;
+					else if (N.Op == EOp::Div) Y[i] = A[i] / bv;
+					else if (N.Op == EOp::Min) Y[i] = FMath::Min(A[i], bv);
+					else Y[i] = FMath::Max(A[i], bv);
 				}
 			}
 			break;

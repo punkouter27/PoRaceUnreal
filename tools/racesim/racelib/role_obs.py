@@ -352,6 +352,33 @@ def sidecar_problems(policy_path: str | pathlib.Path, contract: dict, *, foreign
         problems.append(f"sidecar n_obs {sc.get('n_obs')} != contract {contract['observation']['n_obs']}")
     if int(sc.get("n_action", -1)) != int(contract["action"]["n_action"]):
         problems.append(f"sidecar n_action {sc.get('n_action')} != contract {contract['action']['n_action']}")
+    sc_gc = sc.get("graph_contract")
+    sc_gc_sha = sc.get("graph_contract_sha256")
+    if sc_gc is not None or sc_gc_sha is not None:
+        if not isinstance(sc_gc, dict) or not sc_gc_sha:
+            problems.append("sidecar graph_contract and graph_contract_sha256 must both be present")
+        else:
+            def _strip(o):
+                if isinstance(o, dict):
+                    return {k: _strip(v) for k, v in o.items() if not str(k).startswith("_")}
+                if isinstance(o, list):
+                    return [_strip(v) for v in o]
+                return o
+
+            want_gc = hashlib.sha256(
+                json.dumps(_strip(sc_gc), sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            ).hexdigest()
+            if sc_gc_sha != want_gc:
+                problems.append(
+                    f"sidecar graph_contract_sha256 mismatch ({str(sc_gc_sha)[:16]}... != {want_gc[:16]}...)"
+                )
+            if sc_gc.get("interface_sha256") != contract["hashes"]["interface_sha256"]:
+                problems.append("sidecar graph_contract interface_sha256 disagrees with contract")
+            if sc_gc.get("action_space") not in (None, "raw_action"):
+                problems.append(
+                    f"sidecar graph_contract action_space={sc_gc.get('action_space')!r} unsupported by PoRaceUnreal "
+                    "(expected 'raw_action')"
+                )
     return problems
 
 

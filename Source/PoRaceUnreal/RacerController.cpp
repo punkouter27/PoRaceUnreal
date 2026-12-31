@@ -165,6 +165,16 @@ namespace
 			OutError = TEXT("policy_sha256 mismatch against ONNX bytes");
 			return false;
 		}
+		const TSharedPtr<FJsonObject>* GraphContract = nullptr;
+		if (Sc->TryGetObjectField(TEXT("graph_contract"), GraphContract) && GraphContract && (*GraphContract).IsValid())
+		{
+			const FString ActionSpace = CtrlJsonStr(**GraphContract, TEXT("action_space"));
+			if (!ActionSpace.IsEmpty() && ActionSpace != TEXT("raw_action"))
+			{
+				OutError = FString::Printf(TEXT("graph_contract action_space '%s' unsupported (expected raw_action)"), *ActionSpace);
+				return false;
+			}
+		}
 		return true;
 	}
 
