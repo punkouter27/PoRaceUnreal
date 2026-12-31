@@ -21,14 +21,14 @@ inline constexpr int kNObs = 67;
 inline constexpr int kNAction = 12;
 inline constexpr int kNRoles = 12;
 inline constexpr int kMorphologyDescSize = 8;
-inline constexpr std::array<float, kMorphologyDescSize> kMorphologyDesc = {0.3942f, 0.699f, 0.64f, 0.1f, 0.16667f, 1.0f, 1.575f, 0.0f};
+inline constexpr std::array<float, kMorphologyDescSize> kMorphologyDesc = {0.4086f, 0.699f, 0.64f, 0.1f, 0.16667f, 1.0f, 1.70357f, 0.0f};
 inline constexpr float kActionClipLo = -5.0f;
 inline constexpr float kActionClipHi = 5.0f;
 
-inline constexpr const char* kInterfaceSha256 = "a12006bdd59db936524e55e965364b7679a1ac29062e40abb5821da46ba19bec";
-inline constexpr const char* kMorphologySha256 = "fc7548b1de658c8cb38707ebdf44aa0970b3399288bcbe896ffdadfdc55c179e";
+inline constexpr const char* kInterfaceSha256 = "674ed44bf5c3c22075fbda05d0585689cf1dbacde2d8b786b9210a8273ff9e00";
+inline constexpr const char* kMorphologySha256 = "cee467814ff4dfaf9435925d80c20f89400cbabffa638c796600e41c66159ded";
 inline constexpr const char* kPhysicsSha256 = "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28";
-inline constexpr const char* kInterfaceSha256_16 = "a12006bdd59db936";
+inline constexpr const char* kInterfaceSha256_16 = "674ed44bf5c3c220";
 
 inline constexpr int kSlotJointPosRel = 0;
 inline constexpr int kSlotJointVel = 12;
@@ -44,11 +44,11 @@ inline constexpr int kSlotMorphologyDesc = 59;
 
 inline constexpr uint8_t kRoleMask[kNRoles] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 inline constexpr float kRoleDefaults[kNRoles] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
-inline constexpr float kRoleActionScale[kNRoles] = { 0.40909091f, 0.375f, 0.375f, 0.40909091f, 0.375f, 0.375f, 0.42307692f, 0.39285714f, 0.36111111f, 0.42307692f, 0.39285714f, 0.36111111f };
-inline constexpr float kRoleKp[kNRoles] = { 110.0f, 120.0f, 80.0f, 110.0f, 120.0f, 80.0f, 130.0f, 140.0f, 90.0f, 130.0f, 140.0f, 90.0f };
-inline constexpr float kRoleKd[kNRoles] = { 12.0f, 12.0f, 10.0f, 12.0f, 12.0f, 10.0f, 13.0f, 13.0f, 10.0f, 13.0f, 13.0f, 10.0f };
-inline constexpr float kRoleSoftLo[kNRoles] = { -0.805f, -1.37f, -0.485f, -0.805f, -1.37f, -0.485f, -0.95f, -0.1175f, -0.7325f, -0.95f, -0.1175f, -0.7325f };
-inline constexpr float kRoleSoftHi[kNRoles] = { 0.905f, 0.07f, 0.685f, 0.905f, 0.07f, 0.685f, 0.85f, 1.3675f, 0.4825f, 0.85f, 1.3675f, 0.4825f };
+inline constexpr float kRoleActionScale[kNRoles] = { 0.40909091f, 0.375f, 0.36363636f, 0.40909091f, 0.375f, 0.36363636f, 0.42307692f, 0.39285714f, 0.375f, 0.42307692f, 0.39285714f, 0.375f };
+inline constexpr float kRoleKp[kNRoles] = { 110.0f, 120.0f, 110.0f, 110.0f, 120.0f, 110.0f, 130.0f, 140.0f, 120.0f, 130.0f, 140.0f, 120.0f };
+inline constexpr float kRoleKd[kNRoles] = { 12.0f, 12.0f, 11.0f, 12.0f, 12.0f, 11.0f, 13.0f, 13.0f, 12.0f, 13.0f, 13.0f, 12.0f };
+inline constexpr float kRoleSoftLo[kNRoles] = { -0.495f, -0.805f, -1.37f, -0.495f, -0.805f, -1.37f, -0.495f, -0.95f, -0.1175f, -0.495f, -0.95f, -0.1175f };
+inline constexpr float kRoleSoftHi[kNRoles] = { 0.495f, 0.905f, 0.07f, 0.495f, 0.905f, 0.07f, 0.495f, 0.85f, 1.3675f, 0.495f, 0.85f, 1.3675f };
 inline constexpr int kRoleMotorSlots[kNRoles] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
 // Build the contract observation into caller-owned buffer (zero allocations, R34).

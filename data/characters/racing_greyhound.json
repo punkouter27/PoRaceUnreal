@@ -12,9 +12,9 @@
  "model": "unite/models/racing_greyhound/creature.xml",
  "rootBody": "torso",
  "homeHeight": 0.62,
- "cruise": 1.2,
- "maxYawRate": 0.6,
- "usesUnstick": true,
+ "cruise": 0.8,
+ "maxYawRate": 0.8,
+ "usesUnstick": false,
  "holdsHeadingAtRest": false,
  "impratio": 1.0,
  "pace": 1.0,
@@ -24,8 +24,7 @@
   "flat"
  ],
  "brains": {
-  "flat": "racing_greyhound_race_sprint_v1",
-  "getup": "racing_greyhound_crash_recovery_v1"
+  "flat": "racing_greyhound_walk_v3"
  },
  "_brains_note": "Racing Greyhound uses verified UNITE v4 portable release brains under unite/brains/racing_greyhound_*.",
  "footGeoms": [

@@ -12,9 +12,9 @@
  "model": "unite/models/racing_panther/creature.xml",
  "rootBody": "panther",
  "homeHeight": 0.519,
- "cruise": 1.0,
- "maxYawRate": 0.6,
- "usesUnstick": true,
+ "cruise": 0.8,
+ "maxYawRate": 0.8,
+ "usesUnstick": false,
  "holdsHeadingAtRest": false,
  "impratio": 1.0,
  "pace": 1.0,
@@ -24,7 +24,7 @@
   "flat"
  ],
  "brains": {
-  "flat": "racing_panther_walk_v1"
+  "flat": "racing_panther_walk_v3"
  },
  "_brains_note": "Racing Panther uses verified UNITE v4 portable release brains under unite/brains/racing_panther_* (upgraded automatically when run/getup publish).",
  "footGeoms": [

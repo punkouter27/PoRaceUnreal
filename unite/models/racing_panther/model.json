@@ -2,20 +2,20 @@
   "creature": "racing_panther",
   "model_version": 3,
   "skin_detail_level": 2,
-  "model_sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
-  "interface_sha256_16": "70c742a5cd874dd4",
-  "morphology_sha256_16": "349a6a0d7f888f99",
+  "model_sha256": "bbb56b662dc57f5c481772e3804a7bb34b934eb65a0b0a0f6020bb68b51cd10d",
+  "interface_sha256_16": "8e6e96f5123342b4",
+  "morphology_sha256_16": "77677c8158b0916a",
   "physics_sha256_16": "1a51633ee6bd284b",
   "files": [
     {
       "path": "contract.json",
-      "sha256": "477f758b156e60e551e2956a8926310e5b635bf677717076f2f710ecd694235a",
-      "bytes": 23498
+      "sha256": "22dd8a7b25b3af6d8d4ef0655bc4aa5f4139cb4cbdad9e057107e8c6ece03b4e",
+      "bytes": 24888
     },
     {
       "path": "creature.xml",
-      "sha256": "ef29b5db6eaf5aa5c1e2738b756dee644a2cb2083837a70150bf299d888fd709",
-      "bytes": 10650
+      "sha256": "1c32ed6f64853cb2a5a3924f5fca5d874374bdf0b9e93b54611115aa2148d496",
+      "bytes": 11330
     },
     {
       "path": "golden_role_obs.npz",
@@ -29,8 +29,13 @@
     },
     {
       "path": "import/source.xml",
-      "sha256": "30dc23b5b8409bc67890ec59a99125de8876e72efc31246b6b98edbc8edb4064",
-      "bytes": 10338
+      "sha256": "e85115abbb381cd303ccd1145805880102b201225e4229ba0febad7ccb5984bc",
+      "bytes": 11018
+    },
+    {
+      "path": "model_version.json",
+      "sha256": "ef2eb6db8398eb5c1dd2fcfc7c56ac7871e7cb16f5a41add6955c83587ba87b0",
+      "bytes": 90
     },
     {
       "path": "role_map.json",
@@ -44,32 +49,41 @@
     },
     {
       "path": "skin.glb",
-      "sha256": "7dc4549f8a103ec8edc8adcdcad431d000d7ace1c3c4232e6d4f47d5816f0d5e",
-      "bytes": 1505828
+      "sha256": "4ac6bd4ff3f7f9cd55d5a74fc2ed881ed40e17263e0f859d74eb7132e784ef54",
+      "bytes": 1506496
+    },
+    {
+      "path": "source.blend",
+      "sha256": "82c3934cfe523e32b93fbf51e9091dd9ef093ad7546eacc9eacfd78c428107aa",
+      "bytes": 1014104
     }
   ],
   "skin": {
     "file": "skin.glb",
-    "sha256": "7dc4549f8a103ec8edc8adcdcad431d000d7ace1c3c4232e6d4f47d5816f0d5e",
+    "sha256": "4ac6bd4ff3f7f9cd55d5a74fc2ed881ed40e17263e0f859d74eb7132e784ef54",
     "detail_level": 2,
     "generator": "",
-    "morphology_sha256": "349a6a0d7f888f9902ec663139ef787e7d10ef8191ae4142e2decfc9ec6bec08",
+    "morphology_sha256": "77677c8158b0916a13dc37b12af86e3fc6f7cb91697740a9fefeb341573347a8",
     "root_node": "unite_root",
     "root_bone": "panther",
-    "bone_count": 15,
+    "bone_count": 19,
     "bones": [
       "panther",
       "head",
       "tail",
+      "fl_abduct_body",
       "fl_hip_body",
       "fl_thigh_body",
       "fl_calf_body",
+      "fr_abduct_body",
       "fr_hip_body",
       "fr_thigh_body",
       "fr_calf_body",
+      "rl_abduct_body",
       "rl_hip_body",
       "rl_thigh_body",
       "rl_calf_body",
+      "rr_abduct_body",
       "rr_hip_body",
       "rr_thigh_body",
       "rr_calf_body"
@@ -78,16 +92,20 @@
       "panther": null,
       "head": "panther",
       "tail": "panther",
-      "fl_hip_body": "panther",
+      "fl_abduct_body": "panther",
+      "fl_hip_body": "fl_abduct_body",
       "fl_thigh_body": "fl_hip_body",
       "fl_calf_body": "fl_thigh_body",
-      "fr_hip_body": "panther",
+      "fr_abduct_body": "panther",
+      "fr_hip_body": "fr_abduct_body",
       "fr_thigh_body": "fr_hip_body",
       "fr_calf_body": "fr_thigh_body",
-      "rl_hip_body": "panther",
+      "rl_abduct_body": "panther",
+      "rl_hip_body": "rl_abduct_body",
       "rl_thigh_body": "rl_hip_body",
       "rl_calf_body": "rl_thigh_body",
-      "rr_hip_body": "panther",
+      "rr_abduct_body": "panther",
+      "rr_hip_body": "rr_abduct_body",
       "rr_thigh_body": "rr_hip_body",
       "rr_calf_body": "rr_thigh_body"
     },

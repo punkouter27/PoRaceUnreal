@@ -1,0 +1,33 @@
+{
+  "policy_name": "policy",
+  "creature": "racing_greyhound",
+  "n_obs": 67,
+  "n_action": 12,
+  "opset": 17,
+  "input": "obs[1, 67]",
+  "output": "actions[1, 12]",
+  "interface_sha256": "ced57363959bc4ceb37b4b256c1c987b589eec1f18d19920fc33032c1780d72d",
+  "interface_sha256_16": "ced57363959bc4ce",
+  "morphology_sha256": "1bc8ecea23937f5db0f179ddb99998d8da2702516d5ea6770437af7e3f6ed96a",
+  "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+  "policy_sha256": "71ea90bc96c840203e93ff816d1d1f23332dc62b15034d196016d9f40b280695",
+  "mujoco": "4.1.0",
+  "contract_version": 4,
+  "unite_version": "v4.0",
+  "contract_path": "PoPunkouterSoftware/unite/creatures/racing_greyhound/contract.json",
+  "status": "conforming",
+  "training_card": "policy.training.json",
+  "training_card_sha256": "86c3b76e3e973615d69db4c4c2439386560210b464e45dc3a1208b55796da221",
+  "envelope_version": 6,
+  "envelope_sha256_16": "e596a4b47a4d360a",
+  "tier": "release",
+  "skill": "walk",
+  "scope": "portable",
+  "ready": true,
+  "not_ready_reasons": [],
+  "portable": true,
+  "robot_ready": false,
+  "not_robot_ready_reasons": [
+    "tier 'release' is not 'robot'; a physical robot needs tier robot (R43)"
+  ]
+}
