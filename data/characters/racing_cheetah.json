@@ -12,7 +12,7 @@
  "model": "unite/models/racing_cheetah/creature.xml",
  "rootBody": "torso",
  "homeHeight": 0.699,
- "cruise": 0.8,
+ "cruise": 1.2,
  "maxYawRate": 0.8,
  "usesUnstick": false,
  "holdsHeadingAtRest": false,
@@ -24,7 +24,7 @@
   "flat"
  ],
  "brains": {
-  "flat": "racing_cheetah_base_walk_v3"
+  "flat": "racing_cheetah_race_sprint_v3"
  },
  "_brains_note": "Racing Cheetah uses verified UNITE v4 portable release brains under unite/brains/racing_cheetah_*.",
  "footGeoms": [

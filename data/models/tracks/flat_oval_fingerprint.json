@@ -2556,14 +2556,14 @@
     0.47,
     0.65
    ],
-   "cruise": 0.8,
+   "cruise": 1.2,
    "maxYawRate": 0.8,
    "homeHeight": 0.699,
    "usesUnstick": false,
    "holdsHeadingAtRest": false,
    "impratio": 1.0,
    "kind": "quadruped",
-   "brain": "racing_cheetah_base_walk_v3",
+   "brain": "racing_cheetah_race_sprint_v3",
    "getupBrain": ""
   },
   {
@@ -2612,25 +2612,25 @@
   },
   {
    "slot": 7,
-   "name": "Go2 #8",
-   "card": "go2",
+   "name": "Robot Ostrich #8",
+   "card": "robot_ostrich_racer",
    "prefix": "slot7_",
-   "creature": "go2",
-   "fingerprint": "data/models/go2_fingerprint.json",
+   "creature": "robot_ostrich_racer",
+   "fingerprint": "data/models/robot_ostrich_racer_fingerprint.json",
    "color": [
     0.95,
     0.95,
     0.95
    ],
-   "cruise": 1.4,
-   "maxYawRate": 1.2,
-   "homeHeight": 0.27,
-   "usesUnstick": true,
+   "cruise": 0.8,
+   "maxYawRate": 0.8,
+   "homeHeight": 0.938,
+   "usesUnstick": false,
    "holdsHeadingAtRest": false,
    "impratio": 1.0,
-   "kind": "go2",
-   "brain": "go2_trotting_pace_v1",
-   "getupBrain": "go2_getup_v3"
+   "kind": "free",
+   "brain": "robot_ostrich_racer_track_sprint_v3",
+   "getupBrain": ""
   }
  ]
 }

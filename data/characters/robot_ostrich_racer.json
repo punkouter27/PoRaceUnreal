@@ -13,7 +13,7 @@
  "rootBody": "torso",
  "homeHeight": 0.938,
  "cruise": 0.8,
- "maxYawRate": 0.5,
+ "maxYawRate": 0.8,
  "usesUnstick": false,
  "holdsHeadingAtRest": false,
  "impratio": 1.0,
@@ -24,8 +24,7 @@
   "flat"
  ],
  "brains": {
-  "flat": "robot_ostrich_racer_track_sprint_v1",
-  "getup": "robot_ostrich_racer_crash_recovery_v1"
+  "flat": "robot_ostrich_racer_track_sprint_v3"
  },
  "_brains_note": "Robot Ostrich uses verified UNITE v4 portable release brains under unite/brains/robot_ostrich_racer_*.",
  "footGeoms": [

@@ -64,29 +64,35 @@
   "neck_pitch",
   "head_pitch",
   "tail_pitch",
+  "left_hip_yaw",
+  "left_hip_roll",
   "left_hip_pitch",
   "left_knee_pitch",
   "left_ankle_pitch",
-  "left_toe_pitch",
+  "right_hip_yaw",
+  "right_hip_roll",
   "right_hip_pitch",
   "right_knee_pitch",
-  "right_ankle_pitch",
-  "right_toe_pitch"
+  "right_ankle_pitch"
  ],
  "actuators": [
   "neck_pitch_act",
   "head_pitch_act",
   "tail_pitch_act",
+  "left_hip_yaw_act",
+  "left_hip_roll_act",
   "left_hip_pitch_act",
   "left_knee_pitch_act",
   "left_ankle_pitch_act",
-  "left_toe_pitch_act",
+  "right_hip_yaw_act",
+  "right_hip_roll_act",
   "right_hip_pitch_act",
   "right_knee_pitch_act",
-  "right_ankle_pitch_act",
-  "right_toe_pitch_act"
+  "right_ankle_pitch_act"
  ],
  "default_pose": [
+  0.0,
+  0.0,
   0.0,
   0.0,
   0.0,
@@ -110,20 +116,24 @@
   "neck_pitch",
   "head_pitch",
   "tail_pitch",
+  "left_hip_yaw",
+  "left_hip_roll",
   "left_hip_pitch",
   "left_knee_pitch",
   "left_ankle_pitch",
-  "left_toe_pitch",
+  "right_hip_yaw",
+  "right_hip_roll",
   "right_hip_pitch",
   "right_knee_pitch",
-  "right_ankle_pitch",
-  "right_toe_pitch"
+  "right_ankle_pitch"
  ],
  "qpos_home": [
   0.0,
   0.0,
   0.938,
   1.0,
+  0.0,
+  0.0,
   0.0,
   0.0,
   0.0,
@@ -250,6 +260,66 @@
      0.0
     ]
    },
+   "left_hip_yaw_body": {
+    "mass": 0.22,
+    "inertia": [
+     0.0018,
+     0.0018,
+     0.0018
+    ],
+    "ipos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "iquat": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pos": [
+     -0.02,
+     0.095,
+     -0.05
+    ],
+    "quat": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "left_hip_roll_body": {
+    "mass": 0.22,
+    "inertia": [
+     0.0018,
+     0.0018,
+     0.0018
+    ],
+    "ipos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "iquat": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "quat": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
    "left_hip": {
     "mass": 2.6,
     "inertia": [
@@ -269,9 +339,9 @@
      0.0
     ],
     "pos": [
-     -0.02,
-     0.095,
-     -0.05
+     0.0,
+     0.0,
+     0.0
     ],
     "quat": [
      1.0,
@@ -370,6 +440,66 @@
      0.0
     ]
    },
+   "right_hip_yaw_body": {
+    "mass": 0.22,
+    "inertia": [
+     0.0018,
+     0.0018,
+     0.0018
+    ],
+    "ipos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "iquat": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pos": [
+     -0.02,
+     -0.095,
+     -0.05
+    ],
+    "quat": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "right_hip_roll_body": {
+    "mass": 0.22,
+    "inertia": [
+     0.0018,
+     0.0018,
+     0.0018
+    ],
+    "ipos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "iquat": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "quat": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
    "right_hip": {
     "mass": 2.6,
     "inertia": [
@@ -389,9 +519,9 @@
      0.0
     ],
     "pos": [
-     -0.02,
-     -0.095,
-     -0.05
+     0.0,
+     0.0,
+     0.0
     ],
     "quat": [
      1.0,
@@ -668,6 +798,86 @@
     ]
    },
    {
+    "name": "left_hip_yaw",
+    "body": "left_hip_yaw_body",
+    "range": [
+     -0.55,
+     0.55
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "axis": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "stiffness": 0.0,
+    "margin": 0.0,
+    "solref": [
+     0.02,
+     1.0
+    ],
+    "solimp": [
+     0.9,
+     0.95,
+     0.001,
+     0.5,
+     2.0
+    ],
+    "damping": [
+     1.2
+    ],
+    "armature": [
+     0.018
+    ],
+    "frictionloss": [
+     0.0
+    ]
+   },
+   {
+    "name": "left_hip_roll",
+    "body": "left_hip_roll_body",
+    "range": [
+     -0.4,
+     0.4
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "axis": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "stiffness": 0.0,
+    "margin": 0.0,
+    "solref": [
+     0.02,
+     1.0
+    ],
+    "solimp": [
+     0.9,
+     0.95,
+     0.001,
+     0.5,
+     2.0
+    ],
+    "damping": [
+     1.4
+    ],
+    "armature": [
+     0.018
+    ],
+    "frictionloss": [
+     0.0
+    ]
+   },
+   {
     "name": "left_hip_pitch",
     "body": "left_hip",
     "range": [
@@ -788,11 +998,11 @@
     ]
    },
    {
-    "name": "left_toe_pitch",
-    "body": "left_foot",
+    "name": "right_hip_yaw",
+    "body": "right_hip_yaw_body",
     "range": [
-     -0.4,
-     0.6
+     -0.55,
+     0.55
     ],
     "pos": [
      0.0,
@@ -801,7 +1011,47 @@
     ],
     "axis": [
      0.0,
+     0.0,
+     1.0
+    ],
+    "stiffness": 0.0,
+    "margin": 0.0,
+    "solref": [
+     0.02,
+     1.0
+    ],
+    "solimp": [
+     0.9,
+     0.95,
+     0.001,
+     0.5,
+     2.0
+    ],
+    "damping": [
+     1.2
+    ],
+    "armature": [
+     0.018
+    ],
+    "frictionloss": [
+     0.0
+    ]
+   },
+   {
+    "name": "right_hip_roll",
+    "body": "right_hip_roll_body",
+    "range": [
+     -0.4,
+     0.4
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "axis": [
      1.0,
+     0.0,
      0.0
     ],
     "stiffness": 0.0,
@@ -818,10 +1068,10 @@
      2.0
     ],
     "damping": [
-     0.7
+     1.4
     ],
     "armature": [
-     0.006
+     0.018
     ],
     "frictionloss": [
      0.0
@@ -946,46 +1196,6 @@
     "frictionloss": [
      0.0
     ]
-   },
-   {
-    "name": "right_toe_pitch",
-    "body": "right_foot",
-    "range": [
-     -0.4,
-     0.6
-    ],
-    "pos": [
-     0.0,
-     0.0,
-     0.0
-    ],
-    "axis": [
-     0.0,
-     1.0,
-     0.0
-    ],
-    "stiffness": 0.0,
-    "margin": 0.0,
-    "solref": [
-     0.02,
-     1.0
-    ],
-    "solimp": [
-     0.9,
-     0.95,
-     0.001,
-     0.5,
-     2.0
-    ],
-    "damping": [
-     0.7
-    ],
-    "armature": [
-     0.006
-    ],
-    "frictionloss": [
-     0.0
-    ]
    }
   ],
   "actuators": {
@@ -1105,6 +1315,90 @@
     "forcerange": [
      -40.0,
      40.0
+    ],
+    "gear": [
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "left_hip_yaw_act": {
+    "gainprm": [
+     110.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "biasprm": [
+     0.0,
+     -110.0,
+     -12.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ctrlrange": [
+     -0.55,
+     0.55
+    ],
+    "forcerange": [
+     -180.0,
+     180.0
+    ],
+    "gear": [
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "left_hip_roll_act": {
+    "gainprm": [
+     130.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "biasprm": [
+     0.0,
+     -130.0,
+     -14.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ctrlrange": [
+     -0.4,
+     0.4
+    ],
+    "forcerange": [
+     -200.0,
+     200.0
     ],
     "gear": [
      1.0,
@@ -1241,9 +1535,9 @@
      0.0
     ]
    },
-   "left_toe_pitch_act": {
+   "right_hip_yaw_act": {
     "gainprm": [
-     60.0,
+     110.0,
      0.0,
      0.0,
      0.0,
@@ -1256,8 +1550,50 @@
     ],
     "biasprm": [
      0.0,
-     -60.0,
-     -8.0,
+     -110.0,
+     -12.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ctrlrange": [
+     -0.55,
+     0.55
+    ],
+    "forcerange": [
+     -180.0,
+     180.0
+    ],
+    "gear": [
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "right_hip_roll_act": {
+    "gainprm": [
+     130.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "biasprm": [
+     0.0,
+     -130.0,
+     -14.0,
      0.0,
      0.0,
      0.0,
@@ -1268,11 +1604,11 @@
     ],
     "ctrlrange": [
      -0.4,
-     0.6
+     0.4
     ],
     "forcerange": [
-     -80.0,
-     80.0
+     -200.0,
+     200.0
     ],
     "gear": [
      1.0,
@@ -1399,48 +1735,6 @@
     "forcerange": [
      -140.0,
      140.0
-    ],
-    "gear": [
-     1.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0
-    ]
-   },
-   "right_toe_pitch_act": {
-    "gainprm": [
-     60.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "biasprm": [
-     0.0,
-     -60.0,
-     -8.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    "ctrlrange": [
-     -0.4,
-     0.6
-    ],
-    "forcerange": [
-     -80.0,
-     80.0
     ],
     "gear": [
      1.0,

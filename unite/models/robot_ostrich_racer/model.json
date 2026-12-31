@@ -2,20 +2,20 @@
   "creature": "robot_ostrich_racer",
   "model_version": 1,
   "skin_detail_level": 0,
-  "model_sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
-  "interface_sha256_16": "ee5b0991dc411de3",
-  "morphology_sha256_16": "0cfa51fc3f068d51",
+  "model_sha256": "a6a9d38a7e0fd19e53f912b12fec08474dff65e5a7f02afa51ee0485c93106bf",
+  "interface_sha256_16": "ef9f612f2feea872",
+  "morphology_sha256_16": "450994a82bf5be2d",
   "physics_sha256_16": "1a51633ee6bd284b",
   "files": [
     {
       "path": "contract.json",
-      "sha256": "1a0df1512cd2e63fe4ace8a3d398347aa72ac672f498cecccac1522933645e53",
-      "bytes": 21641
+      "sha256": "b4b9ce3fd1c5ac7f38b8158599df16e23c949dfb0a24609bc040056e8defe099",
+      "bytes": 25425
     },
     {
       "path": "creature.xml",
-      "sha256": "24d996167821057f29627b8010d8f0ac523fef4fd9664ccf06e92f9acca7c9e5",
-      "bytes": 8867
+      "sha256": "e578ebe703b07ec2477ec0fe4defb1115e6ca43ed74c48eae61f3ade4304697a",
+      "bytes": 10116
     },
     {
       "path": "golden_role_obs.npz",
@@ -29,18 +29,23 @@
     },
     {
       "path": "import/source.xml",
-      "sha256": "2a6aafe98e6da1182b199383521e2fbb1d5cefbbae678b14be17f446f495a87c",
-      "bytes": 8543
+      "sha256": "8dabfd99e84e6ca3375e741c4d2910617cce5f52538784c564c40309aa2da993",
+      "bytes": 9796
+    },
+    {
+      "path": "model_version.json",
+      "sha256": "1b7298a4cc735af8157772a95afd900c7d83fc14ed288a834d97a385357a1ddf",
+      "bytes": 160
     },
     {
       "path": "role_map.json",
-      "sha256": "7e38ad4f4a22fd0231ba7741a01e03967bc5fc76d39ea57dd91bae203530f7f5",
-      "bytes": 551
+      "sha256": "4065cb09e9180feb2617ed0e2705ef26b8ac38ee56cdafd8fee7fe136cdca4c6",
+      "bytes": 614
     },
     {
       "path": "scene.xml",
-      "sha256": "f71bbe9796558f5f94a8a8710d463922dcdac00937d170cb1d74bbd2ff87d9d5",
-      "bytes": 1047
+      "sha256": "8fece9e28a3be6338f65ceceea7c7cbbef998c37ab445f440374ccf862c9ed04",
+      "bytes": 1051
     }
   ]
 }

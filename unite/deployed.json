@@ -108,44 +108,20 @@
     "robot_ostrich_racer": {
       "model_version": 1,
       "skin_detail_level": 0,
-      "model_sha256": "ae4e619e3150b0c5434be910cb692a366b2da9f1ba89cceaceae26b65baf6409",
-      "interface_sha256_16": "ee5b0991dc411de3",
-      "morphology_sha256_16": "0cfa51fc3f068d51",
+      "model_sha256": "a6a9d38a7e0fd19e53f912b12fec08474dff65e5a7f02afa51ee0485c93106bf",
+      "interface_sha256_16": "ef9f612f2feea872",
+      "morphology_sha256_16": "450994a82bf5be2d",
       "physics_sha256_16": "1a51633ee6bd284b",
-      "files": 7,
+      "files": 8,
       "brains": [
-        "robot_ostrich_racer_aero_lean_v1",
-        "robot_ostrich_racer_aero_lean_v2",
-        "robot_ostrich_racer_bump_balance_v1",
-        "robot_ostrich_racer_crash_recovery_v1",
-        "robot_ostrich_racer_finish_cheer_v1",
-        "robot_ostrich_racer_finish_cheer_v2",
-        "robot_ostrich_racer_grid_stand_v1",
-        "robot_ostrich_racer_head_nod_v1",
-        "robot_ostrich_racer_quick_pivot_v1",
-        "robot_ostrich_racer_stride_hop_v1",
-        "robot_ostrich_racer_track_sprint_v1",
-        "robot_ostrich_racer_track_sprint_v2",
-        "robot_ostrich_racer_victory_sway_v1"
+        "robot_ostrich_racer_track_sprint_v3"
       ],
       "brain_versions": {
-        "robot_ostrich_racer_aero_lean_v1": 1,
-        "robot_ostrich_racer_aero_lean_v2": 2,
-        "robot_ostrich_racer_bump_balance_v1": 1,
-        "robot_ostrich_racer_crash_recovery_v1": 1,
-        "robot_ostrich_racer_finish_cheer_v1": 1,
-        "robot_ostrich_racer_finish_cheer_v2": 2,
-        "robot_ostrich_racer_grid_stand_v1": 1,
-        "robot_ostrich_racer_head_nod_v1": 1,
-        "robot_ostrich_racer_quick_pivot_v1": 1,
-        "robot_ostrich_racer_stride_hop_v1": 1,
-        "robot_ostrich_racer_track_sprint_v1": 1,
-        "robot_ostrich_racer_track_sprint_v2": 2,
-        "robot_ostrich_racer_victory_sway_v1": 1
+        "robot_ostrich_racer_track_sprint_v3": 3
       },
-      "deployed_at": "2026-12-31T02:26:47Z",
-      "source_commit": "",
-      "source_dirty": false
+      "deployed_at": "2026-12-31T03:41:20Z",
+      "source_commit": "cebd12ba3daff28041a1cdb074a7548d31a7232f",
+      "source_dirty": true
     },
     "armored_racing_crab": {
       "model_version": 2,
