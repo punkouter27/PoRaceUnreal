@@ -106,9 +106,9 @@ def test_web_race_assets_and_mujoco_xml_compile(tmp_path):
     assert by_name["go2_trotting_pace_v1"]["eligibleForRace"] is True
     assert by_name["r1_walk_v12_portable"]["eligibleForRace"] is True
     assert by_name["unitree_r1_a5_walk_slow_v1"]["eligibleForRace"] is True
-    assert by_name["racing_cheetah_race_sprint_v1"]["eligibleForRace"] is True
-    assert by_name["racing_greyhound_race_sprint_v1"]["eligibleForRace"] is True
-    assert by_name["robot_ostrich_racer_track_sprint_v1"]["eligibleForRace"] is True
+    assert by_name["racing_cheetah_race_sprint_v3"]["eligibleForRace"] is True
+    assert by_name["racing_greyhound_walk_v3"]["eligibleForRace"] is True
+    assert by_name["robot_ostrich_racer_track_sprint_v3"]["eligibleForRace"] is True
     assert by_name["armored_racing_crab_track_sprint_v1"]["eligibleForRace"] is True
     assert by_name["racing_beetle_bot_track_sprint_v1"]["eligibleForRace"] is True
     assert by_name["audience_worm3_crawl_patrol_v1"]["role"] == "spectator"

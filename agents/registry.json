@@ -1005,7 +1005,8 @@
       "policy_sha256": "5eadf949a8668c8a06a9051302ceee5100337d62543b061ea0b14ac3d56f9f1a",
       "status": "release",
       "active": true,
-      "source": "shared brain store (R44), fetched via brains.py fetch racing_cheetah_base_walk_v3"
+      "source": "shared brain store (R44), fetched via brains.py fetch racing_cheetah_base_walk_v3",
+      "tier": "release"
     },
     {
       "name": "racing_greyhound_walk_v3",
@@ -1019,7 +1020,8 @@
       "policy_sha256": "71ea90bc96c840203e93ff816d1d1f23332dc62b15034d196016d9f40b280695",
       "status": "release",
       "active": true,
-      "source": "shared brain store (R44), fetched via brains.py fetch racing_greyhound_walk_v3"
+      "source": "shared brain store (R44), fetched via brains.py fetch racing_greyhound_walk_v3",
+      "tier": "release"
     },
     {
       "name": "racing_panther_walk_v3",
@@ -1033,7 +1035,8 @@
       "policy_sha256": "a7c93bd76ec0610a9c8669344f555f36dba0c02c13fb98811ebe681dcbc83154",
       "status": "release",
       "active": true,
-      "source": "shared brain store (R44), fetched via brains.py fetch racing_panther_walk_v3"
+      "source": "shared brain store (R44), fetched via brains.py fetch racing_panther_walk_v3",
+      "tier": "release"
     },
     {
       "name": "robot_ostrich_racer_track_sprint_v3",
@@ -1047,7 +1050,8 @@
       "policy_sha256": "1f8e01f167a01322e0ab330d8761410ba505dce77f8949ddf3a6a6dd28da64b6",
       "status": "release",
       "active": true,
-      "source": "shared brain store (R44), fetched via brains.py fetch robot_ostrich_racer_track_sprint_v3"
+      "source": "shared brain store (R44), fetched via brains.py fetch robot_ostrich_racer_track_sprint_v3",
+      "tier": "release"
     },
     {
       "name": "racing_cheetah_race_sprint_v3",
@@ -1061,7 +1065,8 @@
       "policy_sha256": "a2e1417839934e9066570069d47f2c766f124672083d6cae0a078ecbf88a543b",
       "status": "release",
       "active": true,
-      "source": "shared brain store (R44), fetched via brains.py fetch racing_cheetah_race_sprint_v3"
+      "source": "shared brain store (R44), fetched via brains.py fetch racing_cheetah_race_sprint_v3",
+      "tier": "release"
     }
   ]
 }
