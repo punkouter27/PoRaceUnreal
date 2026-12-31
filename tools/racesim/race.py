@@ -115,7 +115,9 @@ def main():
                     best = (key, d.name)
             return best[1] if best else None
 
-        v_name = _latest_skill_brain(cid, ("bow_play", "cheer_shake", "bob_dance", "sway_dance", "bounce_cheer", "hop_in_place"))
+        v_name = _latest_skill_brain(
+            cid, ("bow_play", "cheer_shake", "bob_dance", "sway_dance", "bounce_cheer", "hop_in_place")
+        )
         h_name = _latest_skill_brain(cid, ("stand", "hold_centre"))
         victory_hop = (
             brain(v_name) if v_name and (ROOT / "unite" / "brains" / v_name / "policy.onnx").is_file() else None
