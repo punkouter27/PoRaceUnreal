@@ -2,7 +2,7 @@
   "creature": "racing_panther",
   "model_version": 3,
   "skin_detail_level": 2,
-  "model_sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
+  "model_sha256": "7fc6d7c4a80003ed2c8dfea8d242be0d630bba96864a6d9b7d89490c67b13b92",
   "interface_sha256_16": "70c742a5cd874dd4",
   "morphology_sha256_16": "349a6a0d7f888f99",
   "physics_sha256_16": "1a51633ee6bd284b",
@@ -24,8 +24,8 @@
     },
     {
       "path": "import/import.json",
-      "sha256": "0754d3fdf7108fd02300dd6beec1b25f9d635bb9d401975f960435a53d5d42da",
-      "bytes": 1561
+      "sha256": "2c55f65870b4689def754225e4aa2c8e4135f8342a8f4f3eb8b4cceb83f9fa85",
+      "bytes": 1532
     },
     {
       "path": "import/source.xml",

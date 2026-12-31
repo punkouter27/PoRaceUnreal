@@ -1,0 +1,33 @@
+{
+  "policy_name": "policy",
+  "creature": "racing_panther",
+  "n_obs": 67,
+  "n_action": 12,
+  "opset": 17,
+  "input": "obs[1, 67]",
+  "output": "actions[1, 12]",
+  "interface_sha256": "70c742a5cd874dd473407a4e85c69b00d0f05f951e884af429ead719b77ab173",
+  "interface_sha256_16": "70c742a5cd874dd4",
+  "morphology_sha256": "349a6a0d7f888f9902ec663139ef787e7d10ef8191ae4142e2decfc9ec6bec08",
+  "physics_sha256": "1a51633ee6bd284bc691eeeda78a7bc05bc889eacfd62ecac1d54b88fa81fa28",
+  "policy_sha256": "3ad57af02de68872b5a6b9a466e6d93fe64545edd857503a2c3003012b17bf4c",
+  "mujoco": "4.1.0",
+  "contract_version": 4,
+  "unite_version": "v4.0",
+  "contract_path": "PoPunkouterSoftware/unite/creatures/racing_panther/contract.json",
+  "status": "conforming",
+  "training_card": "policy.training.json",
+  "training_card_sha256": "2b1d18659dd532181ee04a563813dc23e03bf3ad2ba05103de8295c8be473b45",
+  "envelope_version": 6,
+  "envelope_sha256_16": "e596a4b47a4d360a",
+  "tier": "release",
+  "skill": "run",
+  "scope": "portable",
+  "ready": true,
+  "not_ready_reasons": [],
+  "portable": true,
+  "robot_ready": false,
+  "not_robot_ready_reasons": [
+    "tier 'release' is not 'robot'; a physical robot needs tier robot (R43)"
+  ]
+}

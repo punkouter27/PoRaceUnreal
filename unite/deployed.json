@@ -301,22 +301,28 @@
     "racing_panther": {
       "model_version": 3,
       "skin_detail_level": 2,
-      "model_sha256": "5936cdba70456ad9c882df7feef06ee65507d74fbeebe36bf63aff9dc27e53a1",
+      "model_sha256": "7fc6d7c4a80003ed2c8dfea8d242be0d630bba96864a6d9b7d89490c67b13b92",
       "interface_sha256_16": "70c742a5cd874dd4",
       "morphology_sha256_16": "349a6a0d7f888f99",
       "physics_sha256_16": "1a51633ee6bd284b",
       "files": 8,
       "brains": [
+        "racing_panther_getup_v1",
+        "racing_panther_run_v2",
         "racing_panther_stand_v1",
-        "racing_panther_walk_v1"
+        "racing_panther_walk_v1",
+        "racing_panther_walk_v2"
       ],
       "brain_versions": {
+        "racing_panther_getup_v1": 1,
+        "racing_panther_run_v2": 2,
         "racing_panther_stand_v1": 1,
-        "racing_panther_walk_v1": 1
+        "racing_panther_walk_v1": 1,
+        "racing_panther_walk_v2": 2
       },
-      "deployed_at": "2026-12-30T22:12:46Z",
-      "source_commit": "a35ade222fa568c53973767073988a457a00dea2",
-      "source_dirty": true,
+      "deployed_at": "2026-12-31T02:25:45Z",
+      "source_commit": "",
+      "source_dirty": false,
       "skin_bones": 15
     }
   },

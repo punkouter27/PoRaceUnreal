@@ -1,0 +1,35 @@
+{
+  "schema": "unite.ue5.pcg.v1",
+  "preset": "track",
+  "seed": 20261204,
+  "within_r37_rough_limit": true,
+  "bounds_m": {
+    "half_x": 8.0,
+    "half_y": 8.0,
+    "max_z": 0.02
+  },
+  "surface": {
+    "physical_material_friction": 1.05,
+    "compliant_softbody": false,
+    "solref": [
+      0.02,
+      1.0
+    ]
+  },
+  "lighting_profile": "track_stadium",
+  "pcg_nodes": [
+    {
+      "type": "SurfaceSampler",
+      "points_per_m2": 0.5,
+      "seed": 20261204
+    },
+    {
+      "type": "BoundsModifier",
+      "max_height_cm": 2.0
+    },
+    {
+      "type": "StaticMeshSpawner",
+      "tag": "UNITE_TRACK"
+    }
+  ]
+}
